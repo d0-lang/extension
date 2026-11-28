@@ -6,6 +6,10 @@ import { sentenceAround } from "../page/sentence"
 import type { Host } from "./host"
 import { createOverlay, removeLeftovers } from "./overlay"
 
+/** Whether the test's input counts as the user's. Only the browser marks events as trusted, so it is stood in for. */
+const input = vi.hoisted(() => ({ fromUser: true }))
+vi.mock("../page/user-input", () => ({ isFromUser: () => input.fromUser }))
+
 /** Stands in for YouTube's player: a positioned box the overlay goes into. */
 const player = () => {
   const element = document.createElement("div")
@@ -32,6 +36,7 @@ const ctx = () =>
   }) as unknown as ContentScriptContext
 
 afterEach(() => {
+  input.fromUser = true
   controller.abort()
   controller = new AbortController()
   document.body.replaceChildren()
@@ -55,6 +60,14 @@ describe("createOverlay", () => {
     expect(sentenceAround(hit!.range, hit!.word, "de")?.text).toBe(
       "Eine künstliche Intelligenz gerät völlig außer Kontrolle.",
     )
+  })
+
+  it("does not look up a word the page clicks", () => {
+    const onWord = vi.fn()
+    createOverlay(ctx(), player(), HOST, onWord, SETTINGS).show({ text: "Mamy gościa." }, "pl")
+    input.fromUser = false
+    wordSpan("gościa").click()
+    expect(onWord).not.toHaveBeenCalled()
   })
 
   it("looks up a word with a reading over it without the reading, in its sentence", () => {

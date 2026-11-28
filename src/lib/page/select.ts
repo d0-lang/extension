@@ -2,6 +2,7 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { isTyping } from "./hold"
 import { createLookUpButton } from "./look-up-button"
 import { MAX_WORD_CHARS, type AnchorRect, type Selected } from "./pick"
+import { isFromUser } from "./user-input"
 
 /** Dragging a handle to widen the selection changes it many times, and the button waits for where it stops. */
 const SETTLE_MS = 300
@@ -72,7 +73,7 @@ export const watchTouchSelection = (
     window,
     "pointerdown",
     (event) => {
-      touching = event.pointerType === "touch" && !isOnPopover(event)
+      touching = isFromUser(event) && event.pointerType === "touch" && !isOnPopover(event)
     },
     { capture: true, passive: true },
   )

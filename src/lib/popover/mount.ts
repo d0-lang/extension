@@ -65,6 +65,8 @@ export const createPopoverHost = (ctx: ContentScriptContext, css?: string) => {
     const ui = await createShadowRootUi(ctx, {
       name: "dict-lookup-popover",
       position: "inline",
+      // So the page cannot reach in and click a link or tab, which looks it up.
+      mode: "closed",
       css,
       anchor,
       onMount: (target) => mount(Popover, { target, props: resolved }),

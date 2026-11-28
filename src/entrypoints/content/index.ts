@@ -3,6 +3,7 @@ import { getLookupEnabled } from "$lib/storage"
 import { listenWhileValid } from "$lib/listen"
 import { createLookup } from "$lib/lookup"
 import { pickAt, pickedContext, pickedUnderCursor, pickedWord, type Picked } from "$lib/page/pick"
+import { isFromUser } from "$lib/page/user-input"
 import "$lib/popover/popover.css"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { onEachDocument } from "./documents"
@@ -35,6 +36,9 @@ const start = (ctx: ContentScriptContext) => {
     window,
     "contextmenu",
     (event) => {
+      if (!isFromUser(event)) {
+        return
+      }
       picked = pickAt(
         event.clientX,
         event.clientY,

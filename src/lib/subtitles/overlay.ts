@@ -4,6 +4,7 @@ import type { SubtitleSettings } from "$lib/storage"
 import { createRows, type Place, type Shown } from "$lib/subtitles/rows"
 import rowsCss from "$lib/subtitles/rows.css?inline"
 import type { WordHit } from "../page/pick"
+import { isFromUser } from "../page/user-input"
 import { highlightRanges, type Paint } from "../popover/highlight"
 import { safeArea, shiftInto } from "./area"
 import { dragToMove } from "./drag"
@@ -302,6 +303,9 @@ export const createOverlay = (
     root.addEventListener(type, (event) => event.stopPropagation())
   }
   root.addEventListener("click", (event) => {
+    if (!isFromUser(event)) {
+      return
+    }
     const word = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-word]") : null
     const hit = word === null ? undefined : hitOn(word)
     if (hit !== undefined) {
