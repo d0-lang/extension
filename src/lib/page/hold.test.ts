@@ -52,7 +52,7 @@ describe("watchAltHold", () => {
   let close: ReturnType<typeof vi.fn<() => void>>
 
   /** Hold with the cursor on whatever `hits` returns for each move, in turn. */
-  const hold = (hits: Array<WordHit>, fromUser = true) => {
+  const hold = (hits: Array<WordHit>, { cursorFromUser = true, altFromUser = true } = {}) => {
     const queue = [...hits]
     watchAltHold(fakeContext(aborts.signal), {
       isEnabled: () => true,
@@ -62,8 +62,8 @@ describe("watchAltHold", () => {
       show,
       close,
     })
-    movePointer(0, fromUser)
-    pressAlt(fromUser)
+    movePointer(0, cursorFromUser)
+    pressAlt(altFromUser)
   }
 
   beforeEach(() => {
@@ -89,7 +89,13 @@ describe("watchAltHold", () => {
 
   it("looks nothing up for an Alt press and cursor the page made up", () => {
     const [first] = texts()
-    hold([hitOn(first!, "Kaiser", 10)], false)
+    hold([hitOn(first!, "Kaiser", 10)], { cursorFromUser: false, altFromUser: false })
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  it("looks nothing up for an Alt press the page made up, with the user's cursor on a word", () => {
+    const [first] = texts()
+    hold([hitOn(first!, "Kaiser", 10)], { altFromUser: false })
     expect(show).not.toHaveBeenCalled()
   })
 
