@@ -29,10 +29,19 @@ const hitOn = (node: Text, word: string, left: number): WordHit => {
   return { word, anchor: { top: 10, bottom: 30, left, right: left + 40 }, element: node.parentElement, range }
 }
 
-const pressAlt = () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "AltLeft" }))
+/**
+ * Sends `event` as the user's, or as one the page made up. Only the browser marks events as trusted, so here the flag
+ * is set by hand.
+ */
+const send = (event: Event, fromUser: boolean) => {
+  Object.defineProperty(event, "isTrusted", { value: fromUser })
+  window.dispatchEvent(event)
+}
 
-const movePointer = (x: number) => {
-  window.dispatchEvent(new MouseEvent("pointermove", { clientX: x, clientY: 20 }))
+const pressAlt = (fromUser = true) => send(new KeyboardEvent("keydown", { code: "AltLeft" }), fromUser)
+
+const movePointer = (x: number, fromUser = true) => {
+  send(new MouseEvent("pointermove", { clientX: x, clientY: 20 }), fromUser)
   vi.advanceTimersByTime(SETTLED_MS)
 }
 
@@ -43,7 +52,7 @@ describe("watchAltHold", () => {
   let close: ReturnType<typeof vi.fn<() => void>>
 
   /** Hold with the cursor on whatever `hits` returns for each move, in turn. */
-  const hold = (hits: Array<WordHit>) => {
+  const hold = (hits: Array<WordHit>, { cursorFromUser = true, altFromUser = true } = {}) => {
     const queue = [...hits]
     watchAltHold(fakeContext(aborts.signal), {
       isEnabled: () => true,
@@ -53,8 +62,8 @@ describe("watchAltHold", () => {
       show,
       close,
     })
-    movePointer(0)
-    pressAlt()
+    movePointer(0, cursorFromUser)
+    pressAlt(altFromUser)
   }
 
   beforeEach(() => {
@@ -77,6 +86,25 @@ describe("watchAltHold", () => {
   })
 
   const texts = () => [...document.querySelectorAll("p")].map((paragraph) => paragraph.firstChild as Text)
+
+  it("looks nothing up for an Alt press and cursor the page made up", () => {
+    const [first] = texts()
+    hold([hitOn(first!, "Kaiser", 10)], { cursorFromUser: false, altFromUser: false })
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  it("looks nothing up for an Alt press the page made up, with the user's cursor on a word", () => {
+    const [first] = texts()
+    hold([hitOn(first!, "Kaiser", 10)], { altFromUser: false })
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  it("does not follow a cursor the page made up during a real hold", () => {
+    const [first, second] = texts()
+    hold([hitOn(first!, "Kaiser", 10), hitOn(second!, "Kaiser", 10)])
+    movePointer(1, false)
+    expect(show).toHaveBeenCalledTimes(1)
+  })
 
   it("does not look a word up again when the text moves under a still cursor", () => {
     const [first] = texts()

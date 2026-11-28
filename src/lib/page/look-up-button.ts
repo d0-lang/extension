@@ -1,5 +1,6 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import type { AnchorRect } from "./pick"
+import { isFromUser } from "./user-input"
 
 const GAP_PX = 4
 const MARGIN_PX = 8
@@ -52,7 +53,10 @@ export const createLookUpButton = (ctx: ContentScriptContext, onPress: () => voi
     // A press on something that is not text would end the selection.
     host.addEventListener("pointerdown", (event) => event.preventDefault())
     host.addEventListener("mousedown", (event) => event.preventDefault())
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
+      if (!isFromUser(event)) {
+        return
+      }
       hide()
       onPress()
     })

@@ -1,5 +1,6 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import type { WordHit } from "./pick"
+import { isFromUser } from "./user-input"
 
 /** Sweeping across a sentence must not send every word to a server. */
 const SETTLE_MS = 120
@@ -172,8 +173,11 @@ export const watchAltHold = (
   ctx.addEventListener(
     window,
     "pointermove",
-    ({ clientX: x, clientY: y }) => {
-      pointer = { x, y }
+    (event) => {
+      if (!isFromUser(event)) {
+        return
+      }
+      pointer = { x: event.clientX, y: event.clientY }
       if (holding && !frameQueued) {
         frameQueued = true
         ctx.requestAnimationFrame(() => {
@@ -188,7 +192,7 @@ export const watchAltHold = (
     window,
     "keydown",
     (event) => {
-      if (event.code === "AltLeft" && !event.repeat && isEnabled() && !isTyping()) {
+      if (event.code === "AltLeft" && isFromUser(event) && !event.repeat && isEnabled() && !isTyping()) {
         holding = true
         // Only during a hold, because a non-passive wheel listener makes every other scroll wait on this page's main thread.
         window.addEventListener("wheel", onWheel, { capture: true, passive: false, signal: ctx.signal })
@@ -206,7 +210,7 @@ export const watchAltHold = (
     window,
     "keyup",
     (event) => {
-      if (event.code === "AltLeft" && holding) {
+      if (event.code === "AltLeft" && isFromUser(event) && holding) {
         // Firefox can open its menu bar when Alt is released.
         event.preventDefault()
         release(true)

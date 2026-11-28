@@ -3,6 +3,10 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { selectedText, type AnchorRect, type Selected } from "./pick"
 import { watchTouchSelection } from "./select"
 
+/** Whether the test's input counts as the user's. Only the browser marks events as trusted, so it is stood in for. */
+const input = vi.hoisted(() => ({ fromUser: true }))
+vi.mock("./user-input", () => ({ isFromUser: () => input.fromUser }))
+
 /** Longer than a selection takes to settle. */
 const SETTLED_MS = 500
 
@@ -59,6 +63,7 @@ describe("watchTouchSelection", () => {
   })
 
   afterEach(() => {
+    input.fromUser = true
     aborts.abort()
     window.getSelection()!.removeAllRanges()
     document.body.replaceChildren()
@@ -93,6 +98,21 @@ describe("watchTouchSelection", () => {
     expect(button()).toBeUndefined()
     await pressButton()
     expect(show.mock.calls.map(([selected]) => selected.word)).toEqual(["ma kota"])
+  })
+
+  it("offers no button for a touch the page made up, and a press it makes up does not look up", async () => {
+    input.fromUser = false
+    press("touch")
+    select("kota")
+    await settle()
+    expect(button()).toBeUndefined()
+    input.fromUser = true
+    press("touch")
+    select("ma")
+    await settle()
+    input.fromUser = false
+    button()!.click()
+    expect(show).not.toHaveBeenCalled()
   })
 
   it("offers no button for a selection made with a mouse, one in the popover, or a passage", async () => {
