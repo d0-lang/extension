@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { defineConfig } from "wxt"
 import tailwindcss from "@tailwindcss/vite"
 
@@ -27,6 +28,15 @@ const buildCommit = (): string => {
 export default defineConfig({
   srcDir: "src",
   modules: ["@wxt-dev/module-svelte"],
+  hooks: {
+    // The player's pitch library is one file that is both its module and its audio worklet, so it ships as it is.
+    "build:publicAssets": (_, files) => {
+      files.push({
+        absoluteSrc: resolve("node_modules/signalsmith-stretch/SignalsmithStretch.mjs"),
+        relativeDest: "signalsmith-stretch.js",
+      })
+    },
+  },
   alias: {
     $lib: "src/lib",
   },
@@ -39,6 +49,11 @@ export default defineConfig({
     description: "Look up words on any page using dictionary servers you choose.",
     permissions: ["storage", "contextMenus", "notifications", "alarms"],
     host_permissions: ["<all_urls>"],
+    // The player's pitch library is WebAssembly, which the default policy does not run. In this shape for Firefox
+    // too: WXT makes it the string MV2 takes, and fails in dev on one already a string.
+    content_security_policy: {
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+    },
     // WXT builds `marks.content.css` but leaves a style-only content script out of the manifest.
     content_scripts: [
       {

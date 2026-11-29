@@ -24,7 +24,7 @@ To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, F
 - **Lookup on any page.** Hold <kbd>Alt</kbd> over a word, or use the context menu on a word or selection. On a phone, select a word and tap the **Look up** button under it.
 - **Clickable subtitles.** On YouTube, the ARD Mediathek, tagesschau.de, ZDF, Arte, RTVE Play, NHK and DW Learn German, and on other sites whose videos have subtitle tracks, like Vimeo, click a word in the subtitles to look it up. The video pauses while the lookup is open, and the line before stays above the current one. Right-click a line to copy it.
 - **Anki**. Click <kbd>Q</kbd> to add a word to the flashcard queue, than if needed edit what u want to keep (remove senses, edit the sentence)
-- **Video player.** Watch a video file from your computer with SRT, WebVTT or ASS subtitles you can click, from **Watch a video file** in the popup. If the subtitles run early or late, shift them in the subtitle menu or with <kbd>G</kbd> and <kbd>H</kbd>. The menu's ⋮ by a file changes its language or takes it off the list. The video and its subtitles can play slower or faster, from the speed button or with <kbd><</kbd> and <kbd>></kbd>.
+- **Video player.** Watch a video file from your computer with SRT, WebVTT or ASS subtitles you can click, from **Watch a video file** in the popup. If the subtitles run early or late, shift them in the subtitle menu or with <kbd>G</kbd> and <kbd>H</kbd>. The menu's ⋮ by a file changes its language or takes it off the list. The video and its subtitles can play slower or faster, from the speed button or with <kbd><</kbd> and <kbd>></kbd>, with voices kept at their pitch by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch).
 - **Phrases.** With the sentence around the word, a server can find the phrase it belongs to and highlight its pieces.
 - **Several languages.** The page's language is detected, so the right server answers. The language you pick in the popover stays the default for that page.
 - **Keyboard.** <kbd>W</kbd> / <kbd>S</kbd> scroll the popover, <kbd>A</kbd> / <kbd>D</kbd> move between the parts of a split word, like _Rettung_ and _Fonds_ in _Rettungsfonds_, <kbd>E</kbd> plays the pronunciation, <kbd>Esc</kbd> closes it.
@@ -56,6 +56,8 @@ Servers sign what they send with an Ed25519 key. DaDict keeps the key from when 
 | `contextMenus`  | The **Look up** item in the right-click menu.                       |
 | `notifications` | Tell you when a server moved or its key changed.                    |
 | `alarms`        | Check your servers once a day while the browser stays open.         |
+
+The extension's own pages can also run WebAssembly (`wasm-unsafe-eval` in the content security policy). It is for [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.2, MIT, which keeps voices at their pitch when the video player plays faster or slower. The library ships inside the extension as `signalsmith-stretch.js`, copied unchanged from its [npm package](https://www.npmjs.com/package/signalsmith-stretch) by the build, and nothing is downloaded. Browsers do not ask users to accept it.
 
 ## Development
 
