@@ -3,59 +3,67 @@
   import CheckIcon from "@lucide/svelte/icons/check"
   import UploadIcon from "@lucide/svelte/icons/upload"
   import { languageName } from "$lib/languages"
+  import type { SubtitleChoice } from "../open/choice.svelte"
   import ChooseFiles from "../open/ChooseFiles.svelte"
-  import { languageInName } from "../open/language"
-  import type { FileTrack } from "../open/subtitles"
+  import FileRow from "./FileRow.svelte"
   import { keepFocus } from "./keys"
+  import LanguageList from "./LanguageList.svelte"
+  import { ITEM } from "./menu"
   import TimingControl from "./TimingControl.svelte"
 
   /**
    * The subtitles button, named after the language showing, with a menu of the subtitle files, their timing and a way
-   * to open another. It is drawn in the player, so it shows in fullscreen too.
+   * to open another. It is drawn in the player, so it shows in fullscreen too, as do the menus inside it.
    */
   let {
     open = $bindable(),
-    track,
-    subtitleFiles,
-    off,
-    shiftMs,
+    subtitles,
     onFiles,
-    onPickSubtitles,
-    onOff,
-    onShift,
   }: {
     open: boolean
-    track: FileTrack | undefined
-    subtitleFiles: ReadonlyArray<File>
-    /** Whether the subtitles are turned off. */
-    off: boolean
-    shiftMs: number
+    subtitles: SubtitleChoice
     onFiles: (files: Iterable<File>) => void
-    onPickSubtitles: (file: File) => void
-    onOff: () => void
-    onShift: (ms: number) => void
   } = $props()
 
   let menu: HTMLDivElement | undefined = $state()
+  /** The file whose actions are open. */
+  let actionsFor = $state.raw<File>()
+  /** The file whose language is being chosen, with the list in the menu's place. */
+  let languageFor = $state.raw<File>()
 
-  const languageOf = (name: string): string | undefined =>
-    name === track?.name ? track.lang || undefined : languageInName(name)
+  $effect(() => {
+    if (!open) {
+      actionsFor = undefined
+      languageFor = undefined
+    }
+  })
 
   const label = (lang: string | undefined): string =>
-    lang === undefined ? "Language unknown" : languageName(lang)
-
-  const item =
-    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-white/15"
+    lang === undefined || lang === "" ? "Language unknown" : languageName(lang)
 </script>
 
 <svelte:window
   onpointerdown={(event) => {
-    if (open && menu !== undefined && !event.composedPath().includes(menu)) {
+    if (!open || menu === undefined) {
+      return
+    }
+    const path = event.composedPath()
+    if (!path.includes(menu)) {
       open = false
+    } else if (!path.some((at) => at instanceof Element && at.hasAttribute("data-file-actions"))) {
+      actionsFor = undefined
     }
   }}
   onkeydown={(event) => {
-    if (open && event.key === "Escape") {
+    if (!open || event.key !== "Escape") {
+      return
+    }
+    // One step back at a time.
+    if (actionsFor !== undefined) {
+      actionsFor = undefined
+    } else if (languageFor !== undefined) {
+      languageFor = undefined
+    } else {
       open = false
     }
   }}
@@ -71,7 +79,7 @@
         aria-expanded={open}
         onmousedown={keepFocus}
         onclick={() => {
-          if (subtitleFiles.length === 0) {
+          if (subtitles.files.length === 0) {
             choose()
           } else {
             open = !open
@@ -80,10 +88,12 @@
       >
         <CaptionsIcon class="size-5 shrink-0" />
         <span class="truncate">
-          {#if off}
+          {#if subtitles.off}
             Subtitles off
+          {:else if subtitles.track === undefined}
+            Add subtitles
           {:else}
-            {track === undefined ? "Add subtitles" : label(track.lang || undefined)}
+            {label(subtitles.track.lang)}
           {/if}
         </span>
       </button>
@@ -92,59 +102,85 @@
           role="menu"
           class="absolute right-0 bottom-full mb-2 flex w-72 flex-col rounded-lg bg-neutral-900/95 p-1 text-sm shadow-lg ring-1 ring-white/10"
         >
-          <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={off}
-            class={item}
-            onmousedown={keepFocus}
-            onclick={() => {
-              open = false
-              onOff()
-            }}
-          >
-            <CheckIcon class={["size-4 shrink-0", !off && "invisible"]} />
-            <span class="font-medium">Off</span>
-          </button>
-          {#each subtitleFiles as file (file.name)}
-            {@const showing = !off && file.name === track?.name}
+          {#if languageFor !== undefined}
+            {@const file = languageFor}
+            <LanguageList
+              name={file.name}
+              chosen={subtitles.chosenLanguage(file)}
+              onChoose={(lang) => {
+                // Before the list closes, after which `file` reads as nothing.
+                void subtitles.setLanguage(file, lang)
+                languageFor = undefined
+              }}
+              onBack={() => {
+                languageFor = undefined
+              }}
+            />
+          {:else}
             <button
               type="button"
               role="menuitemradio"
-              aria-checked={showing}
-              class={item}
-              title={file.name}
+              aria-checked={subtitles.off}
+              class={ITEM}
               onmousedown={keepFocus}
               onclick={() => {
                 open = false
-                onPickSubtitles(file)
+                subtitles.turnOff()
               }}
             >
-              <CheckIcon class={["size-4 shrink-0", !showing && "invisible"]} />
-              <span class="flex min-w-0 flex-col">
-                <span class="font-medium">{label(languageOf(file.name))}</span>
-                <span class="truncate text-xs opacity-60">{file.name}</span>
-              </span>
+              <CheckIcon class={["size-4 shrink-0", !subtitles.off && "invisible"]} />
+              <span class="font-medium">Off</span>
             </button>
-          {/each}
-          <div class="my-1 h-px bg-white/10"></div>
-          {#if track !== undefined && !off}
-            <TimingControl {shiftMs} {onShift} />
+            {#each subtitles.files as file (file.name)}
+              <FileRow
+                name={file.name}
+                language={label(subtitles.languageOf(file))}
+                showing={!subtitles.off && file === subtitles.track?.file}
+                actions={file === actionsFor}
+                onPick={() => {
+                  open = false
+                  void subtitles.pick(file)
+                }}
+                onActions={(wanted) => {
+                  actionsFor = wanted ? file : undefined
+                }}
+                onLanguage={() => {
+                  actionsFor = undefined
+                  languageFor = file
+                }}
+                onRemove={() => {
+                  actionsFor = undefined
+                  subtitles.remove(file)
+                  if (subtitles.files.length === 0) {
+                    open = false
+                  }
+                }}
+              />
+            {/each}
             <div class="my-1 h-px bg-white/10"></div>
+            {#if subtitles.track !== undefined && !subtitles.off}
+              <TimingControl
+                shiftMs={subtitles.shiftMs}
+                onShift={(ms) => {
+                  subtitles.shiftMs = ms
+                }}
+              />
+              <div class="my-1 h-px bg-white/10"></div>
+            {/if}
+            <button
+              type="button"
+              role="menuitem"
+              class={ITEM}
+              onmousedown={keepFocus}
+              onclick={() => {
+                open = false
+                choose()
+              }}
+            >
+              <UploadIcon class="size-4 shrink-0" />
+              Open subtitle file…
+            </button>
           {/if}
-          <button
-            type="button"
-            role="menuitem"
-            class={item}
-            onmousedown={keepFocus}
-            onclick={() => {
-              open = false
-              choose()
-            }}
-          >
-            <UploadIcon class="size-4 shrink-0" />
-            Open subtitle file…
-          </button>
         </div>
       {/if}
     </div>

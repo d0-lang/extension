@@ -1,0 +1,113 @@
+/** The subtitle files opened in the player, which of them shows, and what the viewer set for each. */
+import { SvelteMap } from "svelte/reactivity"
+import { languageInName } from "./language"
+import { loadSubtitles, problemOf, type FileTrack } from "./subtitles"
+
+/** Tells a file opened again from another of the same name, like the `English.srt` of two films. */
+const keyOf = ({ name, size, lastModified }: File): string => `${name}:${size}:${lastModified}`
+
+/** What is set for a file lasts until the page closes. */
+export class SubtitleChoice {
+  files = $state.raw<ReadonlyArray<File>>([])
+  /** Raw, since the controller searches its cues every frame. */
+  track = $state.raw<FileTrack | undefined>()
+  off = $state(false)
+  #shifts = new SvelteMap<string, number>()
+  #languages = new SvelteMap<string, string>()
+  /** The file being read, so an earlier one that takes longer does not replace it. */
+  #wanted: File | undefined
+
+  /** `report` is told what to say when a file could not be used, and nothing once one could. */
+  constructor(
+    private report: (problem: string | undefined) => void,
+    private load = loadSubtitles,
+  ) {}
+
+  /** How much later the subtitles show than their file says. */
+  get shiftMs(): number {
+    return this.track === undefined ? 0 : (this.#shifts.get(keyOf(this.track.file)) ?? 0)
+  }
+
+  set shiftMs(ms: number) {
+    if (this.track !== undefined) {
+      this.#shifts.set(keyOf(this.track.file), ms)
+    }
+  }
+
+  /** Adds `files` to the list, or starts the list over with them. One replaces another of its name. */
+  add(files: ReadonlyArray<File>, startOver: boolean) {
+    const kept = startOver ? [] : this.files
+    const named = (name: string) => files.find((file) => file.name === name)
+    this.files = [
+      ...kept.map((file) => named(file.name) ?? file),
+      ...files.filter((file) => !kept.some(({ name }) => name === file.name)),
+    ]
+  }
+
+  /** Shows `file`'s subtitles. */
+  async pick(file: File) {
+    if (await this.#read(file)) {
+      this.off = false
+    }
+  }
+
+  turnOff() {
+    this.#wanted = undefined
+    this.off = true
+  }
+
+  /** Takes `file` off the list. Nothing else takes its place if it was showing. */
+  remove(file: File) {
+    this.files = this.files.filter((other) => other !== file)
+    if (this.#wanted === file) {
+      this.#wanted = undefined
+    }
+    if (this.track?.file === file) {
+      this.track = undefined
+      this.off = true
+    }
+    if (this.files.length === 0) {
+      this.off = false
+    }
+  }
+
+  /** The language the viewer set for `file`, if any. */
+  chosenLanguage(file: File): string | undefined {
+    return this.#languages.get(keyOf(file))
+  }
+
+  /** The language `file` is in, as far as is known before it is read. */
+  languageOf(file: File): string | undefined {
+    const shown = this.track?.file === file ? this.track.lang || undefined : undefined
+    return this.chosenLanguage(file) ?? shown ?? languageInName(file.name)
+  }
+
+  /** Sets the language of `file`, or leaves it to be told from the file when unset. */
+  async setLanguage(file: File, lang: string | undefined) {
+    if (lang === undefined) {
+      this.#languages.delete(keyOf(file))
+    } else {
+      this.#languages.set(keyOf(file), lang)
+    }
+    // Read again, as the language also says which encoding an older file is in.
+    if (this.track?.file === file) {
+      await this.#read(file)
+    }
+  }
+
+  /** Makes `file` the track, unless it could not be read or something else was wanted meanwhile. */
+  async #read(file: File): Promise<boolean> {
+    this.#wanted = file
+    const loaded = await this.load(file, this.chosenLanguage(file))
+    if (this.#wanted !== file) {
+      return false
+    }
+    if (loaded.isErr()) {
+      this.report(problemOf(file.name, loaded.error))
+      return false
+    }
+    this.report(undefined)
+    this.track = loaded.value
+    return true
+  }
+}

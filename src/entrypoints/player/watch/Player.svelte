@@ -3,7 +3,7 @@
   import type { ContentScriptContext } from "wxt/utils/content-script-context"
   import { Button } from "$lib/components/ui/button"
   import type { Lookup } from "$lib/lookup"
-  import type { FileTrack } from "../open/subtitles"
+  import type { SubtitleChoice } from "../open/choice.svelte"
   import ChooseFiles from "../open/ChooseFiles.svelte"
   import Controls from "./Controls.svelte"
   import { actionOf } from "./keys"
@@ -17,27 +17,14 @@
     ctx,
     lookup,
     video,
-    track,
-    subtitleFiles,
-    subtitlesOff,
-    shiftMs,
+    subtitles,
     onFiles,
-    onPickSubtitles,
-    onSubtitlesOff,
-    onShift,
   }: {
     ctx: ContentScriptContext
     lookup: Lookup
     video: { url: string; name: string }
-    track: FileTrack | undefined
-    subtitleFiles: ReadonlyArray<File>
-    subtitlesOff: boolean
-    /** How much later the subtitles show than their file says. */
-    shiftMs: number
+    subtitles: SubtitleChoice
     onFiles: (files: Iterable<File>) => void
-    onPickSubtitles: (file: File) => void
-    onSubtitlesOff: () => void
-    onShift: (ms: number) => void
   } = $props()
 
   /** How far the arrow keys skip. */
@@ -69,13 +56,14 @@
   let idleTimer: ReturnType<typeof setTimeout> | undefined
 
   onMount(() => {
-    const subtitles = showFileSubtitles(ctx, lookup.subtitleOptions, () =>
-      track === undefined
+    const shown = showFileSubtitles(ctx, lookup.subtitleOptions, () => {
+      const { track, off, shiftMs } = subtitles
+      return track === undefined
         ? undefined
-        : { player: box, video: element, track, key: video.name, hidden: subtitlesOff, shiftMs },
-    )
-    lookup.useSubtitles(subtitles)
-    subtitles.start()
+        : { player: box, video: element, track, key: video.name, hidden: off, shiftMs }
+    })
+    lookup.useSubtitles(shown)
+    shown.start()
     void getSound()
       .then((sound) => {
         volume = sound.volume
@@ -130,11 +118,11 @@
 
   /** Shifts the subtitles a step by key, and says where they are now, as the menu may be closed. */
   const nudge = (ms: number) => {
-    if (track === undefined || subtitlesOff) {
+    if (subtitles.track === undefined || subtitles.off) {
       return
     }
-    const next = shiftBy(shiftMs, ms)
-    onShift(next)
+    const next = shiftBy(subtitles.shiftMs, ms)
+    subtitles.shiftMs = next
     note = `Subtitles ${shiftLabel(next)}`
     clearTimeout(noteTimer)
     noteTimer = setTimeout(() => {
@@ -247,17 +235,11 @@
     {paused}
     {duration}
     {fullscreen}
-    {track}
-    {subtitleFiles}
-    {subtitlesOff}
-    {shiftMs}
+    {subtitles}
     hidden={controlsHidden}
     {previews}
     onToggle={toggle}
     onFullscreen={toggleFullscreen}
     {onFiles}
-    {onPickSubtitles}
-    {onSubtitlesOff}
-    {onShift}
   />
 </div>
