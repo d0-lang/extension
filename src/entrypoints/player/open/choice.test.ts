@@ -71,6 +71,15 @@ describe("SubtitleChoice", () => {
     expect([choice.track?.file, choice.off, choice.languageOf(b)]).toEqual([a, true, "de"])
   })
 
+  it("knows the language of a file never shown, and keeps it after another shows", async () => {
+    const [a, b] = [file("a.srt"), file("b.srt")]
+    const { choice, problems } = await opened(a, b, file("bad.srt"))
+    expect([choice.languageOf(a), choice.languageOf(b)]).toEqual(["en", "en"])
+    await choice.pick(b)
+    expect(choice.languageOf(a)).toBe("en")
+    expect(problems.filter(Boolean)).toEqual([])
+  })
+
   it("says what is wrong with a file and keeps the one showing", async () => {
     const a = file("a.srt")
     const { choice, problems } = await opened(a)

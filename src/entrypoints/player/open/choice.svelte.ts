@@ -14,6 +14,8 @@ export class SubtitleChoice {
   off = $state(false)
   #shifts = new SvelteMap<string, number>()
   #languages = new SvelteMap<string, string>()
+  /** The language each file was found to be in when read. */
+  #found = new SvelteMap<string, string>()
   /** The file being read, so an earlier one that takes longer does not replace it. */
   #wanted: File | undefined
 
@@ -42,6 +44,10 @@ export class SubtitleChoice {
       ...kept.map((file) => named(file.name) ?? file),
       ...files.filter((file) => !kept.some(({ name }) => name === file.name)),
     ]
+    // So the list names each file's language before it is shown.
+    for (const file of files) {
+      void this.#find(file)
+    }
   }
 
   /** Shows `file`'s subtitles. */
@@ -76,10 +82,9 @@ export class SubtitleChoice {
     return this.#languages.get(keyOf(file))
   }
 
-  /** The language `file` is in, as far as is known before it is read. */
+  /** The language of `file`: the one set for it, or else the one it was found to be in. */
   languageOf(file: File): string | undefined {
-    const shown = this.track?.file === file ? this.track.lang || undefined : undefined
-    return this.chosenLanguage(file) ?? shown ?? languageInName(file.name)
+    return this.chosenLanguage(file) ?? this.#found.get(keyOf(file)) ?? languageInName(file.name)
   }
 
   /** Sets the language of `file`, or leaves it to be told from the file when unset. */
@@ -92,6 +97,17 @@ export class SubtitleChoice {
     // Read again, as the language also says which encoding an older file is in.
     if (this.track?.file === file) {
       await this.#read(file)
+    }
+  }
+
+  /** Reads `file` for its language alone. One that cannot be read is only reported once it is picked. */
+  async #find(file: File) {
+    if (this.#found.has(keyOf(file)) || languageInName(file.name) !== undefined) {
+      return
+    }
+    const loaded = await this.load(file)
+    if (loaded.isOk()) {
+      this.#found.set(keyOf(file), loaded.value.lang)
     }
   }
 
