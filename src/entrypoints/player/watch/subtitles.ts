@@ -1,5 +1,5 @@
 /** A subtitle file's cues over the player's video. */
-import { showSubtitles, type Subtitles, type SubtitlesOptions, type Track } from "$lib/subtitles/controller"
+import { showSubtitles, type Frame, type Subtitles, type SubtitlesOptions } from "$lib/subtitles/controller"
 import type { Host } from "$lib/subtitles/host"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 
@@ -12,7 +12,7 @@ const PLAYER_HOST: Host = {
 }
 
 /** What plays now. `key` names the video, since a drag places the subtitles for one video. */
-export type Playing = { player: HTMLElement; video: HTMLVideoElement; track: Track; key: string }
+export type Playing = Omit<Frame, "key"> & { key: string }
 
 /** Shows the cues of what `playing` gives, once `start` is called. Nothing shows while it gives nothing. */
 export const showFileSubtitles = (
@@ -25,8 +25,5 @@ export const showFileSubtitles = (
     // The page is opened to watch with them, so no switch turns them off.
     isOn: () => Promise.resolve(true),
     keys: [],
-    frame: () => {
-      const now = playing()
-      return now === undefined ? undefined : { ...now, hidden: false }
-    },
+    frame: playing,
   })

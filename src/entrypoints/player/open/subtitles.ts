@@ -6,12 +6,15 @@ import { readSubtitleFile, type SubtitleFileError } from "../formats/read"
 import { languageOf } from "./language"
 
 /** A track and the file it came from. */
-export type FileTrack = Track & { name: string }
+export type FileTrack = Track & { name: string; file: File }
 
-/** The cues of `file`, its language, and how fast they go. */
-export const loadSubtitles = (file: File): ResultAsync<FileTrack, SubtitleFileError> =>
-  readSubtitleFile(file).andThen((cues) =>
-    ResultAsync.fromSafePromise(languageOf(file.name, cues)).map((lang) => ({
+/** The cues of `file`, its language, and how fast they go. `chosen` is the language the viewer says it is in. */
+export const loadSubtitles = (file: File, chosen?: string): ResultAsync<FileTrack, SubtitleFileError> =>
+  readSubtitleFile(file, undefined, chosen).andThen((cues) =>
+    ResultAsync.fromSafePromise(
+      chosen === undefined ? languageOf(file.name, cues) : Promise.resolve(chosen),
+    ).map((lang) => ({
+      file,
       name: file.name,
       lang,
       cues,

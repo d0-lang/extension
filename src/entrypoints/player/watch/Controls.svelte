@@ -5,7 +5,7 @@
   import PlayIcon from "@lucide/svelte/icons/play"
   import Volume2Icon from "@lucide/svelte/icons/volume-2"
   import VolumeXIcon from "@lucide/svelte/icons/volume-x"
-  import type { FileTrack } from "../open/subtitles"
+  import type { SubtitleChoice } from "../open/choice.svelte"
   import SubtitleMenu from "./SubtitleMenu.svelte"
   import type { Previews } from "./previews.svelte"
   import SeekPreview from "./SeekPreview.svelte"
@@ -18,33 +18,32 @@
     currentTime = $bindable(),
     volume = $bindable(),
     muted = $bindable(),
+    menuOpen = $bindable(),
     paused,
     duration,
     fullscreen,
     previews,
-    track,
-    subtitleFiles,
+    subtitles,
     hidden,
     onToggle,
     onFullscreen,
     onFiles,
-    onPickSubtitles,
   }: {
     currentTime: number
     volume: number
     muted: boolean
+    /** Whether the subtitle menu is open. */
+    menuOpen: boolean
     paused: boolean
     duration: number
     fullscreen: boolean
-    track: FileTrack | undefined
-    subtitleFiles: ReadonlyArray<File>
+    subtitles: SubtitleChoice
     /** Faded out while the video plays and the pointer rests. */
     hidden: boolean
     previews: Previews | undefined
     onToggle: () => void
     onFullscreen: () => void
     onFiles: (files: Iterable<File>) => void
-    onPickSubtitles: (file: File) => void
   } = $props()
 
   const button =
@@ -97,7 +96,7 @@
       />
       <span class="ml-2 text-sm tabular-nums">{formatTime(currentTime)} / {formatTime(duration)}</span>
       <div class="flex-1"></div>
-      <SubtitleMenu {track} {subtitleFiles} {hidden} {onFiles} {onPickSubtitles} />
+      <SubtitleMenu bind:open={menuOpen} {subtitles} {onFiles} />
       <button
         type="button"
         class={button}

@@ -26,7 +26,7 @@
   import { ankiErrorText } from "$lib/anki/connect"
   import { AnkiConnection } from "./connection.svelte"
   import DeckPicker from "./DeckPicker.svelte"
-  import { sourceLanguages } from "./languages"
+  import { sourceLanguages } from "$lib/languages"
 
   const connection = new AnkiConnection()
   /** Unset until storage answers, so the switch does not flip after showing. */

@@ -25,6 +25,8 @@ describe("actionOf", () => {
     expect(press("ArrowLeft")).toBe("back")
     expect(press("ArrowUp")).toBe("louder")
     expect(press("f")).toBe("fullscreen")
+    expect(press("g")).toBe("earlier")
+    expect(press("H")).toBe("later")
   })
 
   it("leaves keys with a modifier, like a lookup's Alt", () => {

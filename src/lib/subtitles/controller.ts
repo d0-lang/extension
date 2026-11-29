@@ -32,6 +32,7 @@ export type Track = { lang: string; cues: ReadonlyArray<Cue>; fast: boolean }
 /**
  * What a site shows now: the video, the player it plays in, and the track it has on. `hidden` is whether no cue is to
  * show for now, like during an ad. `key` names the video, since a drag places the subtitles for one video.
+ * `shiftMs` shows the cues that much later than the track has them, or earlier when negative.
  */
 export type Frame = {
   player: HTMLElement
@@ -39,6 +40,7 @@ export type Frame = {
   track: Track
   hidden: boolean
   key: string | undefined
+  shiftMs?: number
 }
 
 /** Where a site's subtitles come from. */
@@ -150,7 +152,7 @@ export const showSubtitles = (
       removeOverlay()
       return
     }
-    const { player, video, track, hidden } = frame
+    const { player, video, track, hidden, shiftMs = 0 } = frame
     // A fast track shows without the slide, so its subtitles do not keep moving.
     const slide = settings.slide && !(settings.calm && track.fast)
     if (overlay?.player !== player || overlaySlides !== slide) {
@@ -161,7 +163,7 @@ export const showSubtitles = (
       overlaySlides = slide
     }
     overlay.show(
-      hidden ? undefined : shownAt(track.cues, video.currentTime * 1000, settings.styles),
+      hidden ? undefined : shownAt(track.cues, video.currentTime * 1000 - shiftMs, settings.styles),
       track.lang,
     )
   }

@@ -51,20 +51,19 @@ export const cuesOf = (name: string, text: string): Result<Array<Cue>, SubtitleF
 }
 
 /**
- * The cues of a subtitle `file`, in the order they show, in the encoding it was saved in. `detect` stands in for the
- * browser's language detection.
+ * The cues of a subtitle `file`, in the order they show, in the encoding it was saved in. `lang`, what the file is
+ * said to be in, is the one its name says unless given. `detect` stands in for the browser's language detection.
  */
 export const readSubtitleFile = (
   file: File,
   detect: Detect = detectWithBrowser,
+  lang: string | undefined = languageInName(file.name),
 ): ResultAsync<Array<Cue>, SubtitleFileError> =>
   ResultAsync.fromPromise(file.arrayBuffer(), (cause): SubtitleFileError => ({
     kind: "unreadable",
     cause: toError(cause),
   }))
     .andThen((bytes) =>
-      ResultAsync.fromSafePromise(
-        decodeSubtitles(bytes, languageInName(file.name), (text) => sampleOf(file.name, text), detect),
-      ),
+      ResultAsync.fromSafePromise(decodeSubtitles(bytes, lang, (text) => sampleOf(file.name, text), detect)),
     )
     .andThen((text) => cuesOf(file.name, text))

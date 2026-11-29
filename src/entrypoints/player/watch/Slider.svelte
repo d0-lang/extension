@@ -7,6 +7,7 @@
    */
   let {
     value = $bindable(),
+    min = 0,
     max,
     step,
     label,
@@ -14,10 +15,11 @@
     class: className,
   }: {
     value: number
+    min?: number
     max: number
     step: number | "any"
     label: string
-    /** How much of the track is filled, from 0 to 1. The value's share when unset. */
+    /** How much of the track is filled, from 0 to 1. The value's share up to `max` when unset. */
     filled?: number
     class?: ClassValue
   } = $props()
@@ -29,7 +31,7 @@
 <input
   type="range"
   aria-label={label}
-  min="0"
+  {min}
   {max}
   {step}
   bind:value
