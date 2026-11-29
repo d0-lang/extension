@@ -23,7 +23,7 @@ To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, F
 
 - **Lookup on any page.** Hold <kbd>Alt</kbd> over a word, or use the context menu on a word or selection. On a phone, select a word and tap the **Look up** button under it.
 - **Clickable subtitles.** On YouTube, the ARD Mediathek, tagesschau.de, ZDF, Arte, RTVE Play, NHK and DW Learn German, and on other sites whose videos have subtitle tracks, like Vimeo, click a word in the subtitles to look it up. The video pauses while the lookup is open, and the line before stays above the current one. Right-click a line to copy it.
-- **Anki**. Click <kbd>Q</kbd> to add a word to the flashcard queue, than if needed edit what u want to keep (remove senses, edit the sentence)
+- **Anki.** Press <kbd>Q</kbd> in the popover to add a word to the flashcard queue with its sentence. Before sending it to Anki, you can edit what goes on the card, like removing senses or changing the sentence.
 - **Video player.** Watch a video file from your computer with SRT, WebVTT or ASS subtitles you can click, from **Watch a video file** in the popup. If the subtitles run early or late, shift them in the subtitle menu or with <kbd>G</kbd> and <kbd>H</kbd>. The menu's ⋮ by a file changes its language or takes it off the list. The video and its subtitles can play slower or faster, from the speed button or with <kbd><</kbd> and <kbd>></kbd>, with voices kept at their pitch by [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch).
 - **Phrases.** With the sentence around the word, a server can find the phrase it belongs to and highlight its pieces.
 - **Several languages.** The page's language is detected, so the right server answers. The language you pick in the popover stays the default for that page.
@@ -34,12 +34,13 @@ To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, F
 
 ## Privacy
 
-DaDict only talks to the servers you add.
+DaDict sends what you look up only to the servers you add.
 
 - **What is sent:** the looked up word and its language. A server that supports it can also get the sentence the word is in. You choose this for each server when you add it: from all sites, from all sites except blocked ones, or never.
 - **Blocked sites:** sites like mail or documents can be listed in Settings. Their sentences only go to servers set to get sentences from all sites.
 - **On YouTube**, DaDict reads the caption track the player downloads, to show it with clickable words. Tracks stay in the tab's memory and are never stored or sent anywhere. A lookup sends the word and, if you allow sentences for that server, the subtitle it is in, the same as a sentence on any page. DaDict makes no requests to YouTube itself.
 - **On other sites**, DaDict reads the subtitle tracks the page's video already has, in the same way.
+- **On the ARD Mediathek, tagesschau.de, ZDF, Arte, RTVE Play and DW Learn German**, when the player downloads a subtitle file, DaDict downloads it once more, from the same address. RTVE's player gets its subtitles in pieces, so there DaDict asks `api.rtve.es`, RTVE's own service, for the video's list of subtitle files, and downloads the whole file from the `rtve.es` address the list gives. This happens even with that site's switch off. DaDict keeps the subtitles in the tab's memory and never sends the file anywhere. A lookup sends the word and, if you allow sentences for that server, the subtitle it is in, as on YouTube. The browser may cache the downloads, as it does what the page itself loads.
 - **Video files** you open in the player stay on your computer. They are played and read in the browser and never uploaded.
 - **Pronunciation audio** is played only when you ask, over HTTPS, from the answering server's own host or `upload.wikimedia.org`.
 - **Source links** in the popover go only to the sites a server credits in its signed metadata, like Wiktionary, and open without telling that site which page you were reading.
