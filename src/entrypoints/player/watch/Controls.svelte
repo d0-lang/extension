@@ -100,13 +100,14 @@
       >
         {#if muted || volume === 0}<VolumeXIcon class="size-5" />{:else}<Volume2Icon class="size-5" />{/if}
       </button>
+      <!-- A phone has no room for it, and has volume keys. -->
       <Slider
         bind:value={volume}
         max={1}
         step={0.05}
         label="Volume"
         filled={muted ? 0 : volume}
-        class="w-20"
+        class="w-20 max-sm:hidden"
       />
       <span class="ml-2 text-sm tabular-nums">{formatTime(currentTime)} / {formatTime(duration)}</span>
       <div class="flex-1"></div>

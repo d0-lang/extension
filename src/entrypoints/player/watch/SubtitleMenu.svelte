@@ -87,7 +87,8 @@
         }}
       >
         <CaptionsIcon class="size-5 shrink-0" />
-        <span class="truncate">
+        <!-- The icon alone on a phone, which has no room for the name. -->
+        <span class="truncate max-sm:sr-only">
           {#if subtitles.off}
             Subtitles off
           {:else if subtitles.track === undefined}

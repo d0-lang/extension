@@ -43,7 +43,7 @@
       open = !open
     }}
   >
-    <GaugeIcon class="size-5 shrink-0" />
+    <GaugeIcon class="size-5 shrink-0 max-sm:hidden" />
     {speedLabel(speed)}
   </button>
   {#if open}
