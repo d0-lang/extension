@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte"
+  import { onDestroy, onMount } from "svelte"
   import type { ContentScriptContext } from "wxt/utils/content-script-context"
   import { Button } from "$lib/components/ui/button"
   import type { Lookup } from "$lib/lookup"
@@ -7,6 +7,7 @@
   import ChooseFiles from "../open/ChooseFiles.svelte"
   import Controls from "./Controls.svelte"
   import { actionOf } from "./keys"
+  import { PitchCorrection } from "./pitch"
   import { Previews } from "./previews.svelte"
   import { getSound, setSound } from "./sound"
   import { Speed, speedBy, speedLabel, SPEED_STEP } from "./speed.svelte"
@@ -50,6 +51,7 @@
   // An open menu keeps the controls, so a new timing can be watched without moving the pointer.
   const controlsHidden = $derived(idle && openMenu === undefined)
   const speed = new Speed()
+  let pitch: PitchCorrection | undefined
   let note = $state<string>()
   let noteTimer: ReturnType<typeof setTimeout> | undefined
   let failed = $state(false)
@@ -82,7 +84,10 @@
     // The default too, which a new video starts at.
     element.defaultPlaybackRate = speed.value
     element.playbackRate = speed.value
+    pitch ??= new PitchCorrection(element)
+    void pitch.follow(speed.value)
   })
+  onDestroy(() => pitch?.close())
 
   $effect(() => {
     document.title = `${video.name} · DaDict`
