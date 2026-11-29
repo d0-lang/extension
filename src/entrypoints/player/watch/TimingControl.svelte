@@ -7,7 +7,7 @@
   let { shiftMs, onShift }: { shiftMs: number; onShift: (ms: number) => void } = $props()
 
   const key =
-    "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-white/30 text-xs hover:bg-white/15"
+    "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-white/30 text-[11px] hover:bg-white/15"
 </script>
 
 <div role="group" aria-label="Timing" class="px-2 py-1">
@@ -58,7 +58,7 @@
       H
     </button>
   </div>
-  <div class="flex justify-between px-9 text-[11px] opacity-60">
+  <div class="-mt-1 flex justify-between px-8 text-[11px] leading-none opacity-60">
     <span>Earlier</span>
     <span>Later</span>
   </div>
