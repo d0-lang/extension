@@ -30,7 +30,14 @@ const running = (context: AudioContext, video: HTMLVideoElement, signal: AbortSi
       }
     }
     const resume = () => void context.resume().then(check, () => {})
-    signal.addEventListener("abort", () => reject(signal.reason), { signal: done.signal })
+    signal.addEventListener(
+      "abort",
+      () => {
+        done.abort()
+        reject(signal.reason)
+      },
+      { signal: done.signal },
+    )
     video.addEventListener("play", resume, { signal: done.signal })
     window.addEventListener("pointerdown", resume, { signal: done.signal })
     window.addEventListener("keydown", resume, { signal: done.signal })
