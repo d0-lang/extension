@@ -22,6 +22,8 @@ export class SubtitleChoice {
   #reads = 0
   /** Whether the read under way turns the subtitles on, as its file was picked. */
   #turningOn = false
+  /** The language that was set for the track's file when it was read. */
+  #readAs: string | undefined
 
   /** `report` is told what to say when a file could not be used, and nothing once one could. */
   constructor(
@@ -68,7 +70,8 @@ export class SubtitleChoice {
   /** Takes `file` off the list. Nothing else takes its place if it was showing. */
   remove(file: File) {
     this.files = this.files.filter((other) => other !== file)
-    if (this.#wanted === file) {
+    const waitedOn = this.#wanted === file
+    if (waitedOn) {
       this.#drop()
     }
     if (this.track?.file === file) {
@@ -77,6 +80,9 @@ export class SubtitleChoice {
     }
     if (this.files.length === 0) {
       this.off = false
+    }
+    if (waitedOn) {
+      void this.#catchUp()
     }
   }
 
@@ -122,11 +128,23 @@ export class SubtitleChoice {
     this.#turningOn = false
   }
 
-  /** Makes `file` the track, unless it could not be read or something else was wanted meanwhile. */
-  async #read(file: File) {
+  /** Reads the track's file again if its language changed while another file was on the way to replacing it. */
+  async #catchUp() {
+    const { track } = this
+    if (track !== undefined && this.chosenLanguage(track.file) !== this.#readAs) {
+      await this.#read(track.file, true)
+    }
+  }
+
+  /**
+   * Makes `file` the track, unless it could not be read or something else was wanted meanwhile. `keepProblem` leaves
+   * what was last reported, about another file, to stay.
+   */
+  async #read(file: File, keepProblem = false) {
     const read = ++this.#reads
     this.#wanted = file
-    const loaded = await this.load(file, this.chosenLanguage(file))
+    const chosen = this.chosenLanguage(file)
+    const loaded = await this.load(file, chosen)
     if (read !== this.#reads) {
       return
     }
@@ -134,10 +152,17 @@ export class SubtitleChoice {
     this.#drop()
     if (loaded.isErr()) {
       this.report(problemOf(file.name, loaded.error))
+      // Not the track's own file, whose failure would only repeat.
+      if (this.track?.file !== file) {
+        await this.#catchUp()
+      }
       return
     }
-    this.report(undefined)
+    if (!keepProblem) {
+      this.report(undefined)
+    }
     this.track = loaded.value
+    this.#readAs = chosen
     if (turnOn) {
       this.off = false
     }

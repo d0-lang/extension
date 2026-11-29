@@ -18,24 +18,28 @@ const opened = async (...files: Array<File>) => {
   return { choice, problems }
 }
 
-/** A choice whose reads end when told to, in any order. */
+/** A choice whose reads end when told to, in any order, and fail when told to. */
 const held = () => {
-  const reads: Array<() => void> = []
+  const reads: Array<(fails: boolean) => void> = []
   const slow: typeof loadSubtitles = (file, chosen) =>
-    ResultAsync.fromSafePromise(
-      new Promise<FileTrack>((done) => {
-        reads.push(() => done({ file, name: file.name, lang: chosen ?? "en", cues: [], fast: false }))
+    ResultAsync.fromPromise(
+      new Promise<FileTrack>((done, fail) => {
+        reads.push((fails) =>
+          fails ? fail() : done({ file, name: file.name, lang: chosen ?? "en", cues: [], fast: false }),
+        )
       }),
+      () => ({ kind: "empty" as const }),
     )
   // Named with a language, so adding them reads nothing.
   const [a, b] = [file("a.en.srt"), file("b.en.srt")]
-  const choice = new SubtitleChoice(() => {}, slow)
+  const problems: Array<string | undefined> = []
+  const choice = new SubtitleChoice((problem) => problems.push(problem), slow)
   choice.add([a, b], true)
-  const end = async (read: number) => {
-    reads[read]!()
+  const end = async (read: number, fails = false) => {
+    reads[read]!(fails)
     await new Promise((done) => setTimeout(done))
   }
-  return { choice, a, b, end }
+  return { choice, a, b, end, problems }
 }
 
 describe("SubtitleChoice", () => {
@@ -137,5 +141,28 @@ describe("SubtitleChoice", () => {
     void choice.setLanguage(a, "de")
     await end(1)
     expect(choice.track?.file).toBe(b)
+  })
+
+  it("gives the file showing its new language once the pick it waited on fails, still saying why", async () => {
+    const { choice, a, b, end, problems } = held()
+    void choice.pick(a)
+    await end(0)
+    void choice.pick(b)
+    void choice.setLanguage(a, "de")
+    await end(1, true)
+    await end(2)
+    expect([choice.track?.file, choice.track?.lang]).toEqual([a, "de"])
+    expect(problems.at(-1)).toContain(b.name)
+  })
+
+  it("gives the file showing its new language once the file it waited on is removed", async () => {
+    const { choice, a, b, end } = held()
+    void choice.pick(a)
+    await end(0)
+    void choice.pick(b)
+    void choice.setLanguage(a, "de")
+    choice.remove(b)
+    await end(2)
+    expect([choice.track?.file, choice.track?.lang]).toEqual([a, "de"])
   })
 })
