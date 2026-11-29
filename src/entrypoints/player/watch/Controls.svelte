@@ -6,6 +6,7 @@
   import Volume2Icon from "@lucide/svelte/icons/volume-2"
   import VolumeXIcon from "@lucide/svelte/icons/volume-x"
   import type { SubtitleChoice } from "../open/choice.svelte"
+  import SpeedMenu from "./SpeedMenu.svelte"
   import SubtitleMenu from "./SubtitleMenu.svelte"
   import type { Previews } from "./previews.svelte"
   import SeekPreview from "./SeekPreview.svelte"
@@ -13,12 +14,13 @@
   import { formatTime } from "./time"
   import { keepFocus } from "./keys"
 
-  /** The bar under the video: playing, seeking, sound, subtitles and fullscreen. */
+  /** The bar under the video: playing, seeking, sound, speed, subtitles and fullscreen. */
   let {
     currentTime = $bindable(),
     volume = $bindable(),
     muted = $bindable(),
-    menuOpen = $bindable(),
+    openMenu = $bindable(),
+    speed,
     paused,
     duration,
     fullscreen,
@@ -28,12 +30,14 @@
     onToggle,
     onFullscreen,
     onFiles,
+    onSpeed,
   }: {
     currentTime: number
     volume: number
     muted: boolean
-    /** Whether the subtitle menu is open. */
-    menuOpen: boolean
+    /** Which of the bar's menus is open. */
+    openMenu: "speed" | "subtitles" | undefined
+    speed: number
     paused: boolean
     duration: number
     fullscreen: boolean
@@ -44,7 +48,17 @@
     onToggle: () => void
     onFullscreen: () => void
     onFiles: (files: Iterable<File>) => void
+    onSpeed: (speed: number) => void
   } = $props()
+
+  /** Closing a menu leaves another that opened in its place. */
+  const setOpen = (menu: "speed" | "subtitles", open: boolean) => {
+    if (open) {
+      openMenu = menu
+    } else if (openMenu === menu) {
+      openMenu = undefined
+    }
+  }
 
   const button =
     "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-white/15"
@@ -55,7 +69,7 @@
   class:opacity-0={hidden}
 >
   <!-- Only the controls take the pointer. The shade above them is over the subtitles' lower half. -->
-  <div data-controls class="flex flex-col gap-1 px-4 pb-3" class:pointer-events-auto={!hidden}>
+  <div data-controls class="relative flex flex-col gap-1 px-4 pb-3" class:pointer-events-auto={!hidden}>
     <SeekPreview {duration} {previews}>
       <Slider
         bind:value={currentTime}
@@ -86,17 +100,23 @@
       >
         {#if muted || volume === 0}<VolumeXIcon class="size-5" />{:else}<Volume2Icon class="size-5" />{/if}
       </button>
+      <!-- A phone has no room for it, and has volume keys. -->
       <Slider
         bind:value={volume}
         max={1}
         step={0.05}
         label="Volume"
         filled={muted ? 0 : volume}
-        class="w-20"
+        class="w-20 max-sm:hidden"
       />
       <span class="ml-2 text-sm tabular-nums">{formatTime(currentTime)} / {formatTime(duration)}</span>
       <div class="flex-1"></div>
-      <SubtitleMenu bind:open={menuOpen} {subtitles} {onFiles} />
+      <SpeedMenu bind:open={() => openMenu === "speed", (open) => setOpen("speed", open)} {speed} {onSpeed} />
+      <SubtitleMenu
+        bind:open={() => openMenu === "subtitles", (open) => setOpen("subtitles", open)}
+        {subtitles}
+        {onFiles}
+      />
       <button
         type="button"
         class={button}

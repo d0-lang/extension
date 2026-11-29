@@ -1,7 +1,17 @@
 /** The player's keys, like a video site's. */
 
 export type PlayerAction =
-  "toggle" | "back" | "forward" | "louder" | "quieter" | "fullscreen" | "mute" | "earlier" | "later"
+  | "toggle"
+  | "back"
+  | "forward"
+  | "louder"
+  | "quieter"
+  | "fullscreen"
+  | "mute"
+  | "earlier"
+  | "later"
+  | "slower"
+  | "faster"
 
 const ACTIONS: Record<string, PlayerAction> = {
   " ": "toggle",
@@ -15,6 +25,9 @@ const ACTIONS: Record<string, PlayerAction> = {
   // The subtitles' timing, as in VLC.
   g: "earlier",
   h: "later",
+  // The speed, as on YouTube.
+  "<": "slower",
+  ">": "faster",
 }
 
 /** Where a key belongs to what it is pressed in, like typing or a focused button. */

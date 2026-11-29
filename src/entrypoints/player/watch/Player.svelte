@@ -9,6 +9,7 @@
   import { actionOf } from "./keys"
   import { Previews } from "./previews.svelte"
   import { getSound, setSound } from "./sound"
+  import { Speed, speedBy, speedLabel, SPEED_STEP } from "./speed.svelte"
   import { showFileSubtitles } from "./subtitles"
   import { shiftBy, shiftLabel, SHIFT_STEP_MS } from "./timing"
 
@@ -33,7 +34,7 @@
   const VOLUME_STEP = 0.05
   /** How long the pointer rests before the controls fade, while the video plays. */
   const IDLE_MS = 2500
-  /** How long the note of a new timing stays. */
+  /** How long the note of a new timing or speed stays. */
   const NOTE_MS = 1500
 
   let box: HTMLDivElement
@@ -45,9 +46,10 @@
   let muted = $state(false)
   let fullscreen = $state(false)
   let idle = $state(false)
-  let menuOpen = $state(false)
+  let openMenu = $state<"speed" | "subtitles">()
   // An open menu keeps the controls, so a new timing can be watched without moving the pointer.
-  const controlsHidden = $derived(idle && !menuOpen)
+  const controlsHidden = $derived(idle && openMenu === undefined)
+  const speed = new Speed()
   let note = $state<string>()
   let noteTimer: ReturnType<typeof setTimeout> | undefined
   let failed = $state(false)
@@ -73,6 +75,13 @@
       .finally(() => {
         soundRead = true
       })
+    void speed.load()
+  })
+
+  $effect(() => {
+    // The default too, which a new video starts at.
+    element.defaultPlaybackRate = speed.value
+    element.playbackRate = speed.value
   })
 
   $effect(() => {
@@ -116,18 +125,28 @@
     }
   }
 
-  /** Shifts the subtitles a step by key, and says where they are now, as the menu may be closed. */
+  /** Shows `text` for a moment, for what a key did, as its menu may be closed. */
+  const say = (text: string) => {
+    note = text
+    clearTimeout(noteTimer)
+    noteTimer = setTimeout(() => {
+      note = undefined
+    }, NOTE_MS)
+  }
+
+  const changeSpeed = (by: number) => {
+    speed.set(speedBy(speed.value, by))
+    say(`Speed ${speedLabel(speed.value)}`)
+  }
+
+  /** Shifts the subtitles a step by key. */
   const nudge = (ms: number) => {
     if (subtitles.track === undefined || subtitles.off) {
       return
     }
     const next = shiftBy(subtitles.shiftMs, ms)
     subtitles.shiftMs = next
-    note = `Subtitles ${shiftLabel(next)}`
-    clearTimeout(noteTimer)
-    noteTimer = setTimeout(() => {
-      note = undefined
-    }, NOTE_MS)
+    say(`Subtitles ${shiftLabel(next)}`)
   }
 
   const onKey = (event: KeyboardEvent) => {
@@ -165,6 +184,12 @@
         break
       case "later":
         nudge(SHIFT_STEP_MS)
+        break
+      case "slower":
+        changeSpeed(-SPEED_STEP)
+        break
+      case "faster":
+        changeSpeed(SPEED_STEP)
         break
     }
   }
@@ -205,6 +230,12 @@
         void setSound({ volume: element.volume, muted: element.muted }).catch(() => {})
       }
     }}
+    onratechange={() => {
+      // The browser's own menu on the video changes the speed too.
+      if (element.playbackRate !== speed.value) {
+        speed.set(element.playbackRate)
+      }
+    }}
     onerror={() => {
       failed = true
     }}
@@ -228,7 +259,8 @@
     </p>
   {/if}
   <Controls
-    bind:menuOpen
+    bind:openMenu
+    speed={speed.value}
     bind:currentTime
     bind:volume
     bind:muted
@@ -241,5 +273,6 @@
     onToggle={toggle}
     onFullscreen={toggleFullscreen}
     {onFiles}
+    onSpeed={(next) => speed.set(next)}
   />
 </div>
