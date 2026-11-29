@@ -57,6 +57,8 @@ Servers sign what they send with an Ed25519 key. DaDict keeps the key from when 
 | `notifications` | Tell you when a server moved or its key changed.                    |
 | `alarms`        | Check your servers once a day while the browser stays open.         |
 
+The extension's own pages can also run WebAssembly (`wasm-unsafe-eval` in the content security policy). It is for [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.2, MIT, which keeps voices at their pitch when the video player plays faster or slower. The library ships inside the extension as `signalsmith-stretch.js`, copied unchanged from its [npm package](https://www.npmjs.com/package/signalsmith-stretch) by the build, and nothing is downloaded. Browsers do not ask users to accept it.
+
 ## Development
 
 Requires [Bun](https://bun.sh) 1.4.4. Node.js is not needed, since Bun runs the build tools itself.
