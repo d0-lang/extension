@@ -2,7 +2,7 @@
   import GaugeIcon from "@lucide/svelte/icons/gauge"
   import { keepFocus } from "./keys"
   import KeyedSlider from "./KeyedSlider.svelte"
-  import { MAX_SPEED, MIN_SPEED, speedLabel, SPEED_STEP, USUAL_SPEED } from "./speed"
+  import { MAX_SPEED, MIN_SPEED, speedBy, speedLabel, SPEED_STEP, USUAL_SPEED } from "./speed"
 
   /** The speed button, named after the speed, with a menu to change it. */
   let {
@@ -61,7 +61,7 @@
         step={SPEED_STEP}
         down={{ action: "slower", key: "<", name: "Slower" }}
         up={{ action: "faster", key: ">", name: "Faster" }}
-        onChange={onSpeed}
+        onChange={(next) => onSpeed(speedBy(next, 0))}
       />
     </div>
   {/if}
