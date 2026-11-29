@@ -16,8 +16,12 @@ export class SubtitleChoice {
   #languages = new SvelteMap<string, string>()
   /** The language each file was found to be in when read. */
   #found = new SvelteMap<string, string>()
-  /** The file being read, so an earlier one that takes longer does not replace it. */
+  /** The file being read to be the track, if any. */
   #wanted: File | undefined
+  /** Counts the reads, so one that ends after a newer one started is dropped. */
+  #reads = 0
+  /** Whether the read under way turns the subtitles on, as its file was picked. */
+  #turningOn = false
 
   /** `report` is told what to say when a file could not be used, and nothing once one could. */
   constructor(
@@ -52,13 +56,12 @@ export class SubtitleChoice {
 
   /** Shows `file`'s subtitles. */
   async pick(file: File) {
-    if (await this.#read(file)) {
-      this.off = false
-    }
+    this.#turningOn = true
+    await this.#read(file)
   }
 
   turnOff() {
-    this.#wanted = undefined
+    this.#drop()
     this.off = true
   }
 
@@ -66,7 +69,7 @@ export class SubtitleChoice {
   remove(file: File) {
     this.files = this.files.filter((other) => other !== file)
     if (this.#wanted === file) {
-      this.#wanted = undefined
+      this.#drop()
     }
     if (this.track?.file === file) {
       this.track = undefined
@@ -94,8 +97,9 @@ export class SubtitleChoice {
     } else {
       this.#languages.set(keyOf(file), lang)
     }
-    // Read again, as the language also says which encoding an older file is in.
-    if (this.track?.file === file) {
+    // Read again, as the language also says which encoding an older file is in. A file on its way to being the
+    // track counts over the one it replaces.
+    if ((this.#wanted ?? this.track?.file) === file) {
       await this.#read(file)
     }
   }
@@ -111,19 +115,31 @@ export class SubtitleChoice {
     }
   }
 
+  /** Leaves the read under way, if any, without effect. */
+  #drop() {
+    this.#reads++
+    this.#wanted = undefined
+    this.#turningOn = false
+  }
+
   /** Makes `file` the track, unless it could not be read or something else was wanted meanwhile. */
-  async #read(file: File): Promise<boolean> {
+  async #read(file: File) {
+    const read = ++this.#reads
     this.#wanted = file
     const loaded = await this.load(file, this.chosenLanguage(file))
-    if (this.#wanted !== file) {
-      return false
+    if (read !== this.#reads) {
+      return
     }
+    const turnOn = this.#turningOn
+    this.#drop()
     if (loaded.isErr()) {
       this.report(problemOf(file.name, loaded.error))
-      return false
+      return
     }
     this.report(undefined)
     this.track = loaded.value
-    return true
+    if (turnOn) {
+      this.off = false
+    }
   }
 }

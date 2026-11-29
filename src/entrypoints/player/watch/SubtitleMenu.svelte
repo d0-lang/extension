@@ -98,9 +98,10 @@
         </span>
       </button>
       {#if open}
+        <!-- No taller than the room above the controls, since each file opened adds a row. -->
         <div
           role="menu"
-          class="absolute right-0 bottom-full mb-2 flex w-72 flex-col rounded-lg bg-neutral-900/95 p-1 text-sm shadow-lg ring-1 ring-white/10"
+          class="absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-5rem)] w-72 flex-col overflow-y-auto *:shrink-0 rounded-lg bg-neutral-900/95 p-1 text-sm shadow-lg ring-1 ring-white/10"
         >
           {#if languageFor !== undefined}
             {@const file = languageFor}

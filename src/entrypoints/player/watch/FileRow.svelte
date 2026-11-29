@@ -68,7 +68,8 @@
     <div
       role="menu"
       data-file-actions
-      class="absolute top-full right-0 z-10 flex w-48 flex-col rounded-lg bg-neutral-800 p-1 shadow-lg ring-1 ring-white/15"
+      {@attach (node: HTMLElement) => node.scrollIntoView({ block: "nearest" })}
+      class="absolute top-0 right-9 z-10 flex w-48 flex-col rounded-lg bg-neutral-800 p-1 shadow-lg ring-1 ring-white/15"
     >
       <button type="button" role="menuitem" class={ITEM} onmousedown={keepFocus} onclick={onLanguage}>
         <LanguagesIcon class="size-4 shrink-0" />
