@@ -27,6 +27,8 @@ describe("actionOf", () => {
     expect(press("f")).toBe("fullscreen")
     expect(press("g")).toBe("earlier")
     expect(press("H")).toBe("later")
+    expect(press("<", document.body, { shiftKey: true })).toBe("slower")
+    expect(press(">", document.body, { shiftKey: true })).toBe("faster")
   })
 
   it("leaves keys with a modifier, like a lookup's Alt", () => {
