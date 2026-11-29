@@ -1,14 +1,31 @@
 <script lang="ts">
+  import Keycap from "$lib/components/Keycap.svelte"
   import { keepFocus } from "./keys"
   import Slider from "./Slider.svelte"
   import { MAX_SHIFT_MS, shiftBy, shiftLabel, SHIFT_STEP_MS } from "./timing"
 
-  /** The subtitles' timing in the menu: a slider between buttons named after the keys that do the same. */
+  /** The subtitles' timing in the menu: a slider between the keys that do the same, which can be clicked too. */
   let { shiftMs, onShift }: { shiftMs: number; onShift: (ms: number) => void } = $props()
 
-  const key =
-    "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-white/30 text-[11px] hover:bg-white/15"
+  const ends = [
+    { key: "G", way: "earlier", title: "Earlier (G)", ms: -SHIFT_STEP_MS },
+    { key: "H", way: "later", title: "Later (H)", ms: SHIFT_STEP_MS },
+  ]
 </script>
+
+{#snippet step({ key, way, title, ms }: (typeof ends)[number])}
+  <!-- Dark, as the menu is whatever the theme. -->
+  <button
+    type="button"
+    class="dark flex shrink-0 cursor-pointer"
+    aria-label="Subtitles {way}"
+    aria-keyshortcuts={key}
+    onmousedown={keepFocus}
+    onclick={() => onShift(shiftBy(shiftMs, ms))}
+  >
+    <Keycap class="cursor-pointer" {title}>{key}</Keycap>
+  </button>
+{/snippet}
 
 <div role="group" aria-label="Timing" class="px-2 py-1">
   <div class="flex min-h-6 items-center gap-2">
@@ -26,17 +43,7 @@
     {/if}
   </div>
   <div class="mt-1 flex items-center gap-2">
-    <button
-      type="button"
-      class={key}
-      aria-label="Subtitles earlier"
-      aria-keyshortcuts="G"
-      title="Earlier (G)"
-      onmousedown={keepFocus}
-      onclick={() => onShift(shiftBy(shiftMs, -SHIFT_STEP_MS))}
-    >
-      G
-    </button>
+    {@render step(ends[0]!)}
     <Slider
       bind:value={() => shiftMs, onShift}
       min={-MAX_SHIFT_MS}
@@ -46,19 +53,9 @@
       filled={0}
       class="min-w-0 flex-1"
     />
-    <button
-      type="button"
-      class={key}
-      aria-label="Subtitles later"
-      aria-keyshortcuts="H"
-      title="Later (H)"
-      onmousedown={keepFocus}
-      onclick={() => onShift(shiftBy(shiftMs, SHIFT_STEP_MS))}
-    >
-      H
-    </button>
+    {@render step(ends[1]!)}
   </div>
-  <div class="-mt-1 flex justify-between px-8 text-[11px] leading-none opacity-60">
+  <div class="-mt-1 flex justify-between px-7 text-[11px] leading-none opacity-60">
     <span>Earlier</span>
     <span>Later</span>
   </div>
