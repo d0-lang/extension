@@ -7,34 +7,36 @@
   import { languageInName } from "../open/language"
   import type { FileTrack } from "../open/subtitles"
   import { keepFocus } from "./keys"
+  import TimingControl from "./TimingControl.svelte"
 
   /**
-   * The subtitles button, named after the language showing, with a menu of the subtitle files and a way to open
-   * another. It is drawn in the player, so it shows in fullscreen too.
+   * The subtitles button, named after the language showing, with a menu of the subtitle files, their timing and a way
+   * to open another. It is drawn in the player, so it shows in fullscreen too.
    */
   let {
+    open = $bindable(),
     track,
     subtitleFiles,
-    hidden,
+    off,
+    shiftMs,
     onFiles,
     onPickSubtitles,
+    onOff,
+    onShift,
   }: {
+    open: boolean
     track: FileTrack | undefined
     subtitleFiles: ReadonlyArray<File>
-    /** The controls faded out, which closes the menu. */
-    hidden: boolean
+    /** Whether the subtitles are turned off. */
+    off: boolean
+    shiftMs: number
     onFiles: (files: Iterable<File>) => void
     onPickSubtitles: (file: File) => void
+    onOff: () => void
+    onShift: (ms: number) => void
   } = $props()
 
-  let open = $state(false)
   let menu: HTMLDivElement | undefined = $state()
-
-  $effect(() => {
-    if (hidden) {
-      open = false
-    }
-  })
 
   const languageOf = (name: string): string | undefined =>
     name === track?.name ? track.lang || undefined : languageInName(name)
@@ -78,7 +80,11 @@
       >
         <CaptionsIcon class="size-5 shrink-0" />
         <span class="truncate">
-          {track === undefined ? "Add subtitles" : label(track.lang || undefined)}
+          {#if off}
+            Subtitles off
+          {:else}
+            {track === undefined ? "Add subtitles" : label(track.lang || undefined)}
+          {/if}
         </span>
       </button>
       {#if open}
@@ -86,11 +92,26 @@
           role="menu"
           class="absolute right-0 bottom-full mb-2 flex w-72 flex-col rounded-lg bg-neutral-900/95 p-1 text-sm shadow-lg ring-1 ring-white/10"
         >
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={off}
+            class={item}
+            onmousedown={keepFocus}
+            onclick={() => {
+              open = false
+              onOff()
+            }}
+          >
+            <CheckIcon class={["size-4 shrink-0", !off && "invisible"]} />
+            <span class="font-medium">Off</span>
+          </button>
           {#each subtitleFiles as file (file.name)}
+            {@const showing = !off && file.name === track?.name}
             <button
               type="button"
               role="menuitemradio"
-              aria-checked={file.name === track?.name}
+              aria-checked={showing}
               class={item}
               title={file.name}
               onmousedown={keepFocus}
@@ -99,7 +120,7 @@
                 onPickSubtitles(file)
               }}
             >
-              <CheckIcon class={["size-4 shrink-0", file.name !== track?.name && "invisible"]} />
+              <CheckIcon class={["size-4 shrink-0", !showing && "invisible"]} />
               <span class="flex min-w-0 flex-col">
                 <span class="font-medium">{label(languageOf(file.name))}</span>
                 <span class="truncate text-xs opacity-60">{file.name}</span>
@@ -107,6 +128,10 @@
             </button>
           {/each}
           <div class="my-1 h-px bg-white/10"></div>
+          {#if track !== undefined && !off}
+            <TimingControl {shiftMs} {onShift} />
+            <div class="my-1 h-px bg-white/10"></div>
+          {/if}
           <button
             type="button"
             role="menuitem"

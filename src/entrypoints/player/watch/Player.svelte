@@ -10,6 +10,7 @@
   import { Previews } from "./previews.svelte"
   import { getSound, setSound } from "./sound"
   import { showFileSubtitles } from "./subtitles"
+  import { shiftBy, shiftLabel, SHIFT_STEP_MS } from "./timing"
 
   /** A video filling the page, with clickable subtitles over it and the controls under them. */
   let {
@@ -18,16 +19,25 @@
     video,
     track,
     subtitleFiles,
+    subtitlesOff,
+    shiftMs,
     onFiles,
     onPickSubtitles,
+    onSubtitlesOff,
+    onShift,
   }: {
     ctx: ContentScriptContext
     lookup: Lookup
     video: { url: string; name: string }
     track: FileTrack | undefined
     subtitleFiles: ReadonlyArray<File>
+    subtitlesOff: boolean
+    /** How much later the subtitles show than their file says. */
+    shiftMs: number
     onFiles: (files: Iterable<File>) => void
     onPickSubtitles: (file: File) => void
+    onSubtitlesOff: () => void
+    onShift: (ms: number) => void
   } = $props()
 
   /** How far the arrow keys skip. */
@@ -36,6 +46,8 @@
   const VOLUME_STEP = 0.05
   /** How long the pointer rests before the controls fade, while the video plays. */
   const IDLE_MS = 2500
+  /** How long the note of a new timing stays. */
+  const NOTE_MS = 1500
 
   let box: HTMLDivElement
   let element: HTMLVideoElement
@@ -46,6 +58,11 @@
   let muted = $state(false)
   let fullscreen = $state(false)
   let idle = $state(false)
+  let menuOpen = $state(false)
+  // An open menu keeps the controls, so a new timing can be watched without moving the pointer.
+  const controlsHidden = $derived(idle && !menuOpen)
+  let note = $state<string>()
+  let noteTimer: ReturnType<typeof setTimeout> | undefined
   let failed = $state(false)
   /** Set once the stored volume is in, so the default it starts at is not saved over it. */
   let soundRead = false
@@ -53,7 +70,9 @@
 
   onMount(() => {
     const subtitles = showFileSubtitles(ctx, lookup.subtitleOptions, () =>
-      track === undefined ? undefined : { player: box, video: element, track, key: video.name },
+      track === undefined
+        ? undefined
+        : { player: box, video: element, track, key: video.name, hidden: subtitlesOff, shiftMs },
     )
     lookup.useSubtitles(subtitles)
     subtitles.start()
@@ -109,6 +128,20 @@
     }
   }
 
+  /** Shifts the subtitles a step by key, and says where they are now, as the menu may be closed. */
+  const nudge = (ms: number) => {
+    if (track === undefined || subtitlesOff) {
+      return
+    }
+    const next = shiftBy(shiftMs, ms)
+    onShift(next)
+    note = `Subtitles ${shiftLabel(next)}`
+    clearTimeout(noteTimer)
+    noteTimer = setTimeout(() => {
+      note = undefined
+    }, NOTE_MS)
+  }
+
   const onKey = (event: KeyboardEvent) => {
     const action = actionOf(event)
     if (action === undefined) {
@@ -139,6 +172,12 @@
       case "mute":
         muted = !muted
         break
+      case "earlier":
+        nudge(-SHIFT_STEP_MS)
+        break
+      case "later":
+        nudge(SHIFT_STEP_MS)
+        break
     }
   }
 </script>
@@ -153,7 +192,7 @@
 <div
   bind:this={box}
   class="relative h-dvh w-full overflow-hidden bg-black"
-  class:cursor-none={idle}
+  class:cursor-none={controlsHidden}
   onpointermove={wake}
   role="presentation"
 >
@@ -192,7 +231,16 @@
       </ChooseFiles>
     </div>
   {/if}
+  {#if note !== undefined}
+    <p
+      class="pointer-events-none absolute top-16 left-1/2 z-50 -translate-x-1/2 rounded-md bg-neutral-900/95 px-4 py-2 text-sm whitespace-nowrap text-white ring-1 ring-white/10"
+      role="status"
+    >
+      {note}
+    </p>
+  {/if}
   <Controls
+    bind:menuOpen
     bind:currentTime
     bind:volume
     bind:muted
@@ -201,11 +249,15 @@
     {fullscreen}
     {track}
     {subtitleFiles}
-    hidden={idle}
+    {subtitlesOff}
+    {shiftMs}
+    hidden={controlsHidden}
     {previews}
     onToggle={toggle}
     onFullscreen={toggleFullscreen}
     {onFiles}
     {onPickSubtitles}
+    {onSubtitlesOff}
+    {onShift}
   />
 </div>

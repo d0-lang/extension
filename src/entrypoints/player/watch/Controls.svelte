@@ -18,26 +18,35 @@
     currentTime = $bindable(),
     volume = $bindable(),
     muted = $bindable(),
+    menuOpen = $bindable(),
     paused,
     duration,
     fullscreen,
     previews,
     track,
     subtitleFiles,
+    subtitlesOff,
+    shiftMs,
     hidden,
     onToggle,
     onFullscreen,
     onFiles,
     onPickSubtitles,
+    onSubtitlesOff,
+    onShift,
   }: {
     currentTime: number
     volume: number
     muted: boolean
+    /** Whether the subtitle menu is open. */
+    menuOpen: boolean
     paused: boolean
     duration: number
     fullscreen: boolean
     track: FileTrack | undefined
     subtitleFiles: ReadonlyArray<File>
+    subtitlesOff: boolean
+    shiftMs: number
     /** Faded out while the video plays and the pointer rests. */
     hidden: boolean
     previews: Previews | undefined
@@ -45,6 +54,8 @@
     onFullscreen: () => void
     onFiles: (files: Iterable<File>) => void
     onPickSubtitles: (file: File) => void
+    onSubtitlesOff: () => void
+    onShift: (ms: number) => void
   } = $props()
 
   const button =
@@ -97,7 +108,17 @@
       />
       <span class="ml-2 text-sm tabular-nums">{formatTime(currentTime)} / {formatTime(duration)}</span>
       <div class="flex-1"></div>
-      <SubtitleMenu {track} {subtitleFiles} {hidden} {onFiles} {onPickSubtitles} />
+      <SubtitleMenu
+        bind:open={menuOpen}
+        {track}
+        {subtitleFiles}
+        off={subtitlesOff}
+        {shiftMs}
+        {onFiles}
+        {onPickSubtitles}
+        onOff={onSubtitlesOff}
+        {onShift}
+      />
       <button
         type="button"
         class={button}

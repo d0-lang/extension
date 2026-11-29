@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteMap } from "svelte/reactivity"
   import type { ContentScriptContext } from "wxt/utils/content-script-context"
   import type { Lookup } from "$lib/lookup"
   import { matchingFirst, sortFiles } from "./open/files"
@@ -14,6 +15,10 @@
   /** Raw, since the controller searches its cues every frame. */
   let track = $state.raw<FileTrack | undefined>()
   let subtitleFiles = $state.raw<ReadonlyArray<File>>([])
+  let subtitlesOff = $state(false)
+  /** How much later each subtitle file shows than it says, by its name, until the page closes. */
+  const shifts = new SvelteMap<string, number>()
+  const shiftMs = $derived(track === undefined ? 0 : (shifts.get(track.name) ?? 0))
   let problem = $state<string | undefined>()
   /** A video being rewrapped before it plays. */
   let preparing = $state<{ name: string; share: number; stop: AbortController } | undefined>()
@@ -59,6 +64,7 @@
     }
     problem = undefined
     track = loaded.value
+    subtitlesOff = false
   }
 
   /** Plays the video among `files`, with the subtitles named after it, or swaps in new subtitles. */
@@ -102,8 +108,18 @@
     {video}
     {track}
     {subtitleFiles}
+    {subtitlesOff}
+    {shiftMs}
     onFiles={open}
     onPickSubtitles={(file) => void pickSubtitles(file)}
+    onSubtitlesOff={() => {
+      subtitlesOff = true
+    }}
+    onShift={(ms) => {
+      if (track !== undefined) {
+        shifts.set(track.name, ms)
+      }
+    }}
   />
   {#if problem !== undefined}
     <p
