@@ -44,16 +44,16 @@ export default defineConfig({
     plugins: [tailwindcss()],
     define: { "import.meta.env.BUILD_COMMIT": JSON.stringify(buildCommit()) },
   }),
-  manifest: ({ browser, manifestVersion }) => ({
+  manifest: ({ browser }) => ({
     name: "DaDict",
     description: "Look up words on any page using dictionary servers you choose.",
     permissions: ["storage", "contextMenus", "notifications", "alarms"],
     host_permissions: ["<all_urls>"],
-    // The player's pitch library is WebAssembly, which the default policy does not run.
-    content_security_policy:
-      browser === "firefox" && manifestVersion === 2
-        ? "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
-        : { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';" },
+    // The player's pitch library is WebAssembly, which the default policy does not run. In this shape for Firefox
+    // too: WXT makes it the string MV2 takes, and fails in dev on one already a string.
+    content_security_policy: {
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+    },
     // WXT builds `marks.content.css` but leaves a style-only content script out of the manifest.
     content_scripts: [
       {
