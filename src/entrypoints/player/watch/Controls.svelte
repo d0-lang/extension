@@ -69,7 +69,7 @@
   class:opacity-0={hidden}
 >
   <!-- Only the controls take the pointer. The shade above them is over the subtitles' lower half. -->
-  <div data-controls class="flex flex-col gap-1 px-4 pb-3" class:pointer-events-auto={!hidden}>
+  <div data-controls class="relative flex flex-col gap-1 px-4 pb-3" class:pointer-events-auto={!hidden}>
     <SeekPreview {duration} {previews}>
       <Slider
         bind:value={currentTime}

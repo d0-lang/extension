@@ -28,3 +28,29 @@ export const getSpeed = async (): Promise<number> => {
 export const setSpeed = async (playerSpeed: number): Promise<void> => {
   await browser.storage.local.set({ playerSpeed })
 }
+
+/** The speed the player is at, saved each time it is set. */
+export class Speed {
+  value = $state(USUAL_SPEED)
+  /** Set once the viewer has a speed of their own, which the stored one then does not replace. */
+  #set = false
+
+  constructor(
+    private read = getSpeed,
+    private save = setSpeed,
+  ) {}
+
+  /** Takes the speed the player was last at. */
+  async load() {
+    const stored = await this.read().catch(() => USUAL_SPEED)
+    if (!this.#set) {
+      this.value = stored
+    }
+  }
+
+  set(speed: number) {
+    this.#set = true
+    this.value = speed
+    void this.save(speed).catch(() => {})
+  }
+}

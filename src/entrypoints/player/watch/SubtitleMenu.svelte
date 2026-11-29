@@ -26,6 +26,7 @@
   } = $props()
 
   let menu: HTMLDivElement | undefined = $state()
+  let trigger: HTMLButtonElement | undefined = $state()
   /** The file whose actions are open. */
   let actionsFor = $state.raw<File>()
   /** The file whose language is being chosen, with the list in the menu's place. */
@@ -64,6 +65,10 @@
     } else if (languageFor !== undefined) {
       languageFor = undefined
     } else {
+      // Focus in the panel would be lost with it.
+      if (menu?.contains(document.activeElement)) {
+        trigger?.focus()
+      }
       open = false
     }
   }}
@@ -71,8 +76,10 @@
 
 <ChooseFiles {onFiles} accept=".srt,.vtt,.ass,.ssa">
   {#snippet button(choose)}
-    <div bind:this={menu} class="relative">
+    <!-- On a phone the panel goes by the bar's edge, as from the button it would reach past the screen's. -->
+    <div bind:this={menu} class="relative max-sm:static">
       <button
+        bind:this={trigger}
         type="button"
         class="flex h-9 max-w-56 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-white/15"
         aria-haspopup="menu"
@@ -102,7 +109,7 @@
         <!-- No taller than the room above the controls, since each file opened adds a row. -->
         <div
           role="menu"
-          class="absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-5rem)] w-72 flex-col overflow-y-auto *:shrink-0 rounded-lg bg-neutral-900/95 p-1 text-sm shadow-lg ring-1 ring-white/10"
+          class="absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto *:shrink-0 rounded-lg max-sm:right-2 bg-neutral-900/95 p-1 text-sm shadow-lg ring-1 ring-white/10"
         >
           {#if languageFor !== undefined}
             {@const file = languageFor}

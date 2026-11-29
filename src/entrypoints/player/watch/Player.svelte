@@ -9,7 +9,7 @@
   import { actionOf } from "./keys"
   import { Previews } from "./previews.svelte"
   import { getSound, setSound } from "./sound"
-  import { getSpeed, setSpeed, speedBy, speedLabel, SPEED_STEP, USUAL_SPEED } from "./speed"
+  import { Speed, speedBy, speedLabel, SPEED_STEP } from "./speed.svelte"
   import { showFileSubtitles } from "./subtitles"
   import { shiftBy, shiftLabel, SHIFT_STEP_MS } from "./timing"
 
@@ -49,9 +49,7 @@
   let openMenu = $state<"speed" | "subtitles">()
   // An open menu keeps the controls, so a new timing can be watched without moving the pointer.
   const controlsHidden = $derived(idle && openMenu === undefined)
-  let speed = $state(USUAL_SPEED)
-  /** Set once the stored speed is in, so the usual one it starts at is not saved over it. */
-  let speedRead = false
+  const speed = new Speed()
   let note = $state<string>()
   let noteTimer: ReturnType<typeof setTimeout> | undefined
   let failed = $state(false)
@@ -77,20 +75,13 @@
       .finally(() => {
         soundRead = true
       })
-    void getSpeed()
-      .then((stored) => {
-        speed = stored
-      })
-      .catch(() => {})
-      .finally(() => {
-        speedRead = true
-      })
+    void speed.load()
   })
 
   $effect(() => {
     // The default too, which a new video starts at.
-    element.defaultPlaybackRate = speed
-    element.playbackRate = speed
+    element.defaultPlaybackRate = speed.value
+    element.playbackRate = speed.value
   })
 
   $effect(() => {
@@ -144,8 +135,8 @@
   }
 
   const changeSpeed = (by: number) => {
-    speed = speedBy(speed, by)
-    say(`Speed ${speedLabel(speed)}`)
+    speed.set(speedBy(speed.value, by))
+    say(`Speed ${speedLabel(speed.value)}`)
   }
 
   /** Shifts the subtitles a step by key. */
@@ -241,9 +232,8 @@
     }}
     onratechange={() => {
       // The browser's own menu on the video changes the speed too.
-      if (speedRead) {
-        speed = element.playbackRate
-        void setSpeed(element.playbackRate).catch(() => {})
+      if (element.playbackRate !== speed.value) {
+        speed.set(element.playbackRate)
       }
     }}
     onerror={() => {
@@ -270,7 +260,7 @@
   {/if}
   <Controls
     bind:openMenu
-    {speed}
+    speed={speed.value}
     bind:currentTime
     bind:volume
     bind:muted
@@ -283,8 +273,6 @@
     onToggle={toggle}
     onFullscreen={toggleFullscreen}
     {onFiles}
-    onSpeed={(next) => {
-      speed = next
-    }}
+    onSpeed={(next) => speed.set(next)}
   />
 </div>
