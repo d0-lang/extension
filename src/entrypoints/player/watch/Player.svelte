@@ -217,6 +217,11 @@
   class="relative h-dvh w-full overflow-hidden bg-black"
   class:cursor-none={controlsHidden}
   onpointermove={wake}
+  onselectstart={(event) => {
+    // A press on the video that moves would select the subtitles and controls. The popover's own text, in its shadow
+    // root, still selects, as the event does not leave it.
+    event.preventDefault()
+  }}
   role="presentation"
 >
   <!-- svelte-ignore a11y_media_has_caption: the subtitles are drawn over it from the chosen file. -->
