@@ -203,6 +203,10 @@
   onDestroy(audio.stop)
   /** How far the word has moved, which the popover moves with. */
   let shift = $state({ x: 0, y: 0 })
+  /** Whether the popover has been placed, so `place.side` is a side it picked. */
+  let placed = false
+  /** The side the popover was on when the word first moved, which it keeps rather than jumping over the word. */
+  let movedSide: Side | undefined
   const shownAnchor = $derived({
     top: anchor.top + shift.y,
     bottom: anchor.bottom + shift.y,
@@ -226,9 +230,9 @@
         width: root?.clientWidth ?? window.innerWidth,
         height: root?.clientHeight ?? window.innerHeight,
       },
-      // Once the word moves, the popover keeps its side rather than jumping over the word.
-      lock?.side ?? (shift.x === 0 && shift.y === 0 ? undefined : place.side),
+      lock?.side ?? movedSide,
     )
+    placed = true
     if (place.maxHeight !== undefined && height > place.maxHeight) {
       wide = true
     }
@@ -260,6 +264,9 @@
       const now = moved()
       if (now !== undefined && (now.x !== shift.x || now.y !== shift.y)) {
         shift = now
+        if (placed) {
+          movedSide ??= place.side
+        }
         reposition()
       }
       frame = requestAnimationFrame(follow)
