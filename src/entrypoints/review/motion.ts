@@ -1,0 +1,76 @@
+/** How a word's card leaves the review page as it is sent or dropped, and how the next one comes in. */
+
+import type { Leave } from "./review.svelte"
+
+const LEAVE_MS = 300
+const ARRIVE_MS = 400
+const ARRIVE_EASING = "cubic-bezier(0.25, 0.8, 0.35, 1)"
+
+/** Sent: it crouches and shoots up, like the Send button's card. Dropped: it winds up and is flicked off to the right. */
+const LEAVE: Record<Leave, Array<Keyframe>> = {
+  send: [
+    { transform: "none", opacity: 1, easing: "ease-out" },
+    {
+      transform: "translateY(3px) scale(1.01, 0.985)",
+      offset: 0.2,
+      easing: "cubic-bezier(0.4, 0, 0.8, 0.6)",
+    },
+    { transform: "translateY(-40px) rotate(-1.5deg)", opacity: 0 },
+  ],
+  drop: [
+    { transform: "none", opacity: 1, easing: "ease-out" },
+    { transform: "translateX(-6px) rotate(-0.6deg)", offset: 0.18, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+    { transform: "translate(90px, 14px) rotate(5deg)", opacity: 0 },
+  ],
+}
+
+/** After a send the next card swings up from below. After a drop it was the card underneath, and surfaces. */
+const ARRIVE: Record<Leave, Array<Keyframe>> = {
+  send: [
+    { transform: "translateY(24px) rotate(2deg)", opacity: 0 },
+    { transform: "translateY(-3px) rotate(-0.4deg)", opacity: 1, offset: 0.65 },
+    { transform: "none", opacity: 1 },
+  ],
+  drop: [
+    { transform: "scale(0.96)", opacity: 0 },
+    { transform: "none", opacity: 1 },
+  ],
+}
+
+/** A Svelte `out:` transition: `card` leaves the way its word went. With no `how` it goes at once. */
+export const leaveCard = (card: HTMLElement, how: Leave | undefined) => {
+  if (how === undefined) {
+    return { duration: 0 }
+  }
+  card.animate(LEAVE[how], { duration: LEAVE_MS, fill: "forwards" })
+  return { duration: LEAVE_MS }
+}
+
+/**
+ * A Svelte `in:` transition: `card` comes in once `before` has left. Their box keeps the height of `before` until then,
+ * and then grows or shrinks to the new card, so the buttons under it glide instead of jumping. With no `how` it shows
+ * at once.
+ */
+export const arriveCard = (card: HTMLElement, before: HTMLElement, how: Leave | undefined) => {
+  const box = card.parentElement
+  if (box === null) {
+    return { duration: 0 }
+  }
+  // A glide cut short by the next word goes on from the height it reached.
+  const gliding = box.getAnimations()
+  const from = gliding.length > 0 ? box.offsetHeight : before.offsetHeight
+  for (const running of gliding) {
+    running.cancel()
+  }
+  box.style.removeProperty("clip-path")
+  if (how === undefined) {
+    return { duration: 0 }
+  }
+  const timing = { delay: LEAVE_MS, duration: ARRIVE_MS, easing: ARRIVE_EASING, fill: "backwards" } as const
+  card.animate(ARRIVE[how], timing)
+  // Clipped below only, as the card leaving goes up or to the side.
+  box.style.clipPath = "inset(-100vh -100vw 0)"
+  box.animate([{ height: `${from}px` }, { height: `${card.offsetHeight}px` }], timing).onfinish = () =>
+    box.style.removeProperty("clip-path")
+  return { duration: LEAVE_MS + ARRIVE_MS }
+}

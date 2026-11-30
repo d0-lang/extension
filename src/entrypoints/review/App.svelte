@@ -131,7 +131,7 @@
           <h1 class="text-muted-foreground px-3 text-sm font-medium">
             {review.seeds.length} kept {review.seeds.length === 1 ? "word" : "words"}
           </h1>
-          <WordList seeds={review.seeds} current={review.current.id} show={review.show} />
+          <WordList seeds={review.seeds} current={review.current.id} show={review.show} left={review.left} />
         </aside>
         <section class="flex min-w-0 flex-col gap-6">
           <Editor
