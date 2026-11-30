@@ -74,16 +74,18 @@ export const requested = (
 }
 
 /**
- * Reads each subtitle file of `site` the page loads, which its player does when its subtitles go on. The file the
- * player asked for last is the track, and none is while it loads, so another video's cues never show over this one.
+ * Reads each subtitle file of `site` the page loads, which its player does when its subtitles go on, while `watch`
+ * has it on. It starts off. Turned on, it reads the files the page loaded before too. The file the player asked for
+ * last is the track, and none is while it loads, so another video's cues never show over this one.
  */
 export const watchSiteFiles = (
   ctx: ContentScriptContext,
   site: SiteFiles,
-): { track: () => Track | undefined } => {
+): { track: () => Track | undefined; watch: (on: boolean) => void } => {
   let track: Track | undefined
   let latest: Request | undefined
   let reads = 0
+  let observer: PerformanceObserver | undefined
   const read = (file: SiteFile, url: string, number: number) => {
     track = undefined
     void file.text().match(
@@ -101,7 +103,7 @@ export const watchSiteFiles = (
     )
   }
 
-  const observer = new PerformanceObserver((entries) => {
+  const onEntries = (entries: PerformanceObserverEntryList) => {
     for (const { name, startTime } of entries.getEntries()) {
       const file = site.file.test(name) && !isOwn(name) ? fileOf(site, name) : undefined
       if (file !== undefined) {
@@ -113,9 +115,25 @@ export const watchSiteFiles = (
         }
       }
     }
-  })
-  observer.observe({ type: "resource", buffered: true })
-  ctx.onInvalidated(() => observer.disconnect())
+  }
+  const stop = () => {
+    observer?.disconnect()
+    observer = undefined
+    // A read still on its way is dropped, as its number is no longer the latest.
+    latest = undefined
+    track = undefined
+  }
+  ctx.onInvalidated(stop)
 
-  return { track: () => track }
+  return {
+    track: () => track,
+    watch: (on) => {
+      if (!on) {
+        stop()
+      } else if (observer === undefined) {
+        observer = new PerformanceObserver(onEntries)
+        observer.observe({ type: "resource", buffered: true })
+      }
+    },
+  }
 }
