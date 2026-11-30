@@ -20,7 +20,8 @@
 
 <div class="flex min-h-dvh flex-col">
   <PageHeader class="max-w-2xl" />
-  <main class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-6 px-6 pb-24">
+  <!-- From the top, not centred, so the list showing or going does not move the drop area. -->
+  <main class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center gap-6 px-6 pt-12 pb-24">
     <div
       class="border-border flex w-full flex-col items-center gap-4 rounded-xl border-2 border-dashed px-6 py-16 text-center"
     >
