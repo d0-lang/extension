@@ -26,13 +26,9 @@ export const rounded = (points: ReadonlyArray<readonly [number, number]>, radius
 
 /**
  * Adds the card to `stage`, standing at `foot`, and returns how to draw it in a pose. It is a flat outline, so it can
- * be a trapezoid, with its lines following the slanted sides. `shake` moves it off its pose for each frame.
+ * be a trapezoid, with its lines following the slanted sides.
  */
-export const drawCard = (
-  stage: HTMLElement,
-  foot: { x: number; y: number },
-  shake: () => { x: number; y: number },
-) => {
+export const drawCard = (stage: HTMLElement, foot: { x: number; y: number }) => {
   const svg = document.createElementNS(SVG, "svg")
   svg.setAttribute("aria-hidden", "true")
   Object.assign(svg.style, {
@@ -58,9 +54,8 @@ export const drawCard = (
   stage.append(svg)
 
   const draw = (pose: Pose) => {
-    const off = shake()
-    const x = foot.x + pose.x + off.x
-    const y = foot.y + pose.y + off.y
+    const x = foot.x + pose.x
+    const y = foot.y + pose.y
     /** Half the card's width `up` of its height from the bottom. */
     const half = (up: number) => (pose.bottom + (pose.top - pose.bottom) * up) / 2
     outline.setAttribute(

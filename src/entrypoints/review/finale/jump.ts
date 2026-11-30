@@ -15,18 +15,12 @@ const FLY: Shape = [92, 84, 146]
 /**
  * Plays the jump on `stage`. The card shows up crouched on a line and shakes. It blasts off: the view jolts, lines fly
  * out from under it, the ground is thrown away, and the speed lines are at their fastest at once, slowing as the view
- * catches up. It holds there rumbling while the world rushes past, then shoots off the top. Resolves true as it shoots
+ * catches up. It holds there while the world rushes past, then shoots off the top. Resolves true as it shoots
  * off, when the circle should start, or false if `signal` stopped it first.
  */
 export const jump = async (stage: HTMLElement, signal: AbortSignal): Promise<boolean> => {
   const foot = { x: stage.clientWidth / 2, y: stage.clientHeight * MIDDLE + CARD.height / 2 }
-  let rumble = 0
-  // A fast hum rather than random jitter, which reads as noise.
-  const hum = (rate: number) => {
-    const now = performance.now()
-    return rumble * (Math.sin(now * 0.11 * rate) * 0.6 + Math.sin(now * 0.23 * rate) * 0.4)
-  }
-  const card = drawCard(stage, foot, () => ({ x: hum(1), y: hum(1.3) / 2 }))
+  const card = drawCard(stage, foot)
   signal.addEventListener("abort", card.remove)
   const takeOff = ground(stage, foot.x, foot.y)
 
@@ -75,11 +69,9 @@ export const jump = async (stage: HTMLElement, signal: AbortSignal): Promise<boo
     return false
   }
 
-  rumble = 1.6
   if (!(await tween([at(0, FLY, 0, -120), at(1, FLY, 0, -126)], 220, card.draw, signal))) {
     return false
   }
-  rumble = 0
 
   // Until its bottom edge is well above the stage.
   const gone = -(foot.y + CARD.height * 0.8 + 40)
