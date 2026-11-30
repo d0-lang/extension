@@ -39,4 +39,9 @@
   }
 </script>
 
-<div {@attach shadow} class="overflow-hidden rounded-lg border" aria-label="How the card looks in Anki"></div>
+<!-- No wider than the note type's card gets, 36rem and its padding, so there is no empty band beside it. -->
+<div
+  {@attach shadow}
+  class="max-w-[calc(38rem+2px)] overflow-hidden rounded-lg border"
+  aria-label="How the card looks in Anki"
+></div>

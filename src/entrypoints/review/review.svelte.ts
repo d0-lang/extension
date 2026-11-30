@@ -19,6 +19,9 @@ export type Focus = "sentence" | number | "send" | "drop"
 /** What can be edited: the sentence or a meaning. */
 export type Editable = "sentence" | number
 
+/** How a word left the list: sent to Anki or dropped. */
+export type Leave = "send" | "drop"
+
 /** The kept words, the one being reviewed, and where the keys are in it. Picks and edits are kept with each word. */
 export class Review {
   seeds = $state.raw<Array<CardSeed>>([])
@@ -36,6 +39,8 @@ export class Review {
   /** How many sends this page has started, which the Send button plays as they start. */
   sends = $state(0)
   error = $state<string>()
+  /** The word this page last sent or dropped, so it can leave the page the way it went. */
+  left = $state.raw<{ id: string; how: Leave }>()
   /** Lemmas Anki has a DaDict note for, among those asked. */
   inAnki = $state<Record<string, boolean>>({})
   /** The picks left on another entry, by word id and entry, to come back to. Gone with the page. */
@@ -280,6 +285,7 @@ export class Review {
       // Counted all the same, as "All sent" counts the cards Anki has, and dropping the word adds none.
       return true
     }
+    this.left = { id: current.id, how: "send" }
     const stayed = this.currentId === undefined || this.currentId === current.id
     if (stayed && next !== undefined) {
       this.show(next)
@@ -307,6 +313,7 @@ export class Review {
       this.error = "Could not drop the word. Try again."
       return
     }
+    this.left = { id: current.id, how: "drop" }
     if (next !== undefined) {
       this.show(next)
     }
