@@ -217,6 +217,8 @@ export const showSubtitles = (
     },
     /** Whether `event` happened on the subtitles. */
     contains: (event: Event): boolean => overlay?.contains(event) ?? false,
+    /** Whether `node` is in the subtitles. */
+    holds: (node: Node): boolean => overlay?.holds(node) ?? false,
     /** How to mark words around `node`, when it is in the subtitles. */
     markFor: (node: Node): Paint | undefined => (overlay?.holds(node) === true ? overlay.mark : undefined),
   }

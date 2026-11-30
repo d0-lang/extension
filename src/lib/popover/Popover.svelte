@@ -30,6 +30,7 @@
   let {
     word,
     anchor,
+    moved,
     dark,
     showIpa,
     markStyle,
@@ -44,6 +45,11 @@
   }: {
     word: string
     anchor: AnchorRect
+    /**
+     * How far the word has moved since the lookup opened, for text that moves under the popover, like a subtitle line
+     * sliding up. `undefined` while the word is not drawn.
+     */
+    moved?: () => { x: number; y: number } | undefined
     dark: boolean
     showIpa: boolean
     markStyle: MarkStyle
@@ -195,6 +201,14 @@
   let footerLanguage = $state<string>()
   const audio = new AudioPlayer()
   onDestroy(audio.stop)
+  /** How far the word has moved, which the popover moves with. */
+  let shift = $state({ x: 0, y: 0 })
+  const shownAnchor = $derived({
+    top: anchor.top + shift.y,
+    bottom: anchor.bottom + shift.y,
+    left: anchor.left + shift.x,
+    right: anchor.right + shift.x,
+  })
 
   const reposition = () => {
     if (element === undefined) {
@@ -206,13 +220,14 @@
     const height =
       element.offsetHeight + (content === undefined ? 0 : content.scrollHeight - content.clientHeight)
     place = placePopover(
-      anchor,
+      shownAnchor,
       { width: element.offsetWidth, height: Math.max(height, lock?.minHeight ?? 0) },
       {
         width: root?.clientWidth ?? window.innerWidth,
         height: root?.clientHeight ?? window.innerHeight,
       },
-      lock?.side,
+      // Once the word moves, the popover keeps its side rather than jumping over the word.
+      lock?.side ?? (shift.x === 0 && shift.y === 0 ? undefined : place.side),
     )
     if (place.maxHeight !== undefined && height > place.maxHeight) {
       wide = true
@@ -234,6 +249,22 @@
       observer.disconnect()
       window.removeEventListener("resize", reposition)
     }
+  })
+
+  $effect(() => {
+    if (moved === undefined) {
+      return
+    }
+    // Text can move without an event, like a subtitle line sliding up, so this checks every frame.
+    let frame = requestAnimationFrame(function follow() {
+      const now = moved()
+      if (now !== undefined && (now.x !== shift.x || now.y !== shift.y)) {
+        shift = now
+        reposition()
+      }
+      frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
   })
 
   // Runs before the rendered reply is in the document, where setting a scroll position does nothing.
@@ -364,7 +395,7 @@
   ]}
   style:top="{place.top}px"
   style:left="{place.left}px"
-  style:transform-origin="{(anchor.left + anchor.right) / 2 - place.left}px {place.side === 'below'
+  style:transform-origin="{(shownAnchor.left + shownAnchor.right) / 2 - place.left}px {place.side === 'below'
     ? '0'
     : '100%'}"
   style:max-height={place.maxHeight === undefined ? undefined : `${place.maxHeight}px`}

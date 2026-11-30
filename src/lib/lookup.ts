@@ -14,6 +14,18 @@ import { createPopoverHost } from "./popover/mount"
 import { createSession } from "./session"
 import type { Subtitles, SubtitlesOptions } from "./subtitles/controller"
 
+/** How far `range` moves from where it is now, or `undefined` while it is not drawn. */
+const movesOf = (range: Range): (() => { x: number; y: number } | undefined) => {
+  const from = range.getBoundingClientRect()
+  return () => {
+    if (range.getClientRects().length === 0) {
+      return undefined
+    }
+    const now = range.getBoundingClientRect()
+    return { x: now.left - from.left, y: now.top - from.top }
+  }
+}
+
 export type LookupOptions = {
   /** Word lookup as a whole. Without it subtitles are the site's own. */
   isEnabled: () => boolean
@@ -46,6 +58,8 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     known?: string,
   ) => {
     shownRange = range
+    // Measured now, as the popover opens only once the settings are read, and subtitles can move by then.
+    const moved = range === undefined ? undefined : movesOf(range)
     return popover.show(async () => {
       const [theme, showIpa, markStyle, ankiEnabled] = await Promise.all([
         getTheme(),
@@ -82,6 +96,8 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
           session.search(target, element, language, undefined, known),
         shown: sendShownLookup,
         paint: element === null ? undefined : subtitles?.markFor(element),
+        // Subtitles move, like a line sliding up as the next one starts.
+        moved: element !== null && subtitles?.holds(element) === true ? moved : undefined,
         keeping: ankiEnabled
           ? createKeeping(context === undefined ? undefined : { text: context.text, at: context.at })
           : undefined,
