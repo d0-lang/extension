@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { at, bezier, poseAt } from "./tween"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { at, bezier, poseAt, tween } from "./tween"
 
 describe("bezier", () => {
   it("starts at 0 and ends at 1", () => {
@@ -33,5 +33,23 @@ describe("poseAt", () => {
   it("follows the easing of the key it leaves", () => {
     const eased = [at(0, [0, 0, 0], 0, 0, 1, (t) => t * t), at(1, [0, 0, 0], 100, 0)]
     expect(poseAt(eased, 0.5).x).toBe(25)
+  })
+})
+
+describe("tween", () => {
+  const keys = [at(0, [0, 0, 0], 0, 0), at(1, [0, 0, 0], 10, 0)]
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("rejects when a frame fails to draw, instead of never ending", async () => {
+    vi.stubGlobal("requestAnimationFrame", (step: FrameRequestCallback) =>
+      setTimeout(() => step(performance.now())),
+    )
+    const draw = () => {
+      throw new Error("no stage")
+    }
+    await expect(tween(keys, 50, draw, new AbortController().signal)).rejects.toThrow("no stage")
   })
 })

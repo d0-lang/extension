@@ -56,14 +56,14 @@ export const poseAt = (keys: ReadonlyArray<Key>, progress: number): Pose => {
   return pose
 }
 
-/** Draws `keys` over `ms`. Resolves false if `signal` stopped it first. */
+/** Draws `keys` over `ms`. Resolves false if `signal` stopped it first, and rejects if a frame fails to draw. */
 export const tween = (
   keys: ReadonlyArray<Key>,
   ms: number,
   draw: (pose: Pose) => void,
   signal: AbortSignal,
 ) =>
-  new Promise<boolean>((done) => {
+  new Promise<boolean>((done, fail) => {
     const start = performance.now()
     const step = (now: number) => {
       if (signal.aborted) {
@@ -71,7 +71,12 @@ export const tween = (
         return
       }
       const progress = Math.min(1, (now - start) / ms)
-      draw(poseAt(keys, progress))
+      try {
+        draw(poseAt(keys, progress))
+      } catch (error) {
+        fail(error)
+        return
+      }
       if (progress < 1) {
         requestAnimationFrame(step)
       } else {
