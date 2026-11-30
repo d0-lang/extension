@@ -77,33 +77,50 @@ export const arriveCard = (card: HTMLElement, before: HTMLElement, how: Leave | 
   return { duration: LEAVE_MS + ARRIVE_MS }
 }
 
+/** The word's card on `page`, if `left` names one. The card before it may still be leaving in the same cell. */
+const leftCard = (page: HTMLElement, left: { id: string } | undefined) => {
+  const card = left === undefined ? null : page.querySelector(`[data-seed="${CSS.escape(left.id)}"]`)
+  return card instanceof HTMLElement ? card : undefined
+}
+
+/** The card goes the way its word went, and everything beside it, or beside a box it is in, fades. */
+const clearAround = (page: HTMLElement, card: HTMLElement, how: Leave) => {
+  const playing = [card.animate(LEAVE[how], { duration: LEAVE_MS, fill: "forwards" })]
+  for (
+    let inner: Element = card;
+    inner !== page && inner.parentElement !== null;
+    inner = inner.parentElement
+  ) {
+    for (const beside of inner.parentElement.children) {
+      if (beside !== inner) {
+        playing.push(
+          beside.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 100, fill: "forwards" }),
+        )
+      }
+    }
+  }
+  return playing
+}
+
 /**
  * A Svelte `out:` transition: `page` clears as its last word leaves. The word's card goes the way `left` says, as any
  * other does, and everything around it fades. If `left` names no card on the page, it goes at once.
+ *
+ * Svelte keeps what this returns for the page's next clear, if this one is cut short, so `left` is read again as each
+ * clear starts. A card gone by then fades with the page.
  */
-export const leavePage = (page: HTMLElement, left: { id: string; how: Leave } | undefined) => {
-  // The card before it may still be leaving in the same cell.
-  const card = left === undefined ? null : page.querySelector(`[data-seed="${CSS.escape(left.id)}"]`)
-  if (left === undefined || !(card instanceof HTMLElement)) {
+export const leavePage = (page: HTMLElement, left: () => { id: string; how: Leave } | undefined) => {
+  if (leftCard(page, left()) === undefined) {
     return { duration: 0 }
   }
   let playing: Array<Animation> = []
   const start = () => {
-    playing = [card.animate(LEAVE[left.how], { duration: LEAVE_MS, fill: "forwards" })]
-    // Everything beside the card or beside a box it is in.
-    for (
-      let inner: Element = card;
-      inner !== page && inner.parentElement !== null;
-      inner = inner.parentElement
-    ) {
-      for (const beside of inner.parentElement.children) {
-        if (beside !== inner) {
-          playing.push(
-            beside.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 100, fill: "forwards" }),
-          )
-        }
-      }
-    }
+    const now = left()
+    const card = leftCard(page, now)
+    playing =
+      now === undefined || card === undefined
+        ? [page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: PAGE_LEAVE_MS, fill: "forwards" })]
+        : clearAround(page, card, now.how)
     for (const animation of playing) {
       animation.pause()
     }

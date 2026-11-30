@@ -129,7 +129,7 @@
     {:else}
       <!-- Only the finale waits for the page to clear. "No kept words" shows at once. -->
       <div
-        out:leavePage={sent > 0 && !prefersReducedMotion.current ? review.left : undefined}
+        out:leavePage={() => (sent > 0 && !prefersReducedMotion.current ? review.left : undefined)}
         class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,24rem)]"
       >
         <aside class="flex flex-col gap-2 max-md:order-last">

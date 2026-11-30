@@ -19,7 +19,10 @@
     const controller = new AbortController()
     // The review page clears first.
     const wait = setTimeout(() => {
-      void jump(stage!, controller.signal).then((done) => (flown = done))
+      // The text shows even if the jump fails.
+      void jump(stage!, controller.signal)
+        .catch(() => true)
+        .then((done) => (flown = done))
     }, PAGE_LEAVE_MS)
     return () => {
       clearTimeout(wait)
