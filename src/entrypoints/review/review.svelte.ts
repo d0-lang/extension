@@ -278,9 +278,10 @@ export class Review {
     }
     // The user may have moved to another word while this one was sent.
     const lemma = current.entries[draft.entry]?.lemma ?? current.word
+    // The same word kept from another sentence now shows the note too.
+    this.inAnki = { ...this.inAnki, [lemma]: true }
     if (!sent.value.removed) {
       // Sending it again would add a second card.
-      this.inAnki = { ...this.inAnki, [lemma]: true }
       this.error = `${lemma} is in Anki, but could not be taken off this list. Drop it instead of sending it again.`
       // Counted all the same, as "All sent" counts the cards Anki has, and dropping the word adds none.
       return true

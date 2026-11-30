@@ -1,5 +1,5 @@
 <script lang="ts">
-  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert"
+  import InfoIcon from "@lucide/svelte/icons/info"
   import { onDestroy, untrack } from "svelte"
   import { prefersReducedMotion } from "svelte/motion"
   import Deck from "$lib/components/Deck.svelte"
@@ -106,11 +106,8 @@
         {/if}
 
         {#if entry !== undefined && review.inAnki[entry.lemma] === true}
-          <p
-            class="bg-destructive/10 text-destructive flex items-center gap-2 rounded-md px-3 py-2 text-sm"
-            role="status"
-          >
-            <TriangleAlertIcon class="size-4 shrink-0" />
+          <p class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+            <InfoIcon class="size-4 shrink-0" />
             <span>Anki already has a card for <Stressed text={entry.lemma} />.</span>
           </p>
         {/if}
