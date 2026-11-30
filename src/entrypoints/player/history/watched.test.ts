@@ -46,10 +46,12 @@ describe("withWatched", () => {
     expect(withWatched(list, watched("English.mkv", 80, 1440, 2))).toHaveLength(2)
   })
 
-  it("keeps the ten newest", () => {
-    const list = Array.from({ length: 10 }, (_, index) => watched(`${index}.mkv`, 60))
-    const kept = withWatched(list, watched("new.mkv", 60))
-    expect(kept).toHaveLength(10)
-    expect(kept.map(({ name }) => name)).toEqual(["new.mkv", ...list.slice(0, 9).map(({ name }) => name)])
+  it("keeps the three newest", () => {
+    const list = [watched("3.mkv", 60), watched("2.mkv", 60), watched("1.mkv", 60)]
+    expect(withWatched(list, watched("new.mkv", 60)).map(({ name }) => name)).toEqual([
+      "new.mkv",
+      "3.mkv",
+      "2.mkv",
+    ])
   })
 })

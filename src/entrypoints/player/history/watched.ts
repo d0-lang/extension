@@ -15,7 +15,7 @@ export type Watched = {
 
 const KEY = "playerWatched"
 /** How many are kept. */
-const KEPT = 10
+const KEPT = 3
 /** A video left this close to the start starts over. */
 const START_SECONDS = 10
 /** The most of its end a video can have left and count as finished, as credits are seldom watched. */
