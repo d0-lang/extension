@@ -205,7 +205,12 @@
   let shift = $state({ x: 0, y: 0 })
   /** Whether the word has moved since the lookup opened. */
   let wordMoved = false
-  /** The side the popover was first placed on once the word moved, which it keeps rather than jumping over the word. */
+  /** Whether the popover has been placed, so `place.side` is a side it picked. */
+  let placed = false
+  /**
+   * The side the popover was on when the word moved, or first placed on after, which it keeps rather than jumping over
+   * the word.
+   */
   let movedSide: Side | undefined
   const shownAnchor = $derived({
     top: anchor.top + shift.y,
@@ -232,6 +237,7 @@
       },
       lock?.side ?? movedSide,
     )
+    placed = true
     if (wordMoved) {
       movedSide ??= place.side
     }
@@ -267,6 +273,9 @@
       if (now !== undefined && (now.x !== shift.x || now.y !== shift.y)) {
         shift = now
         wordMoved = true
+        if (placed) {
+          movedSide ??= place.side
+        }
         reposition()
       }
       frame = requestAnimationFrame(follow)
