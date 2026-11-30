@@ -1,6 +1,6 @@
 /** RTVE Play's subtitles, which its player streams in pieces while RTVE lists a whole WebVTT file for each language. */
 import { err, ok, Result } from "neverthrow"
-import { z } from "zod"
+import * as z from "zod/mini"
 import { fetchText, type SiteFile } from "./fetch"
 
 /**
