@@ -44,9 +44,10 @@ export const rtveFileOf = (url: string): SiteFile | undefined => {
   }
   return {
     name: `${video}/${lang}`,
-    text: () =>
-      fetchText(`https://api.rtve.es/api/videos/${video}/subtitulos.json`)
+    text: (signal) =>
+      fetchText(`https://api.rtve.es/api/videos/${video}/subtitulos.json`, signal)
         .andThen((list) => listedFile(list, lang))
-        .andThen(fetchText),
+        // Stopped once the list came, it asks for no file.
+        .andThen((file) => fetchText(file, signal)),
   }
 }

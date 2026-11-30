@@ -7,7 +7,7 @@ import { watchSiteFiles } from "./watch"
 
 const FIXTURE = "/src/entrypoints/content/files/fixtures/ard.ttml"
 
-const ctx = { onInvalidated: () => {} } as unknown as ContentScriptContext
+const ctx = { isValid: true, onInvalidated: () => {} } as unknown as ContentScriptContext
 
 const site: SiteFiles = {
   id: "ard",
@@ -25,10 +25,10 @@ const watching = (watched: SiteFiles) => {
   return files
 }
 
-it("reads nothing while off, and once on, the file the page loaded before", async () => {
+it("reads nothing while off, and once on, the latest file the page loaded meanwhile", async () => {
   const requests = vi.spyOn(window, "fetch")
   const asked = () => requests.mock.calls.filter(([url]) => String(url).includes("ard.ttml")).length
-  const files = watchSiteFiles(ctx, { ...site, file: /\/fixtures\/ard\.ttml\?off$/u })
+  const files = watchSiteFiles(ctx, { ...site, file: /\/fixtures\/ard\.ttml\?(?:off|later)$/u })
   await fetch(`${FIXTURE}?off`)
   await new Promise((resolve) => setTimeout(resolve, 200))
   expect(asked()).toBe(1)
@@ -36,11 +36,42 @@ it("reads nothing while off, and once on, the file the page loaded before", asyn
   await vi.waitFor(() => expect(files.track()).toBeDefined())
   expect(asked()).toBe(2)
   files.watch(false)
-  expect(files.track()).toBeUndefined()
-  await fetch(`${FIXTURE}?off`)
+  await fetch(`${FIXTURE}?later`)
   await new Promise((resolve) => setTimeout(resolve, 200))
   expect(asked()).toBe(3)
+  files.watch(true)
+  await vi.waitFor(() => expect(asked()).toBe(4))
   requests.mockRestore()
+})
+
+it("stops a read when turned off, and reads that file again once on", async () => {
+  const signals: Array<AbortSignal> = []
+  const files = watching({
+    ...site,
+    file: /\/pieces\/stopped\.vtt$/u,
+    format: "webvtt",
+    wholeFile: () => ({
+      name: "stopped",
+      text: (signal) => {
+        signals.push(signal)
+        return signals.length === 1
+          ? ResultAsync.fromPromise(
+              new Promise<string>((_, reject) =>
+                signal.addEventListener("abort", () => reject(signal.reason)),
+              ),
+              () => new Error("stopped"),
+            )
+          : okAsync("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHola\n")
+      },
+    }),
+  })
+  await fetch("/pieces/stopped.vtt")
+  await vi.waitFor(() => expect(signals).toHaveLength(1))
+  files.watch(false)
+  expect(signals[0]?.aborted).toBe(true)
+  files.watch(true)
+  await vi.waitFor(() => expect(files.track()?.cues[0]?.text).toBe("Hola"))
+  expect(signals).toHaveLength(2)
 })
 
 it("reads the subtitle file once the page loads it", async () => {
