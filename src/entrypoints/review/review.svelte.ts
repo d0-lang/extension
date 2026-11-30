@@ -80,10 +80,10 @@ export class Review {
     void this.checkAnki()
   }
 
-  /** Asks Anki about the lemma shown, once per lemma. */
+  /** Asks Anki about the lemma shown, until it has a card for it. Another tab may have sent a copy since. */
   checkAnki = async () => {
     const lemma = this.entry?.lemma
-    if (lemma === undefined || Object.hasOwn(this.inAnki, lemma)) {
+    if (lemma === undefined || this.inAnki[lemma] === true) {
       return
     }
     const found = await lemmasInAnki(await getAnkiTarget(), [lemma])
