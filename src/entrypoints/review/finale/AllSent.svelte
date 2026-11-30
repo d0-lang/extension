@@ -28,9 +28,10 @@
   })
 </script>
 
+<!-- At least tall enough that the card stays in view until it shoots off the top. -->
 <div
   bind:this={stage}
-  class="relative h-[calc(100svh-6.5rem-1px)] min-h-96 overflow-hidden"
+  class="relative h-[calc(100svh-6.5rem-1px)] min-h-[34rem] overflow-hidden"
   style:--middle="{MIDDLE * 100}%"
 >
   {#if flown}

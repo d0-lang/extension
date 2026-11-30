@@ -79,25 +79,52 @@ export const arriveCard = (card: HTMLElement, before: HTMLElement, how: Leave | 
 
 /**
  * A Svelte `out:` transition: `page` clears as its last word leaves. The word's card goes the way `left` says, as any
- * other does, and everything around it fades. If `left` is another word, or none, it goes at once.
+ * other does, and everything around it fades. If `left` names no card on the page, it goes at once.
  */
 export const leavePage = (page: HTMLElement, left: { id: string; how: Leave } | undefined) => {
-  const card = page.querySelector("[data-seed]")
-  if (left === undefined || !(card instanceof HTMLElement) || card.dataset.seed !== left.id) {
+  // The card before it may still be leaving in the same cell.
+  const card = left === undefined ? null : page.querySelector(`[data-seed="${CSS.escape(left.id)}"]`)
+  if (left === undefined || !(card instanceof HTMLElement)) {
     return { duration: 0 }
   }
-  card.animate(LEAVE[left.how], { duration: LEAVE_MS, fill: "forwards" })
-  // Everything beside the card or beside a box it is in.
-  for (
-    let inner: Element = card;
-    inner !== page && inner.parentElement !== null;
-    inner = inner.parentElement
-  ) {
-    for (const beside of inner.parentElement.children) {
-      if (beside !== inner) {
-        beside.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 100, fill: "forwards" })
+  let playing: Array<Animation> = []
+  const start = () => {
+    playing = [card.animate(LEAVE[left.how], { duration: LEAVE_MS, fill: "forwards" })]
+    // Everything beside the card or beside a box it is in.
+    for (
+      let inner: Element = card;
+      inner !== page && inner.parentElement !== null;
+      inner = inner.parentElement
+    ) {
+      for (const beside of inner.parentElement.children) {
+        if (beside !== inner) {
+          playing.push(
+            beside.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 100, fill: "forwards" }),
+          )
+        }
       }
     }
+    for (const animation of playing) {
+      animation.pause()
+    }
   }
-  return { duration: PAGE_LEAVE_MS }
+  return {
+    duration: PAGE_LEAVE_MS,
+    // Svelte plays these, so a page that comes back before the end, as another tab keeps a word, is undone with it.
+    tick: (t: number) => {
+      if (t === 1) {
+        for (const animation of playing) {
+          animation.cancel()
+        }
+        playing = []
+        return
+      }
+      if (playing.length === 0) {
+        start()
+      }
+      for (const animation of playing) {
+        animation.currentTime = (1 - t) * PAGE_LEAVE_MS
+      }
+    },
+  }
 }
