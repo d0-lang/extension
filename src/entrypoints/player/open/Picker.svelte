@@ -2,6 +2,7 @@
   import UploadIcon from "@lucide/svelte/icons/upload"
   import PageHeader from "$lib/components/PageHeader.svelte"
   import { Button } from "$lib/components/ui/button"
+  import Watched from "../history/Watched.svelte"
   import ChooseFiles from "./ChooseFiles.svelte"
 
   /** Where a video and its subtitles are dropped or chosen, before anything plays. */
@@ -42,5 +43,6 @@
     {#if problem !== undefined}
       <p class="text-destructive text-sm" role="alert">{problem}</p>
     {/if}
+    <Watched />
   </main>
 </div>
