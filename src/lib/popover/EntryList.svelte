@@ -48,10 +48,17 @@
     }
   } = $props()
 
-  const keepTitle: Record<KeepState | "none", string> = {
-    none: "Keep for Anki (Q)",
-    kept: "Kept for Anki. Press to remove it (Q)",
-    anki: "Already in Anki. Press to keep it again (Q)",
+  const keepTitle = (state: KeepState | undefined): string => {
+    const anki = state?.anki === true ? ", and Anki has a card for it already" : ""
+    if (state?.here === true) {
+      return `Kept for Anki${anki}. Press to remove it (Q)`
+    }
+    if (state?.elsewhere === true) {
+      return `Kept from another sentence${anki}. Press to keep this one too (Q)`
+    }
+    return state?.anki === true
+      ? "Anki has a card for it already. Press to keep it again (Q)"
+      : "Keep for Anki (Q)"
   }
 </script>
 
@@ -88,32 +95,38 @@
         </div>
         {#if keep !== undefined}
           {@const state = keep.state(entry)}
+          {@const here = state?.here === true}
           <button
             type="button"
             data-keep
             class={[
-              "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md",
-              state === "kept"
+              "relative inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md",
+              here
                 ? "bg-link/15 text-link [--deck-fill:color-mix(in_oklch,var(--link)_15%,var(--popover))]"
                 : "bg-muted text-foreground hover:bg-accent [--deck-fill:var(--muted)] hover:[--deck-fill:var(--accent)]",
             ]}
-            aria-label={state === "kept"
+            aria-label={here
               ? `Remove ${entry.lemma} from the words kept for Anki`
               : `Keep ${entry.lemma} for Anki`}
-            aria-pressed={state === "kept"}
-            title={keepTitle[state ?? "none"]}
+            aria-pressed={here}
+            title={keepTitle(state)}
             onclick={(event) => {
               if (isUserKeep(event)) {
-                playDeck(event.currentTarget, state === "kept" ? "undo" : "keep")
+                playDeck(event.currentTarget, here ? "undo" : "keep")
                 keep.toggle(entries, index)
               }
             }}
           >
-            <!-- The deck stays in, only hidden, so keeping from "anki" has a deck to play on as it shows. -->
-            {#if state === "anki"}
-              <TriangleAlert class="size-4" />
+            <Deck class="size-4" />
+            {#if state?.anki === true}
+              <!-- In the corner the plus does not pop from, so a keep still plays in full. -->
+              <span
+                class="bg-popover text-foreground absolute -right-1 -bottom-1 inline-flex rounded-full p-px"
+                aria-hidden="true"
+              >
+                <TriangleAlert class="size-2.5" strokeWidth={3} />
+              </span>
             {/if}
-            <span class={state === "anki" ? "hidden" : "inline-flex"}><Deck class="size-4" /></span>
           </button>
         {/if}
         {#if url !== undefined}

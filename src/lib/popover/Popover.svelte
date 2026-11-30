@@ -136,7 +136,7 @@
       return Promise.resolve({})
     }
     const lemmas = [...new Set(shownEntries(result, target, followed).map((entry) => entry.lemma))]
-    return keeping.states(result.lang, lemmas)
+    return keeping.states(result.lang, lemmas, followed)
   }
 
   /** Counts the reads of `keepStates`, so an older one that lands late does not replace a newer one. */
