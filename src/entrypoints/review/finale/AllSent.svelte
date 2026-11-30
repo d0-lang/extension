@@ -34,10 +34,13 @@
   })
 </script>
 
-<!-- At least tall enough that the card stays in view until it shoots off the top. -->
+<!--
+  Out over the page's padding, so the lines run up to the header and to the sides. At least tall enough that the card
+  stays in view until it shoots off the top.
+-->
 <div
   bind:this={stage}
-  class="relative h-[calc(100svh-6.5rem-1px)] min-h-[34rem] overflow-hidden"
+  class="relative -mx-4 -my-6 h-[calc(100svh-3.5rem-1px)] min-h-[34rem] overflow-hidden md:-mx-6"
   style:--middle="{MIDDLE * 100}%"
 >
   {#if flown}
