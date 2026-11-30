@@ -4,6 +4,7 @@
   import { Button } from "$lib/components/ui/button"
   import type { Lookup } from "$lib/lookup"
   import type { SubtitleChoice } from "../open/choice.svelte"
+  import { followPosition } from "../history/position"
   import ChooseFiles from "../open/ChooseFiles.svelte"
   import Controls from "./Controls.svelte"
   import { actionOf } from "./keys"
@@ -12,6 +13,7 @@
   import { getSound, setSound } from "./sound"
   import { Speed, speedBy, speedLabel, SPEED_STEP } from "./speed.svelte"
   import { showFileSubtitles } from "./subtitles"
+  import { formatTime } from "./time"
   import { shiftBy, shiftLabel, SHIFT_STEP_MS } from "./timing"
 
   /** A video filling the page, with clickable subtitles over it and the controls under them. */
@@ -24,7 +26,8 @@
   }: {
     ctx: ContentScriptContext
     lookup: Lookup
-    video: { url: string; name: string }
+    /** `size` is the file's own, before any rewrap, so a file opened again is known. */
+    video: { url: string; name: string; size: number }
     subtitles: SubtitleChoice
     onFiles: (files: Iterable<File>) => void
   } = $props()
@@ -98,6 +101,8 @@
     void video.url
     failed = false
   })
+
+  $effect(() => followPosition(element, video, (seconds) => say(`Resumed at ${formatTime(seconds)}`)))
 
   let previews = $state<Previews>()
   $effect(() => {

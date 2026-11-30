@@ -10,7 +10,7 @@
 
   let { ctx, lookup }: { ctx: ContentScriptContext; lookup: Lookup } = $props()
 
-  let video = $state<{ url: string; name: string } | undefined>()
+  let video = $state<{ url: string; name: string; size: number } | undefined>()
   let problem = $state<string | undefined>()
   /** A video being rewrapped before it plays. */
   let preparing = $state<{ name: string; share: number; stop: AbortController } | undefined>()
@@ -18,18 +18,19 @@
     problem = said
   })
 
-  const show = (media: Blob, name: string) => {
+  /** Plays `media`, which is `file` or its rewrap. */
+  const show = (media: Blob, file: File) => {
     if (video !== undefined) {
       URL.revokeObjectURL(video.url)
     }
-    video = { url: URL.createObjectURL(media), name }
+    video = { url: URL.createObjectURL(media), name: file.name, size: file.size }
   }
 
   /** Plays `file`, rewrapped first when this browser plays it better that way. It plays as it is if that fails. */
   const play = async (file: File) => {
     preparing?.stop.abort()
     if (!needsRemux(file)) {
-      show(file, file.name)
+      show(file, file)
       return
     }
     const stop = new AbortController()
@@ -48,7 +49,7 @@
       return
     }
     preparing = undefined
-    show(mp4.unwrapOr(file), file.name)
+    show(mp4.unwrapOr(file), file)
   }
 
   /** Plays the video among `files`, with the subtitles named after it, or adds new subtitles and shows one. */
