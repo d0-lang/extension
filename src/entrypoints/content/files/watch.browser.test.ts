@@ -48,7 +48,7 @@ it("stops a read when turned off, and reads that file again once on", async () =
   const signals: Array<AbortSignal> = []
   const files = watching({
     ...site,
-    file: /\/pieces\/stopped\.vtt$/u,
+    file: /\/pieces\/stopped\.vtt\?\d$/u,
     format: "webvtt",
     wholeFile: () => ({
       name: "stopped",
@@ -65,8 +65,11 @@ it("stops a read when turned off, and reads that file again once on", async () =
       },
     }),
   })
-  await fetch("/pieces/stopped.vtt")
+  await fetch("/pieces/stopped.vtt?1")
   await vi.waitFor(() => expect(signals).toHaveLength(1))
+  // Another piece of the same file, as on RTVE, which needs no read of its own.
+  await fetch("/pieces/stopped.vtt?2")
+  await new Promise((resolve) => setTimeout(resolve, 200))
   files.watch(false)
   expect(signals[0]?.aborted).toBe(true)
   files.watch(true)

@@ -164,11 +164,12 @@ export const watchSiteFiles = (
       }
       on = next
       if (!on) {
-        // The stopped read counts as failed, so its request is read again once on.
+        // The stopped read counts as failed, so its request is read again once on. The player may have asked for the
+        // same file again since the read started, which made the latest request later.
         if (reading !== undefined && latest !== undefined) {
           latest = { ...latest, failed: true }
+          waiting = { url: reading.asked.url, start: latest.start }
         }
-        waiting = reading?.asked
         reading?.stop.abort()
         reading = undefined
         return
