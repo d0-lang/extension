@@ -1,15 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import { prefersReducedMotion } from "svelte/motion"
   import PageHeader from "$lib/components/PageHeader.svelte"
   import { playableAudio } from "$lib/dict/entries"
   import { getShowIpa } from "$lib/storage"
-  import AllSent from "./AllSent.svelte"
   import CardPreview from "./CardPreview.svelte"
   import Editor from "./Editor.svelte"
   import { noteFields } from "./fields"
+  import AllSent from "./finale/AllSent.svelte"
   import KeyLegend from "./KeyLegend.svelte"
   import { reviewAction } from "./keys"
   import { legendRow, pressedKeys } from "./legend"
+  import { leavePage } from "./motion"
   import NoWords from "./NoWords.svelte"
   import { Review } from "./review.svelte"
   import WordList from "./WordList.svelte"
@@ -19,8 +21,6 @@
   let ipa = $state(true)
   let dark = $state(false)
   let legend = $state<KeyLegend>()
-  /** Where the Send button's card was as the last word went, for the finale to fly it from. */
-  let lastCard = $state.raw<DOMRect>()
 
   /**
    * Cards sent from this page, counting one still being sent. The list can empty before the send finishes, and the
@@ -114,17 +114,22 @@
 
 <div class="bg-background min-h-svh">
   <PageHeader class="max-w-6xl" />
-  <main class="mx-auto max-w-6xl px-4 py-6 md:px-6">
+  <!-- One cell, so the finale plays where the page clears. -->
+  <main
+    class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] px-4 py-6 *:col-start-1 *:row-start-1 md:px-6"
+  >
     {#if !review.loaded}
       <!-- Nothing until storage answers, so the empty state does not flash. -->
     {:else if review.current === undefined || review.draft === undefined || fields === undefined}
       {#if sent > 0}
-        <AllSent count={sent} from={lastCard} />
+        <AllSent count={sent} />
       {:else}
         <NoWords />
       {/if}
     {:else}
+      <!-- Only the finale waits for the page to clear. "No kept words" shows at once. -->
       <div
+        out:leavePage={sent > 0 && !prefersReducedMotion.current ? review.left : undefined}
         class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,24rem)]"
       >
         <aside class="flex flex-col gap-2 max-md:order-last">
@@ -134,13 +139,7 @@
           <WordList seeds={review.seeds} current={review.current.id} show={review.show} left={review.left} />
         </aside>
         <section class="flex min-w-0 flex-col gap-6">
-          <Editor
-            {review}
-            seed={review.current}
-            draft={review.draft}
-            sentence={fields.Sentence}
-            launch={(from) => (lastCard = from)}
-          />
+          <Editor {review} seed={review.current} draft={review.draft} sentence={fields.Sentence} />
           <div class="xl:hidden">
             <CardPreview
               {fields}

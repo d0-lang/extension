@@ -19,15 +19,12 @@
     seed,
     draft,
     sentence,
-    launch,
   }: {
     review: Review
     seed: CardSeed
     draft: CardDraft
     /** The card's sentence as HTML, which `fields.ts` escaped. Empty for a word reached through a link. */
     sentence: string
-    /** Gets where the Send button's card is, as the last word is sent, for the finale to fly it from. */
-    launch?: (from: DOMRect) => void
   } = $props()
 
   const entry = $derived(seed.entries[draft.entry])
@@ -41,12 +38,8 @@
   /** As a send starts, not when Anki answers, which comes while the page already shows the next word. */
   const started = () => {
     const words = review.seeds.length
-    const icon = sendIcon?.querySelector(".dict-deck")
-    // The last card leaves for the finale instead.
+    // The finale draws the last card jumping off instead.
     if (words <= 1) {
-      if (icon !== undefined && icon !== null) {
-        launch?.(icon.getBoundingClientRect())
-      }
       return
     }
     tossing = words - 1

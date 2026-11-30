@@ -5,6 +5,8 @@ import type { Leave } from "./review.svelte"
 const LEAVE_MS = 300
 const ARRIVE_MS = 400
 const ARRIVE_EASING = "cubic-bezier(0.25, 0.8, 0.35, 1)"
+/** How long the review page takes to clear once its last word has left. */
+export const PAGE_LEAVE_MS = 380
 
 /** Sent: it crouches and shoots up, like the Send button's card. Dropped: it winds up and is flicked off to the right. */
 const LEAVE: Record<Leave, Array<Keyframe>> = {
@@ -73,4 +75,29 @@ export const arriveCard = (card: HTMLElement, before: HTMLElement, how: Leave | 
   box.animate([{ height: `${from}px` }, { height: `${card.offsetHeight}px` }], timing).onfinish = () =>
     box.style.removeProperty("clip-path")
   return { duration: LEAVE_MS + ARRIVE_MS }
+}
+
+/**
+ * A Svelte `out:` transition: `page` clears as its last word leaves. The word's card goes the way `left` says, as any
+ * other does, and everything around it fades. If `left` is another word, or none, it goes at once.
+ */
+export const leavePage = (page: HTMLElement, left: { id: string; how: Leave } | undefined) => {
+  const card = page.querySelector("[data-seed]")
+  if (left === undefined || !(card instanceof HTMLElement) || card.dataset.seed !== left.id) {
+    return { duration: 0 }
+  }
+  card.animate(LEAVE[left.how], { duration: LEAVE_MS, fill: "forwards" })
+  // Everything beside the card or beside a box it is in.
+  for (
+    let inner: Element = card;
+    inner !== page && inner.parentElement !== null;
+    inner = inner.parentElement
+  ) {
+    for (const beside of inner.parentElement.children) {
+      if (beside !== inner) {
+        beside.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: 100, fill: "forwards" })
+      }
+    }
+  }
+  return { duration: PAGE_LEAVE_MS }
 }
