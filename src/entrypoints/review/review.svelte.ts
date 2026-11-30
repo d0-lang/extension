@@ -88,7 +88,8 @@ export class Review {
     }
     const found = await lemmasInAnki(await getAnkiTarget(), [lemma])
     if (found.isOk()) {
-      this.inAnki = { ...this.inAnki, [lemma]: found.value.includes(lemma) }
+      // A send that landed while Anki was asked has already marked it.
+      this.inAnki = { ...this.inAnki, [lemma]: found.value.includes(lemma) || this.inAnki[lemma] === true }
     }
   }
 
