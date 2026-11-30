@@ -47,7 +47,9 @@ const isOwn = (url: string): boolean => URL.canParse(url) && new URL(url).hash =
 
 /** The file the player asked for at `url`, or the whole one a piece there is part of. */
 const fileOf = (site: SiteFiles, url: string): SiteFile | undefined =>
-  site.wholeFile === undefined ? { name: url, text: () => fetchText(ownRequest(url)) } : site.wholeFile(url)
+  site.wholeFile === undefined
+    ? { name: url, text: (signal) => fetchText(ownRequest(url), signal) }
+    : site.wholeFile(url)
 
 /** A read of a file the player asked for, and when it last asked for it. */
 type Request = { url: string; start: number; failed: boolean; read: number }
@@ -73,49 +75,110 @@ export const requested = (
   return { latest: { url, start, failed: false, read }, read: true }
 }
 
+/** A request the page listed, by its address and when it started. */
+type Asked = { url: string; start: number }
+
 /**
- * Reads each subtitle file of `site` the page loads, which its player does when its subtitles go on. The file the
- * player asked for last is the track, and none is while it loads, so another video's cues never show over this one.
+ * Reads each subtitle file of `site` the page loads, which its player does when its subtitles go on, while `watch`
+ * has it on. It starts off. While off, it reads nothing and stops a read that goes on, and once on, it reads the
+ * latest file the player asked for meanwhile. The file the player asked for last is the track, and none is while it
+ * loads, so another video's cues never show over this one.
  */
 export const watchSiteFiles = (
   ctx: ContentScriptContext,
   site: SiteFiles,
-): { track: () => Track | undefined } => {
+): { track: () => Track | undefined; watch: (on: boolean) => void } => {
   let track: Track | undefined
   let latest: Request | undefined
   let reads = 0
-  const read = (file: SiteFile, url: string, number: number) => {
+  let on = false
+  /** The latest request while off, which the read waits for. */
+  let waiting: Asked | undefined
+  /** The read that goes on, and the request it is for. */
+  let reading: { asked: Asked; stop: AbortController } | undefined
+
+  const read = (file: SiteFile, asked: Asked, number: number) => {
     track = undefined
-    void file.text().match(
+    // An older read would be dropped anyway.
+    reading?.stop.abort()
+    const stop = new AbortController()
+    reading = { asked, stop }
+    void file.text(stop.signal).match(
       (text) => {
         if (latest?.read === number) {
-          track = trackOf(text, site, url)
+          reading = undefined
+          track = trackOf(text, site, asked.url)
         }
       },
       (error) => {
-        console.warn("Could not read the subtitle file", file.name, error)
+        if (!stop.signal.aborted) {
+          console.warn("Could not read the subtitle file", file.name, error)
+        }
         if (latest?.read === number) {
+          reading = undefined
           latest = { ...latest, failed: true }
         }
       },
     )
   }
 
+  const take = (asked: Asked) => {
+    const file = fileOf(site, asked.url)
+    if (file === undefined) {
+      return
+    }
+    const next = requested(latest, file.name, asked.start, reads + 1)
+    latest = next.latest
+    if (next.read) {
+      reads++
+      read(file, asked, reads)
+    }
+  }
+
+  // It goes on observing while off, since the page's list of requests keeps only its first ones.
   const observer = new PerformanceObserver((entries) => {
     for (const { name, startTime } of entries.getEntries()) {
-      const file = site.file.test(name) && !isOwn(name) ? fileOf(site, name) : undefined
-      if (file !== undefined) {
-        const next = requested(latest, file.name, startTime, reads + 1)
-        latest = next.latest
-        if (next.read) {
-          reads++
-          read(file, name, reads)
-        }
+      if (!site.file.test(name) || isOwn(name)) {
+        continue
+      }
+      const asked = { url: name, start: startTime }
+      if (on) {
+        take(asked)
+      } else if (waiting === undefined || startTime >= waiting.start) {
+        waiting = asked
       }
     }
   })
   observer.observe({ type: "resource", buffered: true })
-  ctx.onInvalidated(() => observer.disconnect())
+  ctx.onInvalidated(() => {
+    observer.disconnect()
+    reading?.stop.abort()
+  })
 
-  return { track: () => track }
+  return {
+    track: () => track,
+    watch: (next) => {
+      // A switch read before the script was invalidated can arrive after.
+      if (next === on || !ctx.isValid) {
+        return
+      }
+      on = next
+      if (!on) {
+        // The stopped read counts as failed, so its request is read again once on. The player may have asked for the
+        // same file again since the read started, which made the latest request later.
+        if (reading !== undefined && latest !== undefined) {
+          latest = { ...latest, failed: true }
+          waiting = { url: reading.asked.url, start: latest.start }
+        }
+        reading?.stop.abort()
+        reading = undefined
+        return
+      }
+      const asked = waiting
+      waiting = undefined
+      if (asked !== undefined) {
+        take(asked)
+      }
+    },
+  }
 }

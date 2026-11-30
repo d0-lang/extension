@@ -7,7 +7,7 @@ import { watchSiteFiles } from "./watch"
 
 const FIXTURE = "/src/entrypoints/content/files/fixtures/ard.ttml"
 
-const ctx = { onInvalidated: () => {} } as unknown as ContentScriptContext
+const ctx = { isValid: true, onInvalidated: () => {} } as unknown as ContentScriptContext
 
 const site: SiteFiles = {
   id: "ard",
@@ -18,8 +18,67 @@ const site: SiteFiles = {
   host: { ...VIDEO_HOST, ownSubtitles: ".own" },
 }
 
+/** `site`'s files, watched from the start. */
+const watching = (watched: SiteFiles) => {
+  const files = watchSiteFiles(ctx, watched)
+  files.watch(true)
+  return files
+}
+
+it("reads nothing while off, and once on, the latest file the page loaded meanwhile", async () => {
+  const requests = vi.spyOn(window, "fetch")
+  const asked = () => requests.mock.calls.filter(([url]) => String(url).includes("ard.ttml")).length
+  const files = watchSiteFiles(ctx, { ...site, file: /\/fixtures\/ard\.ttml\?(?:off|later)$/u })
+  await fetch(`${FIXTURE}?off`)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(asked()).toBe(1)
+  files.watch(true)
+  await vi.waitFor(() => expect(files.track()).toBeDefined())
+  expect(asked()).toBe(2)
+  files.watch(false)
+  await fetch(`${FIXTURE}?later`)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(asked()).toBe(3)
+  files.watch(true)
+  await vi.waitFor(() => expect(asked()).toBe(4))
+  requests.mockRestore()
+})
+
+it("stops a read when turned off, and reads that file again once on", async () => {
+  const signals: Array<AbortSignal> = []
+  const files = watching({
+    ...site,
+    file: /\/pieces\/stopped\.vtt\?\d$/u,
+    format: "webvtt",
+    wholeFile: () => ({
+      name: "stopped",
+      text: (signal) => {
+        signals.push(signal)
+        return signals.length === 1
+          ? ResultAsync.fromPromise(
+              new Promise<string>((_, reject) =>
+                signal.addEventListener("abort", () => reject(signal.reason)),
+              ),
+              () => new Error("stopped"),
+            )
+          : okAsync("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHola\n")
+      },
+    }),
+  })
+  await fetch("/pieces/stopped.vtt?1")
+  await vi.waitFor(() => expect(signals).toHaveLength(1))
+  // Another piece of the same file, as on RTVE, which needs no read of its own.
+  await fetch("/pieces/stopped.vtt?2")
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  files.watch(false)
+  expect(signals[0]?.aborted).toBe(true)
+  files.watch(true)
+  await vi.waitFor(() => expect(files.track()?.cues[0]?.text).toBe("Hola"))
+  expect(signals).toHaveLength(2)
+})
+
 it("reads the subtitle file once the page loads it", async () => {
-  const files = watchSiteFiles(ctx, site)
+  const files = watching(site)
   expect(files.track()).toBeUndefined()
   await fetch(FIXTURE)
   await vi.waitFor(() => expect(files.track()).toBeDefined())
@@ -33,14 +92,14 @@ it("reads the subtitle file once the page loads it", async () => {
 })
 
 it("leaves files that are not the site's", async () => {
-  const files = watchSiteFiles(ctx, { ...site, file: /\/subtitle\// })
+  const files = watching({ ...site, file: /\/subtitle\// })
   await fetch(FIXTURE)
   await new Promise((resolve) => setTimeout(resolve, 200))
   expect(files.track()).toBeUndefined()
 })
 
 it("reads a WebVTT file in the language its address names", async () => {
-  const files = watchSiteFiles(ctx, {
+  const files = watching({
     ...site,
     file: /_st_VO-ANG_1\.vtt$/u,
     format: "webvtt",
@@ -57,7 +116,7 @@ it("reads a WebVTT file in the language its address names", async () => {
 
 it("reads the whole file once for all of its pieces", async () => {
   const text = vi.fn(() => okAsync("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHola\n"))
-  const files = watchSiteFiles(ctx, {
+  const files = watching({
     ...site,
     file: /\/pieces\/es\/s_\d+\.m4s$/u,
     format: "webvtt",
@@ -75,7 +134,7 @@ it("reads the whole file once for all of its pieces", async () => {
 it("reads a file that failed again only when the player asks for it again, not on its own request", async () => {
   const requests = vi.spyOn(window, "fetch")
   // Like ARD's, it matches the extension's own request too, which then has to be told apart.
-  const files = watchSiteFiles(ctx, { ...site, file: /\/missing\.ttml/u })
+  const files = watching({ ...site, file: /\/missing\.ttml/u })
   const asked = () =>
     requests.mock.calls.filter(([url]) => /\/missing\.ttml(?:#|$)/u.test(String(url))).length
   await fetch("/missing.ttml")
@@ -92,7 +151,7 @@ it("reads a file that failed again only when the player asks for it again, not o
 
 it("reads the file the player asked for last, when it asks for two at once", async () => {
   const requests = vi.spyOn(window, "fetch")
-  const files = watchSiteFiles(ctx, { ...site, file: /\/fixtures\/ard\.ttml\?(?:first|second)$/u })
+  const files = watching({ ...site, file: /\/fixtures\/ard\.ttml\?(?:first|second)$/u })
   const asked = (file: string) =>
     requests.mock.calls.filter(([url]) => new URL(String(url), location.href).search === `?${file}`).length
   await Promise.all([fetch(`${FIXTURE}?first`), fetch(`${FIXTURE}?second`)])
@@ -108,7 +167,7 @@ const askAgain = (wait: number) => async () => {
   const pending: Array<() => void> = []
   const vtt = (line: string) => `WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n${line}\n`
   let firstA = true
-  const files = watchSiteFiles(ctx, {
+  const files = watching({
     ...site,
     file: /\/pieces\/[ab]\.vtt$/u,
     format: "webvtt",

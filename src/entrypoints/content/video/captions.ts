@@ -70,7 +70,15 @@ export const showVideoSubtitles = (ctx: ContentScriptContext, options: Subtitles
   const subtitles = showSubtitles(ctx, options, {
     host: ownSite?.host ?? VIDEO_HOST,
     // A site with code of its own has its own switch, which alone turns the subtitles on there.
-    isOn: ownSite === undefined ? getVideoSubtitles : () => getSiteSubtitles(ownSite.id),
+    isOn:
+      ownSite === undefined
+        ? getVideoSubtitles
+        : async () => {
+            const on = await getSiteSubtitles(ownSite.id)
+            // A site switched off gets no requests for its files.
+            files?.watch(on)
+            return on
+          },
     keys: [ownSite === undefined ? "videoSubtitles" : siteSubtitlesKey(ownSite.id)],
     frame: () => {
       const value = video?.isConnected === true ? trackFor(video) : undefined
