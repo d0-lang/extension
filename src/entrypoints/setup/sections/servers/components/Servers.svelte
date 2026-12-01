@@ -38,7 +38,7 @@
   const issueText = {
     identity: {
       icon: ShieldAlertIcon,
-      title: "Its secret key changed",
+      title: "The server's secret key changed",
       text: "Lookups are paused until you check why.",
       action: "Review",
       tone: {
@@ -49,14 +49,14 @@
     },
     broken: {
       icon: TriangleAlertIcon,
-      title: "It sent a wrong signature",
+      title: "The server sent a wrong signature",
       text: "The server may be broken, or something on the way changed its reply. Lookups are paused until it signs correctly again.",
       action: "Check again",
       tone: { strip: "bg-warning/10", icon: "bg-warning/15 text-warning", title: "text-warning" },
     },
     legal: {
       icon: FileTextIcon,
-      title: "Its privacy policy or terms changed",
+      title: "The server's privacy policy or terms changed",
       text: "Read what changed, then lookups resume.",
       action: "Review",
       tone: { strip: "bg-link/10", icon: "bg-link/15 text-link", title: "" },

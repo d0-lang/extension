@@ -28,7 +28,7 @@
 
 <DialogHeader>
   <DialogTitle bind:ref={title} tabindex={-1} class="pr-6 leading-snug outline-none"
-    >How DaDict spots impostors</DialogTitle
+    >How DaDict recognizes a server</DialogTitle
   >
 </DialogHeader>
 

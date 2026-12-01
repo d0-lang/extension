@@ -22,7 +22,7 @@
     </svg>
   </span>
   <p class="text">
-    <span class="font-medium">Protected from impostors.</span>
+    <span class="font-medium">DaDict will notice if another server takes its place.</span>
     <button
       type="button"
       class="text-link cursor-pointer underline-offset-3 hover:underline focus-visible:underline"
