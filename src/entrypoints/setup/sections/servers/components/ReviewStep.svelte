@@ -154,9 +154,8 @@
           <FlaskConicalIcon />
           <AlertTitle>For testing only</AlertTitle>
           <AlertDescription>
-            It has no privacy policy or terms, so nothing limits what it does with your words{takesContext
-              ? ", or with sentences if you turn them on below"
-              : ""}. Use it only if you run it or work on it.
+            It has no privacy policy or terms, so nothing limits what it does with your data. Use it only if
+            you run it or work on it.
           </AlertDescription>
         </Alert>
       {:else if legal !== undefined && setup.changedDocuments.length > 0}

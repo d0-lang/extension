@@ -192,7 +192,7 @@ const scenarios: Record<string, Scenario> = {
     section: "adds",
     summary: "Lists no privacy policy or terms, and takes sentences.",
     expect:
-      'No seal, and an amber "For testing only", naming sentences. Add for testing counts down 5 seconds. The card shows Testing. Edit languages later does not count down again.',
+      'No seal, and an amber "For testing only". Add for testing counts down 5 seconds. The card shows Testing. Edit languages later does not count down again.',
   },
   policy: {
     name: "Changing Policy",
@@ -222,7 +222,7 @@ const scenarios: Record<string, Scenario> = {
       "Press Review on the card, or open ⋯ → Edit languages.",
     ],
     expect:
-      'After the reload: a notification, a ! badge on the icon, a line in the popup, and a red card marked Paused. Review shows "Rotating Key may not be the same server" with the news page. Keep paused has focus, and Trust new key counts down 5 seconds. Trusting and saving clears the warning. Without reloading, Edit languages after Rotate key shows the same and pauses the card on Keep paused.',
+      'After the reload: a notification, a ! badge on the icon, a line in the popup, and a red card marked Paused. Review shows "Rotating Key\'s secret key changed" with the news page, and What this means opens the explainer with why a key changes. Keep paused has focus, and Trust new key counts down 5 seconds. Trusting and saving clears the warning. Without reloading, Edit languages after Rotate key shows the same and pauses the card on Keep paused.',
   },
   moved: {
     name: "Old Host",

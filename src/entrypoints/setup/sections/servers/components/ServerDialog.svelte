@@ -15,7 +15,7 @@
   const session = new HandshakeSession()
   let content = $state<HTMLElement | null>(null)
   let url = $state("")
-  /** Review is showing how the server's key works instead. */
+  /** Showing how the server's key works, in place of the review or the identity warning. */
   let explaining = $state(false)
   const identityName = $derived(setup.servers[session.identityServer ?? ""]?.name)
 
@@ -59,14 +59,15 @@
       }
     }}
   >
-    {#if setup.draft !== null && explaining}
-      <KeyExplainer onBack={() => (explaining = false)} />
+    {#if explaining}
+      <KeyExplainer keyChanged={setup.draft === null} onBack={() => (explaining = false)} />
     {:else if setup.draft !== null}
       <ReviewStep {setup} onExplain={() => (explaining = true)} />
     {:else if session.identityUrls !== null}
       <IdentityStep
         {session}
         name={identityName}
+        onExplain={() => (explaining = true)}
         onTrust={() => void finish(session.continue)}
         onCancel={close}
       />

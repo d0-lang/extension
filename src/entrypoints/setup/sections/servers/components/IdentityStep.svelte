@@ -1,6 +1,5 @@
 <script lang="ts">
   import ExternalLinkIcon from "@lucide/svelte/icons/external-link"
-  import PauseIcon from "@lucide/svelte/icons/pause"
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert"
   import { Button } from "$lib/components/ui/button"
   import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "$lib/components/ui/dialog"
@@ -9,11 +8,13 @@
   let {
     session,
     name,
+    onExplain,
     onTrust,
     onCancel,
   }: {
     session: HandshakeSession
     name: string | undefined
+    onExplain: () => void
     onTrust: () => void
     onCancel: () => void
   } = $props()
@@ -42,82 +43,45 @@
     <ShieldAlertIcon class="size-5" />
   </span>
   <DialogTitle class="pr-6 leading-snug wrap-anywhere">
-    {name === undefined ? "This may not be the same server" : `${name} may not be the same server`}
+    {name === undefined ? "This server's secret key changed" : `${name}'s secret key changed`}
   </DialogTitle>
-  <DialogDescription
-    >It can no longer prove it's the one you added, so lookups to it are paused.</DialogDescription
-  >
+  <DialogDescription>
+    Lookups to it are paused until you decide.
+    <button
+      type="button"
+      class="text-link cursor-pointer underline-offset-3 hover:underline focus-visible:underline"
+      onclick={onExplain}>What this means</button
+    >
+  </DialogDescription>
 </DialogHeader>
-
-<div class="grid grid-cols-2 gap-2">
-  <div class="bg-muted/60 flex flex-col gap-0.5 rounded-lg px-3 py-2.5">
-    <p class="text-success text-xs font-semibold tracking-wide uppercase">Harmless</p>
-    <p>The maintainers replaced their key.</p>
-  </div>
-  <div class="bg-muted/60 flex flex-col gap-0.5 rounded-lg px-3 py-2.5">
-    <p class="text-destructive text-xs font-semibold tracking-wide uppercase">Dangerous</p>
-    <p>Someone else took over this address and poses as it.</p>
-  </div>
-</div>
 
 {#if pages.length > 0}
   <div class="flex flex-col gap-2">
-    <p class="font-medium">Tell which one it is</p>
-    <ol class="flex flex-col gap-2">
-      <li class="flex gap-2.5">
-        <span
-          class="text-muted-foreground grid size-5 shrink-0 place-items-center rounded-full border text-xs"
-          >1</span
-        >
-        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p>Open a page where its maintainers post news:</p>
-          {#each pages as page (page.href)}
-            <a
-              class="hover:bg-muted/50 flex items-center gap-3 rounded-lg border px-3 py-2"
-              href={page.href}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <span class="flex min-w-0 flex-col">
-                <span class="font-medium wrap-anywhere">{page.host}</span>
-                {#if page.path !== ""}
-                  <span class="text-muted-foreground truncate font-mono text-xs">{page.path}</span>
-                {/if}
-              </span>
-              <ExternalLinkIcon class="text-muted-foreground ml-auto size-4 shrink-0" />
-            </a>
-          {/each}
-        </div>
-      </li>
-      <li class="flex gap-2.5">
-        <span
-          class="text-muted-foreground grid size-5 shrink-0 place-items-center rounded-full border text-xs"
-          >2</span
-        >
-        <p>Look for a recent post about a new key.</p>
-      </li>
-      <li class="flex gap-2.5">
-        <span
-          class="text-muted-foreground grid size-5 shrink-0 place-items-center rounded-full border text-xs"
-          >3</span
-        >
-        <p>Found one? Trust the new key. Didn't? Keep it paused.</p>
-      </li>
-    </ol>
+    <p>Check its news for a post about a new key:</p>
+    {#each pages as page (page.href)}
+      <a
+        class="hover:bg-muted/50 flex items-center gap-3 rounded-lg border px-3 py-2"
+        href={page.href}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <span class="flex min-w-0 flex-col">
+          <span class="font-medium wrap-anywhere">{page.host}</span>
+          {#if page.path !== ""}
+            <span class="text-muted-foreground truncate font-mono text-xs">{page.path}</span>
+          {/if}
+        </span>
+        <ExternalLinkIcon class="text-muted-foreground ml-auto size-4 shrink-0" />
+      </a>
+    {/each}
+    <p class="text-muted-foreground">Found one? Trust the new key. Not sure? Keep it paused.</p>
   </div>
 {:else}
-  <p class="rounded-lg border border-dashed px-3 py-2.5">
-    <span class="font-medium">There's no page to check this on.</span>
-    <span class="text-muted-foreground"
-      >Trust the new key only if you run this server, or its maintainers told you about the change.</span
-    >
+  <p>
+    It lists no news page to check this on. Trust the new key only if you run this server, or the people who
+    do told you about it.
   </p>
 {/if}
-
-<p class="text-muted-foreground flex gap-2 border-t pt-3">
-  <PauseIcon class="mt-0.5 size-4 shrink-0" />
-  Keeping it paused is safe. You can come back to this from Servers at any time.
-</p>
 
 <DialogFooter class="py-2">
   <Button

@@ -22,10 +22,7 @@
     </svg>
   </span>
   <p class="text">
-    <span class="font-medium">Remembered, so it can't be swapped.</span>
-    <span class="text-muted-foreground"
-      >If a different server ever answers at this address, lookups pause and you're asked first.</span
-    >
+    <span class="font-medium">Protected from impostors.</span>
     <button
       type="button"
       class="text-link cursor-pointer underline-offset-3 hover:underline focus-visible:underline"

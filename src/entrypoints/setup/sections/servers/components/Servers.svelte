@@ -38,8 +38,8 @@
   const issueText = {
     identity: {
       icon: ShieldAlertIcon,
-      title: "May not be the same server",
-      text: "Check it's still the one you added before lookups go to it.",
+      title: "Its secret key changed",
+      text: "Lookups are paused until you check why.",
       action: "Review",
       tone: {
         strip: "bg-destructive/10",
@@ -49,8 +49,8 @@
     },
     broken: {
       icon: TriangleAlertIcon,
-      title: "Its last answer didn't check out",
-      text: "The server has a bug, or something changed the answer on the way. Lookups wait until it checks out again.",
+      title: "It sent a wrong signature",
+      text: "The server may be broken, or something on the way changed its reply. Lookups are paused until it signs correctly again.",
       action: "Check again",
       tone: { strip: "bg-warning/10", icon: "bg-warning/15 text-warning", title: "text-warning" },
     },
