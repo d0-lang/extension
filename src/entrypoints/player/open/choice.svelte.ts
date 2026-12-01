@@ -83,6 +83,12 @@ export class SubtitleChoice {
     }
     const kept = startOver ? [] : this.files
     const named = (name: string) => files.find((file) => file.name === name)
+    // A file replaced is no longer in the list to show as the translation.
+    for (const file of kept.filter(({ name }) => named(name) !== undefined)) {
+      if (this.#dropTranslationOf(file)) {
+        void this.#catchUpTranslation()
+      }
+    }
     this.files = [
       ...kept.map((file) => named(file.name) ?? file),
       ...files.filter((file) => !kept.some(({ name }) => name === file.name)),
@@ -123,19 +129,14 @@ export class SubtitleChoice {
     this.#wantedTranslation = undefined
     // A file is not its own translation.
     if (this.track?.file === file) {
-      this.#dropTranslation()
+      await this.#catchUpTranslation()
       return
     }
     if (loaded.isErr()) {
       this.report(problemOf(file.name, loaded.error))
-      // The translation kept may have had its language changed while this read was under way.
-      const kept = this.translation
-      if (
-        kept !== undefined &&
-        kept.file !== file &&
-        this.chosenLanguage(kept.file) !== this.#translationReadAs
-      ) {
-        await this.#readTranslation(kept.file, true)
+      // Not the translation's own file, whose failure would only repeat.
+      if (this.translation?.file !== file) {
+        await this.#catchUpTranslation()
       }
       return
     }
@@ -163,13 +164,8 @@ export class SubtitleChoice {
   /** Takes `file` off the list. Nothing else takes its place if it was showing. */
   remove(file: File) {
     this.files = this.files.filter((other) => other !== file)
-    // The translation showing and the one on its way are each dropped only for their own file.
-    if (this.#wantedTranslation === file) {
-      this.#translationReads++
-      this.#wantedTranslation = undefined
-    }
-    if (this.translation?.file === file) {
-      this.translation = undefined
+    if (this.#dropTranslationOf(file)) {
+      void this.#catchUpTranslation()
     }
     const waitedOn = this.#wanted === file
     if (waitedOn) {
@@ -232,6 +228,33 @@ export class SubtitleChoice {
     this.translation = undefined
   }
 
+  /**
+   * Drops `file` as the translation showing, and as the one on its way, leaving the other be. Whether a read was left
+   * without effect.
+   */
+  #dropTranslationOf(file: File): boolean {
+    if (this.translation?.file === file) {
+      this.translation = undefined
+    }
+    if (this.#wantedTranslation !== file) {
+      return false
+    }
+    this.#translationReads++
+    this.#wantedTranslation = undefined
+    return true
+  }
+
+  /**
+   * Reads the translation's file again if its language changed while another file was on the way to replacing it,
+   * keeping what was reported.
+   */
+  async #catchUpTranslation() {
+    const kept = this.translation
+    if (kept !== undefined && this.chosenLanguage(kept.file) !== this.#translationReadAs) {
+      await this.#readTranslation(kept.file, true)
+    }
+  }
+
   /** Leaves the read under way, if any, without effect. */
   #drop() {
     this.#reads++
@@ -275,8 +298,8 @@ export class SubtitleChoice {
     this.track = loaded.value
     this.#readAs = chosen
     // A file is not its own translation.
-    if (this.translation?.file === file) {
-      this.#dropTranslation()
+    if (this.#dropTranslationOf(file)) {
+      void this.#catchUpTranslation()
     }
     if (turnOn) {
       this.off = false

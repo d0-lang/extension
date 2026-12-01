@@ -256,4 +256,34 @@ describe("SubtitleChoice", () => {
     expect([choice.translation?.file, choice.translation?.lang]).toEqual([a, "de"])
     expect(problems.at(-1)).toContain(b.name)
   })
+
+  it("gives the translation kept its new language once the file it waited on is removed", async () => {
+    const { choice, a, b, end } = held()
+    void choice.pickTranslation(a)
+    await end(0)
+    void choice.pickTranslation(b)
+    void choice.setLanguage(a, "de")
+    choice.remove(b)
+    await end(2)
+    expect([choice.translation?.file, choice.translation?.lang]).toEqual([a, "de"])
+  })
+
+  it("keeps the translation on its way when the one showing becomes the subtitles", async () => {
+    const { choice, a, b, end } = held()
+    void choice.pickTranslation(a)
+    await end(0)
+    void choice.pickTranslation(b)
+    void choice.pick(a)
+    await end(2)
+    expect(choice.translation).toBeUndefined()
+    await end(1)
+    expect([choice.track?.file, choice.translation?.file]).toEqual([a, b])
+  })
+
+  it("drops the translation when another file of its name replaces it", async () => {
+    const { choice } = await opened(file("film.de.srt"), file("film.en.srt"))
+    await choice.pickTranslation(choice.files[1])
+    choice.add([file("film.en.srt")], false)
+    expect(choice.translation).toBeUndefined()
+  })
 })
