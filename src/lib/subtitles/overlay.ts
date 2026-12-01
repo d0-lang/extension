@@ -7,6 +7,7 @@ import type { WordHit } from "../page/pick"
 import { isFromUser } from "../page/user-input"
 import { highlightRanges, type Paint } from "../popover/highlight"
 import { safeArea, shiftInto } from "./area"
+import { cutAtRanges } from "./cut"
 import { dragToMove } from "./drag"
 import type { Host } from "./host"
 import css from "./overlay.css?inline"
@@ -51,8 +52,8 @@ export type Overlay = {
   holds: (node: Node) => boolean
   /**
    * Tints the words on the spans that hold them, so the tint is as tall as the line's background whatever font
-   * draws them. A word the range only partly covers is tinted whole. The underline is a highlight, which sits on the
-   * baseline in any font.
+   * draws them. A word the range only partly covers is cut in two at the range's edge first. The underline is a
+   * highlight, which sits on the baseline in any font.
    */
   mark: Paint
   /** Puts the subtitles back where they start, after a drag. */
@@ -387,6 +388,7 @@ export const createOverlay = (
     // Always over the dark background. The next cue's text drops the tint with the spans.
     mark: (ranges, style) => {
       marked = ranges
+      cutAtRanges(ranges.filter((range) => root.contains(range.commonAncestorContainer)))
       const unpaint = style === "underline" ? highlightRanges(ranges, style, true) : tint(root, ranges)
       return () => {
         if (marked === ranges) {
