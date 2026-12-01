@@ -117,6 +117,46 @@ describe("createOverlay", () => {
     expect(marked).toEqual(["senden"])
   })
 
+  it("cuts a word the range ends inside, and marks only the part it covers", () => {
+    const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
+    overlay.show({ text: "Wir senden heute live." }, "de")
+    const range = document.createRange()
+    range.setStart(wordSpan("senden").firstChild!, 0)
+    range.setEnd(wordSpan("heute").firstChild!, 2)
+    overlay.mark([range], "tint", true)
+    const marked = [...document.querySelectorAll("[data-mark=tint]")].map((part) => part.textContent)
+    expect(marked).toEqual(["senden", " ", "he"])
+    expect(wordSpan("ute")).toBeDefined()
+    expect(range.toString()).toBe("senden he")
+  })
+
+  it("cuts a word the range starts inside, and keeps another range in it in place", () => {
+    let hit: WordHit | undefined
+    const overlay = createOverlay(ctx(), player(), HOST, (picked) => (hit = picked), SETTINGS)
+    overlay.show({ text: "Wir senden heute live." }, "de")
+    wordSpan("heute").click()
+    const range = document.createRange()
+    range.setStart(wordSpan("heute").firstChild!, 2)
+    range.setEnd(wordSpan("live").firstChild!, 4)
+    overlay.mark([range], "underline", true)
+    expect(range.toString()).toBe("ute live")
+    expect(hit!.range.toString()).toBe("he")
+    expect(overlay.isMarked(hit!)).toBe(false)
+    wordSpan("ute").click()
+    expect(overlay.isMarked(hit!)).toBe(true)
+  })
+
+  it("leaves a word with a reading over it whole", () => {
+    const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
+    overlay.show({ text: "遠国に", ruby: [{ from: 0, to: 2, text: "おんごく" }] }, "ja")
+    const word = document.querySelector<HTMLElement>("[data-ruby]")!.closest<HTMLElement>("[data-word]")!
+    const range = document.createRange()
+    range.setStart(word.querySelector("[data-ruby]")!.firstChild!, 0)
+    range.setEnd(word.querySelector("[data-ruby]")!.firstChild!, 1)
+    overlay.mark([range], "tint", true)
+    expect([...document.querySelectorAll("[data-mark=tint]")]).toEqual([word])
+  })
+
   it("underlines with a highlight", () => {
     const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
     overlay.show({ text: "Mamy gościa." }, "pl")
