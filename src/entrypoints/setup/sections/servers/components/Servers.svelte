@@ -226,8 +226,7 @@
               {:else}
                 {@const folded = folds(row.languages) && unfolded[row.url] !== true}
                 {@const groups = shownGroups(row.languages, folded)}
-                <!-- Faded while lookups to it are paused. -->
-                <div class={["flex flex-col gap-2", row.issue !== undefined && "opacity-50"]}>
+                <div class="flex flex-col gap-2">
                   {#each groups as group, groupIndex (group.into)}
                     <div class="flex flex-col gap-1.5">
                       <p class="text-muted-foreground text-xs">Into {group.into}</p>
