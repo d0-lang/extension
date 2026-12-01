@@ -30,6 +30,9 @@ const SWALLOWED = [
   "touchend",
 ]
 
+/** Lines of a translation, apart with `\n`, and their language. */
+export type Translation = { text: string; lang: string }
+
 export type Overlay = {
   player: HTMLElement
   host: Host
@@ -38,9 +41,9 @@ export type Overlay = {
   /**
    * A cue, lines apart with `\n`, with the row the cue before ended on above it. `undefined` hides the overlay until
    * the next cue. When the cue before is the one showing, that row slides up and keeps its words, so a lookup on one
-   * stays open.
+   * stays open. `translation` shows at the other edge of the player, away from the cue.
    */
-  show: (cue: Shown | undefined, lang: string) => void
+  show: (cue: Shown | undefined, lang: string, translation?: Translation) => void
   /** The cue showing and its language, with the cue before only while it shows above. */
   shown: () => { cue: Shown; lang: string } | undefined
   contains: (event: Event) => boolean
@@ -176,7 +179,7 @@ const hitOn = (word: HTMLElement): WordHit | undefined => {
  * Firefox drops a reloaded extension's scripts without running their cleanup.
  */
 export const removeLeftovers = () => {
-  for (const root of document.querySelectorAll("[data-dadict-captions]")) {
+  for (const root of document.querySelectorAll("[data-dadict-captions], [data-dadict-translation]")) {
     root.remove()
   }
   document.getElementById(STYLE_ID)?.remove()
@@ -198,7 +201,25 @@ export const createOverlay = (
   root.dataset.dadictCaptions = ""
   root.dataset.position = settings.position
   root.hidden = true
-  player.append(root)
+  const hint = document.createElement("div")
+  hint.dataset.dadictTranslation = ""
+  hint.hidden = true
+  player.append(root, hint)
+  /** Sets a property both the subtitles and the translation are sized or placed by. */
+  const setProperty = (name: string, value: string) => {
+    root.style.setProperty(name, value)
+    hint.style.setProperty(name, value)
+  }
+
+  /** Puts the translation at the edge of the player further from the subtitles, wherever they were dragged. */
+  const sideTranslation = () => {
+    if (root.hidden || hint.hidden) {
+      return
+    }
+    const box = root.getBoundingClientRect()
+    const area = player.getBoundingClientRect()
+    hint.dataset.side = box.top + box.bottom > area.top + area.bottom ? "top" : "bottom"
+  }
 
   /** Where the viewer dragged the subtitles, in fractions of the player's size from where they start. */
   let chosen = { x: 0, y: 0 }
@@ -225,6 +246,10 @@ export const createOverlay = (
   /** The bars kept clear last, written only when they change. */
   let clear = { top: -1, bottom: -1 }
   const place = () => {
+    move()
+    sideTranslation()
+  }
+  const move = () => {
     const at = dragged ? undefined : creatorPlace
     anchorAt(at)
     const offset = at === undefined ? chosen : { x: 0, y: 0 }
@@ -286,14 +311,14 @@ export const createOverlay = (
       return false
     }
     clear = bars
-    root.style.setProperty("--dadict-caption-lift", `${bars.bottom}px`)
-    root.style.setProperty("--dadict-caption-drop", `${bars.top}px`)
+    setProperty("--dadict-caption-lift", `${bars.bottom}px`)
+    setProperty("--dadict-caption-drop", `${bars.top}px`)
     return true
   }
 
   const resize = new ResizeObserver(() => {
     const size = Math.min(MAX_SIZE_PX, Math.max(MIN_SIZE_PX, player.clientHeight * SIZE_RATIO))
-    root.style.setProperty("--dadict-caption-size", `${size}px`)
+    setProperty("--dadict-caption-size", `${size}px`)
     clearBars(true)
     place()
   })
@@ -316,12 +341,36 @@ export const createOverlay = (
   const rows = createRows(root, settings, place)
   let marked: ReadonlyArray<Range> = []
   let current: { cue: Shown; lang: string } | undefined
+  /** The translation showing, so it is drawn again only when it changes. */
+  let hinted = ""
+
+  const showTranslation = (translation: Translation | undefined) => {
+    const key = translation === undefined ? "" : JSON.stringify(translation)
+    if (key === hinted) {
+      return
+    }
+    hinted = key
+    hint.hidden = translation === undefined
+    if (translation === undefined) {
+      return
+    }
+    hint.lang = translation.lang
+    hint.replaceChildren(
+      ...translation.text.split("\n").flatMap((text, index) => {
+        const line = document.createElement("span")
+        line.dir = "auto"
+        line.textContent = text
+        return index === 0 ? [line] : ["\n", line]
+      }),
+    )
+    sideTranslation()
+  }
 
   return {
     player,
     host,
     element: root,
-    show: (cue, lang) => {
+    show: (cue, lang, translation) => {
       // Some players' bars show and hide, and the subtitles move with them.
       if (clearBars()) {
         place()
@@ -334,6 +383,7 @@ export const createOverlay = (
       if (cue !== undefined && !rows(cue, lang, visible) && !visible) {
         place()
       }
+      showTranslation(cue === undefined ? undefined : translation)
     },
     shown: () =>
       current === undefined
@@ -373,6 +423,7 @@ export const createOverlay = (
     remove: () => {
       resize.disconnect()
       root.remove()
+      hint.remove()
     },
   }
 }

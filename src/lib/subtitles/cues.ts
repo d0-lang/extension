@@ -108,14 +108,47 @@ const shownOf = (cues: ReadonlyArray<Cue>, index: number, styled: boolean): Show
  * still be clicked.
  */
 export const shownAt = (cues: ReadonlyArray<Cue>, ms: number, styled: boolean): Shown | undefined => {
+  const at = showingAt(cues, ms)
+  return at === undefined ? undefined : { ...shownOf(cues, at.index, styled), ...(at.held && { held: true }) }
+}
+
+/** The cue that shows at `ms`, and whether it is held in the silence after it. */
+const showingAt = (cues: ReadonlyArray<Cue>, ms: number): { index: number; held: boolean } | undefined => {
   const index = indexAt(cues, ms)
   if (index !== undefined) {
-    return shownOf(cues, index, styled)
+    return { index, held: false }
   }
   const ended = endedAt(cues, ms)
   return ended === undefined || ms - cues[ended]!.endMs >= PREVIOUS_GAP_MS
     ? undefined
-    : { ...shownOf(cues, ended, styled), held: true }
+    : { index: ended, held: true }
+}
+
+/**
+ * The lines of `translation` said while the cue that shows at `ms` in `cues` does, each overlapping it by at least half
+ * of the shorter of the two. A translation cut into other pieces still lines up, without a sliver of the line next to it.
+ */
+export const translationAt = (
+  cues: ReadonlyArray<Cue>,
+  translation: ReadonlyArray<Cue>,
+  ms: number,
+): string | undefined => {
+  const at = showingAt(cues, ms)
+  if (at === undefined) {
+    return undefined
+  }
+  const { startMs, endMs } = cues[at.index]!
+  const lines: Array<string> = []
+  // Cues in order never overlap, so they end in order too.
+  const first = (endedAt(translation, startMs) ?? -1) + 1
+  for (let index = first; index < translation.length && translation[index]!.startMs < endMs; index++) {
+    const line = translation[index]!
+    const overlap = Math.min(endMs, line.endMs) - Math.max(startMs, line.startMs)
+    if (overlap * 2 >= Math.min(endMs - startMs, line.endMs - line.startMs)) {
+      lines.push(line.text)
+    }
+  }
+  return lines.length === 0 ? undefined : lines.join("\n")
 }
 
 /**

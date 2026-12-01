@@ -1,6 +1,8 @@
 <script lang="ts">
   import CaptionsIcon from "@lucide/svelte/icons/captions"
   import CheckIcon from "@lucide/svelte/icons/check"
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right"
+  import LanguagesIcon from "@lucide/svelte/icons/languages"
   import UploadIcon from "@lucide/svelte/icons/upload"
   import { languageName } from "$lib/languages"
   import type { SubtitleChoice } from "../open/choice.svelte"
@@ -10,10 +12,11 @@
   import LanguageList from "./LanguageList.svelte"
   import { ITEM } from "./menu"
   import TimingControl from "./TimingControl.svelte"
+  import TranslationList from "./TranslationList.svelte"
 
   /**
-   * The subtitles button, named after the language showing, with a menu of the subtitle files, their timing and a way
-   * to open another. It is drawn in the player, so it shows in fullscreen too, as do the menus inside it.
+   * The subtitles button, named after the language showing, with a menu of the subtitle files, their timing, a
+   * translation to show with them and a way to open another. It is drawn in the player, so it shows in fullscreen too, as do the menus inside it.
    */
   let {
     open = $bindable(),
@@ -31,11 +34,14 @@
   let actionsFor = $state.raw<File>()
   /** The file whose language is being chosen, with the list in the menu's place. */
   let languageFor = $state.raw<File>()
+  /** Whether the list of translations is in the menu's place. */
+  let translating = $state(false)
 
   $effect(() => {
     if (!open) {
       actionsFor = undefined
       languageFor = undefined
+      translating = false
     }
   })
 
@@ -64,6 +70,8 @@
       actionsFor = undefined
     } else if (languageFor !== undefined) {
       languageFor = undefined
+    } else if (translating) {
+      translating = false
     } else {
       // Focus in the panel would be lost with it.
       if (menu?.contains(document.activeElement)) {
@@ -111,7 +119,18 @@
           role="menu"
           class="absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto *:shrink-0 rounded-lg max-sm:right-2 bg-neutral-900/95 p-1 text-sm shadow-lg ring-1 ring-white/10"
         >
-          {#if languageFor !== undefined}
+          {#if translating}
+            <TranslationList
+              {subtitles}
+              {label}
+              onBack={() => {
+                translating = false
+              }}
+              onClose={() => {
+                open = false
+              }}
+            />
+          {:else if languageFor !== undefined}
             {@const file = languageFor}
             <LanguageList
               name={file.name}
@@ -174,6 +193,23 @@
                   subtitles.shiftMs = ms
                 }}
               />
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="menu"
+                class={ITEM}
+                onmousedown={keepFocus}
+                onclick={() => {
+                  translating = true
+                }}
+              >
+                <LanguagesIcon class="size-4 shrink-0" />
+                <span class="flex-1 font-medium">Translation</span>
+                <span class="truncate opacity-60">
+                  {subtitles.translation === undefined ? "Off" : label(subtitles.translation.lang)}
+                </span>
+                <ChevronRightIcon class="size-4 shrink-0 opacity-60" />
+              </button>
               <div class="my-1 h-px bg-white/10"></div>
             {/if}
             <button

@@ -10,7 +10,7 @@ import { listenWhileValid } from "../listen"
 import type { WordHit } from "../page/pick"
 import type { Paint } from "../popover/highlight"
 import { addCopyMenu } from "./copy"
-import { shownAt, type Cue } from "./cues"
+import { shownAt, translationAt, type Cue } from "./cues"
 import type { Host } from "./host"
 import { createOverlay, removeLeftovers, type Overlay } from "./overlay"
 import { keepPressFromPage } from "./press"
@@ -32,12 +32,14 @@ export type Track = { lang: string; cues: ReadonlyArray<Cue>; fast: boolean }
 /**
  * What a site shows now: the video, the player it plays in, and the track it has on. `hidden` is whether no cue is to
  * show for now, like during an ad. `key` names the video, since a drag places the subtitles for one video.
- * `shiftMs` shows the cues that much later than the track has them, or earlier when negative.
+ * `translation` is a track in another language, shown as a hint at the other edge of the player. `shiftMs` shows both
+ * tracks' cues that much later than they have them, or earlier when negative.
  */
 export type Frame = {
   player: HTMLElement
   video: HTMLVideoElement
   track: Track
+  translation?: Track | undefined
   hidden: boolean
   key: string | undefined
   shiftMs?: number
@@ -152,7 +154,7 @@ export const showSubtitles = (
       removeOverlay()
       return
     }
-    const { player, video, track, hidden, shiftMs = 0 } = frame
+    const { player, video, track, translation, hidden, shiftMs = 0 } = frame
     // A fast track shows without the slide, so its subtitles do not keep moving.
     const slide = settings.slide && !(settings.calm && track.fast)
     if (overlay?.player !== player || overlaySlides !== slide) {
@@ -162,9 +164,13 @@ export const showSubtitles = (
       copyMenu = addCopyMenu(ctx, overlay)
       overlaySlides = slide
     }
+    const ms = video.currentTime * 1000 - shiftMs
+    const hint =
+      hidden || translation === undefined ? undefined : translationAt(track.cues, translation.cues, ms)
     overlay.show(
-      hidden ? undefined : shownAt(track.cues, video.currentTime * 1000 - shiftMs, settings.styles),
+      hidden ? undefined : shownAt(track.cues, ms, settings.styles),
       track.lang,
+      hint === undefined || translation === undefined ? undefined : { text: hint, lang: translation.lang },
     )
   }
 

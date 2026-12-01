@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cueAt, inOrder, isFast, shownAt, type Cue } from "./cues"
+import { cueAt, inOrder, isFast, shownAt, translationAt, type Cue } from "./cues"
 
 const cue = (text: string, startMs: number, endMs: number): Cue => ({ startMs, endMs, text })
 
@@ -85,6 +85,40 @@ describe("shownAt", () => {
       { startMs: 1000, endMs: 2000, text: "Dwa", place: { anchor: 4, x: 50, y: 55 } },
     ]
     expect(shownAt(styled, 1500, false)).toEqual({ text: "Dwa", previous: { text: "Raz" } })
+  })
+})
+
+describe("translationAt", () => {
+  const cues = [cue("Raz", 0, 1000), cue("Dwa", 1000, 2000), cue("Trzy", 5000, 6000)]
+
+  it("shows the line said with the cue, cut the same", () => {
+    const translation = [cue("One", 0, 1000), cue("Two", 1000, 2000), cue("Three", 5000, 6000)]
+    expect(translationAt(cues, translation, 1500)).toBe("Two")
+    expect(translationAt(cues, translation, 5000)).toBe("Three")
+  })
+
+  it("shows a longer line for each cue it covers", () => {
+    const translation = [cue("One, two", 0, 2000)]
+    expect(translationAt(cues, translation, 500)).toBe("One, two")
+    expect(translationAt(cues, translation, 1500)).toBe("One, two")
+  })
+
+  it("shows every shorter line inside the cue", () => {
+    const translation = [cue("Th-", 5000, 5400), cue("-ree", 5400, 6000)]
+    expect(translationAt(cues, translation, 5100)).toBe("Th-\n-ree")
+  })
+
+  it("leaves out a line that only reaches into the cue", () => {
+    const translation = [cue("One", 0, 1200), cue("Two", 1200, 2000)]
+    expect(translationAt(cues, translation, 1500)).toBe("Two")
+    expect(translationAt(cues, translation, 500)).toBe("One")
+  })
+
+  it("stays with the cue held in the silence after it, and shows nothing without one", () => {
+    const translation = [cue("Two", 1000, 2000)]
+    expect(translationAt(cues, translation, 3000)).toBe("Two")
+    expect(translationAt(cues, translation, 500)).toBeUndefined()
+    expect(translationAt(cues, translation, 9000)).toBeUndefined()
   })
 })
 

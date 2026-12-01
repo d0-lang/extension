@@ -64,10 +64,10 @@
 
   onMount(() => {
     const shown = showFileSubtitles(ctx, lookup.subtitleOptions, () => {
-      const { track, off, shiftMs } = subtitles
+      const { track, translation, off, shiftMs } = subtitles
       return track === undefined
         ? undefined
-        : { player: box, video: element, track, key: video.name, hidden: off, shiftMs }
+        : { player: box, video: element, track, translation, key: video.name, hidden: off, shiftMs }
     })
     lookup.useSubtitles(shown)
     shown.start()
