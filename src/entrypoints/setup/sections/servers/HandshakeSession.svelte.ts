@@ -1,7 +1,8 @@
 /** Server dialog's connect step: runs handshake() and maps its errors into what the user sees.
  *  `run(url)` is Connect; `continue()` retries the warned URL with its new key.
  *  `cancel()` drops an in-flight attempt when the dialog closes. */
-import { handshake, type DictError, type HandshakeOk } from "$lib/dict"
+import { handshake, normalizeServerUrl, type DictError, type HandshakeOk } from "$lib/dict"
+import { setServerIssue } from "$lib/storage"
 import { Countdown } from "./countdown.svelte"
 
 /** `details` is the technical message, shown only on request. */
@@ -87,6 +88,10 @@ export class HandshakeSession {
     }
     this.connecting = false
     if (cause.kind === "identity") {
+      // Only a bound server has a key to change. Its lookups pause here too, not only at the next check.
+      void normalizeServerUrl(this.#attemptUrl)
+        .asyncAndThen((url) => setServerIssue(url, { kind: "identity" }))
+        .mapErr((error) => console.warn("Could not pause the server", error))
       this.identityUrls = cause.verificationUrls
       this.#pending = { url: this.#attemptUrl, key: cause.newKey }
       this.brokenUrls = null
