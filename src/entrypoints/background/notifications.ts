@@ -24,7 +24,8 @@ const notificationText = (result: CheckResult): { title: string; message: string
     case "broken":
       return {
         title: `Can't verify ${result.name}`,
-        message: "It sent a wrong signature. Lookups to it are paused until it signs correctly again.",
+        message:
+          "The server sent a wrong signature. Lookups to it are paused until it signs correctly again.",
       }
     default:
       return undefined
