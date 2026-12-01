@@ -1,5 +1,7 @@
 <script lang="ts">
   // What the handshake checked, for a server being added. The shield draws itself once, then gives one pulse.
+
+  let { onExplain }: { onExplain: () => void } = $props()
 </script>
 
 <div class="bg-link/10 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm">
@@ -20,9 +22,14 @@
     </svg>
   </span>
   <p class="text">
-    <span class="font-medium">Signed by this server.</span>
+    <span class="font-medium">Remembered, so it can't be swapped.</span>
     <span class="text-muted-foreground"
-      >Once added, its key is kept, and you are asked if it ever changes.</span
+      >If a different server ever answers at this address, lookups pause and you're asked first.</span
+    >
+    <button
+      type="button"
+      class="text-link cursor-pointer underline-offset-3 hover:underline focus-visible:underline"
+      onclick={onExplain}>How it works</button
     >
   </p>
 </div>

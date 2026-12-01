@@ -192,7 +192,7 @@ const scenarios: Record<string, Scenario> = {
     section: "adds",
     summary: "Lists no privacy policy or terms, and takes sentences.",
     expect:
-      '"No privacy policy or terms", naming sentences. Add server counts down 5 seconds. Edit languages later does not count down again.',
+      'No seal, and an amber "For testing only", naming sentences. Add for testing counts down 5 seconds. The card shows Testing. Edit languages later does not count down again.',
   },
   policy: {
     name: "Changing Policy",
@@ -207,7 +207,7 @@ const scenarios: Record<string, Scenario> = {
       "Look up a Finnish word, then press Review on the card.",
     ],
     expect:
-      'After the reload: a notification, a ! badge, and a red card saying lookups are paused. A Finnish lookup says lookups are paused. Review shows "Updated privacy policy" with the server\'s summary and a link. Saving clears the warning and lookups work again.',
+      'After the reload: a notification, a ! badge, and a card marked Paused with a blue strip. A Finnish lookup says lookups are paused. Review shows "Updated privacy policy" with the server\'s summary and a link. Saving clears the warning and lookups work again.',
   },
   rotate: {
     name: "Rotating Key",
@@ -222,7 +222,7 @@ const scenarios: Record<string, Scenario> = {
       "Press Review on the card, or open ⋯ → Edit languages.",
     ],
     expect:
-      'After the reload: a notification, a ! badge on the icon, a line in the popup, and a red card. Review shows "This server\'s identity has changed". Cancel has focus, and Trust new key counts down 5 seconds. Trusting and saving clears the warning.',
+      'After the reload: a notification, a ! badge on the icon, a line in the popup, and a red card marked Paused. Review shows "Rotating Key may not be the same server" with the news page. Keep paused has focus, and Trust new key counts down 5 seconds. Trusting and saving clears the warning. Without reloading, Edit languages after Rotate key shows the same and pauses the card on Keep paused.',
   },
   moved: {
     name: "Old Host",

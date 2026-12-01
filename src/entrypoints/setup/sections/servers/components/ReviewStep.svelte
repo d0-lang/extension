@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down"
+  import FlaskConicalIcon from "@lucide/svelte/icons/flask-conical"
   import { onMount } from "svelte"
   import { Alert, AlertDescription, AlertTitle } from "$lib/components/ui/alert"
   import { Button } from "$lib/components/ui/button"
@@ -22,7 +23,7 @@
   /** From this many languages, the list gets a filter and its own scroll. */
   const FILTER_FROM = 8
 
-  let { setup }: { setup: ServerSetup } = $props()
+  let { setup, onExplain }: { setup: ServerSetup; onExplain: () => void } = $props()
 
   /** Typing a language first suits a mouse and keyboard. */
   const typesFirst = hasMouse()
@@ -136,8 +137,9 @@
   <div class="relative -mx-4 -mt-1 flex min-h-0 flex-col">
     <!-- Room around the edges for focus rings, which the scroll would cut. A scrollbar takes part of the side's. -->
     <div bind:this={body} class="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pt-1" onscroll={checkBelow}>
-      {#if setup.isNew}
-        <SignedSeal />
+      <!-- Next to the testing warning, being kept would read as being safe. -->
+      {#if setup.isNew && !setup.testingOnly}
+        <SignedSeal {onExplain} />
       {/if}
       {#if draft.movedFrom !== undefined}
         <Alert>
@@ -148,13 +150,13 @@
         </Alert>
       {/if}
       {#if setup.testingOnly}
-        <Alert variant="destructive">
-          <AlertTitle>No privacy policy or terms</AlertTitle>
+        <Alert variant="warning">
+          <FlaskConicalIcon />
+          <AlertTitle>For testing only</AlertTitle>
           <AlertDescription>
-            Use this server only for testing, and only if you develop or run it. Saving accepts that it gets
-            the words you look up{takesContext
-              ? ", and the sentences around them if you allow it below"
-              : ""}.
+            It has no privacy policy or terms, so nothing limits what it does with your words{takesContext
+              ? ", or with sentences if you turn them on below"
+              : ""}. Use it only if you run it or work on it.
           </AlertDescription>
         </Alert>
       {:else if legal !== undefined && setup.changedDocuments.length > 0}
@@ -408,7 +410,9 @@
       {#if setup.saving}
         Saving…
       {:else}
-        {setup.isNew ? "Add server" : "Save"}{setup.legalLock.locked ? ` (${setup.legalLock.seconds})` : ""}
+        {setup.isNew ? (setup.testingOnly ? "Add for testing" : "Add server") : "Save"}{setup.legalLock.locked
+          ? ` (${setup.legalLock.seconds})`
+          : ""}
       {/if}
     </Button>
     {#if !setup.isEditing}

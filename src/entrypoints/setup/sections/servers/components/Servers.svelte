@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte"
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis"
+  import FileTextIcon from "@lucide/svelte/icons/file-text"
   import PencilIcon from "@lucide/svelte/icons/pencil"
+  import PauseIcon from "@lucide/svelte/icons/pause"
   import PlusIcon from "@lucide/svelte/icons/plus"
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert"
   import Trash2Icon from "@lucide/svelte/icons/trash-2"
+  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert"
   import { Button } from "$lib/components/ui/button"
   import Keycap from "$lib/components/Keycap.svelte"
   import {
@@ -31,20 +34,34 @@
 
   const servers = new ServerSetup()
 
-  const issueText: Record<ServerIssue["kind"], { text: string; action: string }> = {
+  /** Red only for a change that may be an attack. A broken answer is a fault, and new policies are only to read. */
+  const issueText = {
     identity: {
-      text: "Its signing key changed. Lookups to it are paused until you review it.",
+      icon: ShieldAlertIcon,
+      title: "May not be the same server",
+      text: "Check it's still the one you added before lookups go to it.",
       action: "Review",
+      tone: {
+        strip: "bg-destructive/10",
+        icon: "bg-destructive/15 text-destructive",
+        title: "text-destructive",
+      },
     },
     broken: {
-      text: "Its answer failed the signature check at the last start. Lookups to it are paused.",
+      icon: TriangleAlertIcon,
+      title: "Its last answer didn't check out",
+      text: "The server has a bug, or something changed the answer on the way. Lookups wait until it checks out again.",
       action: "Check again",
+      tone: { strip: "bg-warning/10", icon: "bg-warning/15 text-warning", title: "text-warning" },
     },
     legal: {
-      text: "Its privacy policy or terms are new or changed. Lookups to it are paused until you review them.",
+      icon: FileTextIcon,
+      title: "Its privacy policy or terms changed",
+      text: "Read what changed, then lookups resume.",
       action: "Review",
+      tone: { strip: "bg-link/10", icon: "bg-link/15 text-link", title: "" },
     },
-  }
+  } satisfies Record<ServerIssue["kind"], unknown>
 
   const contextText: Record<ContextSending, string> = {
     all: "Gets sentences from all sites",
@@ -135,12 +152,29 @@
             <ContextMenuTrigger
               class={[
                 "flex flex-col gap-3 rounded-lg border p-4 select-text",
-                row.issue !== undefined && "border-destructive/50",
+                row.issue === "identity" && "border-destructive/50",
               ]}
             >
               <div class="flex items-start gap-3">
                 <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <p class="text-lg leading-snug font-semibold wrap-anywhere">{row.name}</p>
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p class="text-lg leading-snug font-semibold wrap-anywhere">{row.name}</p>
+                    {#if row.issue !== undefined}
+                      <span
+                        class={[
+                          "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+                          issueText[row.issue].tone.icon,
+                        ]}
+                      >
+                        <PauseIcon class="size-3" />Paused
+                      </span>
+                    {/if}
+                    {#if row.testing}
+                      <span class="bg-warning/15 text-warning rounded-full px-2 py-0.5 text-xs font-medium"
+                        >Testing</span
+                      >
+                    {/if}
+                  </div>
                   <p class="text-muted-foreground truncate font-mono text-xs">{row.url}</p>
                 </div>
                 <DropdownMenu>
@@ -164,13 +198,26 @@
                 </DropdownMenu>
               </div>
               {#if row.issue !== undefined}
+                {@const issue = issueText[row.issue]}
                 <div
-                  class="bg-destructive/10 text-destructive flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md px-3 py-2 text-sm"
+                  class={[
+                    "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md px-3 py-2.5",
+                    issue.tone.strip,
+                  ]}
                 >
-                  <ShieldAlertIcon class="size-4 shrink-0" />
-                  <p class="min-w-0 flex-1">{issueText[row.issue].text}</p>
-                  <Button variant="outline" size="xs" onclick={() => servers.openEdit(row)}>
-                    {issueText[row.issue].action}
+                  <span class={["grid size-7 shrink-0 place-items-center rounded-full", issue.tone.icon]}>
+                    <issue.icon class="size-4" />
+                  </span>
+                  <div class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+                    <p class={["font-medium", issue.tone.title]}>{issue.title}</p>
+                    <p class="text-muted-foreground">{issue.text}</p>
+                  </div>
+                  <Button
+                    variant={row.issue === "identity" ? "default" : "outline"}
+                    size="xs"
+                    onclick={() => servers.openEdit(row)}
+                  >
+                    {issue.action}
                   </Button>
                 </div>
               {/if}
@@ -179,7 +226,8 @@
               {:else}
                 {@const folded = folds(row.languages) && unfolded[row.url] !== true}
                 {@const groups = shownGroups(row.languages, folded)}
-                <div class="flex flex-col gap-2">
+                <!-- Faded while lookups to it are paused. -->
+                <div class={["flex flex-col gap-2", row.issue !== undefined && "opacity-50"]}>
                   {#each groups as group, groupIndex (group.into)}
                     <div class="flex flex-col gap-1.5">
                       <p class="text-muted-foreground text-xs">Into {group.into}</p>
