@@ -64,7 +64,7 @@
 
   onMount(() => {
     const shown = showFileSubtitles(ctx, lookup.subtitleOptions, () => {
-      const { track, translation, off, shiftMs } = subtitles
+      const { track, shownTranslation: translation, off, shiftMs } = subtitles
       return track === undefined
         ? undefined
         : { player: box, video: element, track, translation, key: video.name, hidden: off, shiftMs }
@@ -159,6 +159,16 @@
     say(`Subtitles ${shiftLabel(next)}`)
   }
 
+  /** Shifts the translation a step against the subtitles by key. */
+  const nudgeTranslation = (ms: number) => {
+    if (subtitles.translation === undefined || subtitles.off) {
+      return
+    }
+    const next = shiftBy(subtitles.translationShiftMs, ms)
+    subtitles.translationShiftMs = next
+    say(`Translation ${shiftLabel(next)}`)
+  }
+
   const onKey = (event: KeyboardEvent) => {
     const action = actionOf(event)
     if (action === undefined) {
@@ -194,6 +204,12 @@
         break
       case "later":
         nudge(SHIFT_STEP_MS)
+        break
+      case "translationEarlier":
+        nudgeTranslation(-SHIFT_STEP_MS)
+        break
+      case "translationLater":
+        nudgeTranslation(SHIFT_STEP_MS)
         break
       case "slower":
         changeSpeed(-SPEED_STEP)

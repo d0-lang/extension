@@ -30,8 +30,8 @@ const SWALLOWED = [
   "touchend",
 ]
 
-/** Lines of a translation, apart with `\n`, and their language. */
-export type Translation = { text: string; lang: string }
+/** What of a translation shows, and its language. */
+export type Translation = { cue: Shown; lang: string }
 
 export type Overlay = {
   player: HTMLElement
@@ -341,29 +341,18 @@ export const createOverlay = (
   const rows = createRows(root, settings, place)
   let marked: ReadonlyArray<Range> = []
   let current: { cue: Shown; lang: string } | undefined
-  /** The translation showing, so it is drawn again only when it changes. */
-  let hinted = ""
+  const translationRows = createRows(hint, settings, sideTranslation)
 
   const showTranslation = (translation: Translation | undefined) => {
-    const key = translation === undefined ? "" : JSON.stringify(translation)
-    if (key === hinted) {
-      return
-    }
-    hinted = key
+    const visible = !hint.hidden
     hint.hidden = translation === undefined
-    if (translation === undefined) {
-      return
+    if (
+      translation !== undefined &&
+      !translationRows(translation.cue, translation.lang, visible) &&
+      !visible
+    ) {
+      sideTranslation()
     }
-    hint.lang = translation.lang
-    hint.replaceChildren(
-      ...translation.text.split("\n").flatMap((text, index) => {
-        const line = document.createElement("span")
-        line.dir = "auto"
-        line.textContent = text
-        return index === 0 ? [line] : ["\n", line]
-      }),
-    )
-    sideTranslation()
   }
 
   return {

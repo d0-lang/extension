@@ -10,6 +10,8 @@ export type PlayerAction =
   | "mute"
   | "earlier"
   | "later"
+  | "translationEarlier"
+  | "translationLater"
   | "slower"
   | "faster"
 
@@ -30,6 +32,12 @@ const ACTIONS: Record<string, PlayerAction> = {
   ">": "faster",
 }
 
+/** Keys that do something else with Shift: the translation's timing against the subtitles. */
+const SHIFTED: Record<string, PlayerAction> = {
+  g: "translationEarlier",
+  h: "translationLater",
+}
+
 /** Where a key belongs to what it is pressed in, like typing or a focused button. */
 const TAKES_KEYS = "input:not([type=range]), textarea, select, button, [contenteditable]"
 
@@ -47,7 +55,7 @@ export const actionOf = (event: KeyboardEvent): PlayerAction | undefined => {
   if (target?.closest(TAKES_KEYS) != null) {
     return undefined
   }
-  return ACTIONS[key]
+  return (event.shiftKey ? SHIFTED[key] : undefined) ?? ACTIONS[key]
 }
 
 /** Keeps a pressed control from taking focus, so space and the arrows stay the player's. */

@@ -15,6 +15,8 @@ export class SubtitleChoice {
   /** A file in another language, shown as a hint at the other edge of the player while the track shows. */
   translation = $state.raw<FileTrack | undefined>()
   #shifts = new SvelteMap<string, number>()
+  /** How much later each file shows than its file says while it is the translation, on top of the track's shift. */
+  #translationShifts = new SvelteMap<string, number>()
   #languages = new SvelteMap<string, string>()
   /** The language each file was found to be in when read. */
   #found = new SvelteMap<string, string>()
@@ -47,6 +49,30 @@ export class SubtitleChoice {
       this.#shifts.set(keyOf(this.track.file), ms)
     }
   }
+
+  /** How much later the translation shows than its file says, against the subtitles. */
+  get translationShiftMs(): number {
+    return this.translation === undefined
+      ? 0
+      : (this.#translationShifts.get(keyOf(this.translation.file)) ?? 0)
+  }
+
+  set translationShiftMs(ms: number) {
+    if (this.translation !== undefined) {
+      this.#translationShifts.set(keyOf(this.translation.file), ms)
+    }
+  }
+
+  /** The translation as it shows, with its shift. */
+  readonly shownTranslation = $derived.by((): FileTrack | undefined => {
+    const { translation, translationShiftMs: ms } = this
+    return translation === undefined || ms === 0
+      ? translation
+      : {
+          ...translation,
+          cues: translation.cues.map((cue) => ({ ...cue, startMs: cue.startMs + ms, endMs: cue.endMs + ms })),
+        }
+  })
 
   /** Adds `files` to the list, or starts the list over with them. One replaces another of its name. */
   add(files: ReadonlyArray<File>, startOver: boolean) {

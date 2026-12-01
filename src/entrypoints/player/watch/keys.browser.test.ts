@@ -31,6 +31,11 @@ describe("actionOf", () => {
     expect(press(">", document.body, { shiftKey: true })).toBe("faster")
   })
 
+  it("times the translation with Shift", () => {
+    expect(press("G", document.body, { shiftKey: true })).toBe("translationEarlier")
+    expect(press("H", document.body, { shiftKey: true })).toBe("translationLater")
+  })
+
   it("leaves keys with a modifier, like a lookup's Alt", () => {
     expect(press("f", document.body, { altKey: true })).toBeUndefined()
     expect(press("f", document.body, { ctrlKey: true })).toBeUndefined()

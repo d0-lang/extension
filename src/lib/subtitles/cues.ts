@@ -127,28 +127,41 @@ const showingAt = (cues: ReadonlyArray<Cue>, ms: number): { index: number; held:
 /**
  * The lines of `translation` said while the cue that shows at `ms` in `cues` does, each overlapping it by at least half
  * of the shorter of the two. A translation cut into other pieces still lines up, without a sliver of the line next to it.
+ * The translation's line before shows above, as the cue's does, and it is held while the cue is.
  */
 export const translationAt = (
   cues: ReadonlyArray<Cue>,
   translation: ReadonlyArray<Cue>,
   ms: number,
-): string | undefined => {
+): Shown | undefined => {
   const at = showingAt(cues, ms)
   if (at === undefined) {
     return undefined
   }
   const { startMs, endMs } = cues[at.index]!
-  const lines: Array<string> = []
+  const said: Array<number> = []
   // Cues in order never overlap, so they end in order too.
   const first = (endedAt(translation, startMs) ?? -1) + 1
   for (let index = first; index < translation.length && translation[index]!.startMs < endMs; index++) {
     const line = translation[index]!
     const overlap = Math.min(endMs, line.endMs) - Math.max(startMs, line.startMs)
     if (overlap * 2 >= Math.min(endMs - startMs, line.endMs - line.startMs)) {
-      lines.push(line.text)
+      said.push(index)
     }
   }
-  return lines.length === 0 ? undefined : lines.join("\n")
+  const [firstSaid] = said
+  if (firstSaid === undefined) {
+    return undefined
+  }
+  const before = translation[firstSaid - 1]
+  return {
+    text: said.map((index) => translation[index]!.text).join("\n"),
+    previous:
+      before !== undefined && translation[firstSaid]!.startMs - before.endMs <= PREVIOUS_GAP_MS
+        ? { text: before.text }
+        : undefined,
+    ...(at.held && { held: true }),
+  }
 }
 
 /**

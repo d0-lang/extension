@@ -248,7 +248,7 @@ describe("createOverlay", () => {
     const translation = () => document.querySelector("[data-dadict-translation]")!.getBoundingClientRect()
     const middle = box.getBoundingClientRect().top + box.clientHeight / 2
     createOverlay(ctx(), box, HOST, () => {}, SETTINGS).show({ text: "Mamy gościa." }, "pl", {
-      text: "We have a guest.",
+      cue: { text: "We have a guest." },
       lang: "en",
     })
     expect(translation().bottom).toBeLessThan(middle)
@@ -257,15 +257,28 @@ describe("createOverlay", () => {
     createOverlay(ctx(), top, HOST, () => {}, { ...SETTINGS, position: "top" }).show(
       { text: "Mamy gościa." },
       "pl",
-      { text: "We have a guest.", lang: "en" },
+      { cue: { text: "We have a guest." }, lang: "en" },
     )
     expect(translation().top).toBeGreaterThan(top.getBoundingClientRect().top + top.clientHeight / 2)
   })
 
+  it("shows the translation's line before above it", () => {
+    createOverlay(ctx(), player(), HOST, () => {}, SETTINGS).show({ text: "Mamy gościa." }, "pl", {
+      cue: { text: "We have a guest.", previous: { text: "Hello." } },
+      lang: "en",
+    })
+    const previous = document.querySelector("[data-dadict-translation] [data-previous]")!
+    expect(previous.textContent).toBe("Hello.")
+    expect(previous.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      [...document.querySelectorAll("[data-dadict-translation] [data-cue]")].at(-1)!.getBoundingClientRect()
+        .top + 1,
+    )
+  })
+
   it("hides the translation with the cue", () => {
     const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
-    overlay.show({ text: "Mamy gościa." }, "pl", { text: "We have a guest.", lang: "en" })
-    overlay.show(undefined, "pl", { text: "We have a guest.", lang: "en" })
+    overlay.show({ text: "Mamy gościa." }, "pl", { cue: { text: "We have a guest." }, lang: "en" })
+    overlay.show(undefined, "pl", { cue: { text: "We have a guest." }, lang: "en" })
     expect(document.querySelector<HTMLElement>("[data-dadict-translation]")!.hidden).toBe(true)
   })
 
@@ -361,7 +374,7 @@ describe("dragging", () => {
   it("moves the translation to the other edge once the subtitles are dragged past the middle", () => {
     const box = player()
     createOverlay(ctx(), box, HOST, () => {}, SETTINGS).show({ text: "Mamy gościa." }, "pl", {
-      text: "We have a guest.",
+      cue: { text: "We have a guest." },
       lang: "en",
     })
     drag(wordSpan("gościa"), 0, -400)

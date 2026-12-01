@@ -93,30 +93,42 @@ describe("translationAt", () => {
 
   it("shows the line said with the cue, cut the same", () => {
     const translation = [cue("One", 0, 1000), cue("Two", 1000, 2000), cue("Three", 5000, 6000)]
-    expect(translationAt(cues, translation, 1500)).toBe("Two")
-    expect(translationAt(cues, translation, 5000)).toBe("Three")
+    expect(translationAt(cues, translation, 1500)?.text).toBe("Two")
+    expect(translationAt(cues, translation, 5000)?.text).toBe("Three")
   })
 
   it("shows a longer line for each cue it covers", () => {
     const translation = [cue("One, two", 0, 2000)]
-    expect(translationAt(cues, translation, 500)).toBe("One, two")
-    expect(translationAt(cues, translation, 1500)).toBe("One, two")
+    expect(translationAt(cues, translation, 500)?.text).toBe("One, two")
+    expect(translationAt(cues, translation, 1500)?.text).toBe("One, two")
   })
 
   it("shows every shorter line inside the cue", () => {
     const translation = [cue("Th-", 5000, 5400), cue("-ree", 5400, 6000)]
-    expect(translationAt(cues, translation, 5100)).toBe("Th-\n-ree")
+    expect(translationAt(cues, translation, 5100)?.text).toBe("Th-\n-ree")
   })
 
   it("leaves out a line that only reaches into the cue", () => {
     const translation = [cue("One", 0, 1200), cue("Two", 1200, 2000)]
-    expect(translationAt(cues, translation, 1500)).toBe("Two")
-    expect(translationAt(cues, translation, 500)).toBe("One")
+    expect(translationAt(cues, translation, 1500)?.text).toBe("Two")
+    expect(translationAt(cues, translation, 500)?.text).toBe("One")
+  })
+
+  it("shows the translation's line before above, unless it ended long before", () => {
+    const translation = [cue("One", 0, 1000), cue("Two", 1000, 2000), cue("Three", 4900, 6000)]
+    expect(translationAt(cues, translation, 1500)?.previous).toEqual({ text: "One" })
+    expect(translationAt(cues, translation, 5500)?.previous).toEqual({ text: "Two" })
+    expect(translationAt(cues, [cue("One", 0, 500), cue("Two", 4000, 6000)], 5500)?.previous).toBeUndefined()
+  })
+
+  it("puts a line that only reaches into the cue above it", () => {
+    const translation = [cue("One", 0, 1200), cue("Two", 1200, 2000)]
+    expect(translationAt(cues, translation, 1500)?.previous).toEqual({ text: "One" })
   })
 
   it("stays with the cue held in the silence after it, and shows nothing without one", () => {
     const translation = [cue("Two", 1000, 2000)]
-    expect(translationAt(cues, translation, 3000)).toBe("Two")
+    expect(translationAt(cues, translation, 3000)).toMatchObject({ text: "Two", held: true })
     expect(translationAt(cues, translation, 500)).toBeUndefined()
     expect(translationAt(cues, translation, 9000)).toBeUndefined()
   })

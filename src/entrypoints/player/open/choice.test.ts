@@ -202,4 +202,25 @@ describe("SubtitleChoice", () => {
     await new Promise((done) => setTimeout(done))
     expect(choice.translation?.lang).toBe("fr")
   })
+
+  it("shifts the translation against the subtitles, for its file alone", async () => {
+    const timed: typeof loadSubtitles = (file) =>
+      okAsync({
+        file,
+        name: file.name,
+        lang: "en",
+        cues: [{ startMs: 0, endMs: 1000, text: "One" }],
+        fast: false,
+      })
+    const choice = new SubtitleChoice(() => {}, timed)
+    const [de, en, fr] = [file("film.de.srt"), file("film.en.srt"), file("film.fr.srt")]
+    choice.add([de, en, fr], true)
+    await choice.pick(de)
+    await choice.pickTranslation(en)
+    choice.translationShiftMs = 500
+    expect(choice.shownTranslation?.cues[0]).toMatchObject({ startMs: 500, endMs: 1500 })
+    expect(choice.shiftMs).toBe(0)
+    await choice.pickTranslation(fr)
+    expect(choice.translationShiftMs).toBe(0)
+  })
 })

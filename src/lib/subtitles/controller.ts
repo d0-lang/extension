@@ -170,7 +170,7 @@ export const showSubtitles = (
     overlay.show(
       hidden ? undefined : shownAt(track.cues, ms, settings.styles),
       track.lang,
-      hint === undefined || translation === undefined ? undefined : { text: hint, lang: translation.lang },
+      hint === undefined || translation === undefined ? undefined : { cue: hint, lang: translation.lang },
     )
   }
 

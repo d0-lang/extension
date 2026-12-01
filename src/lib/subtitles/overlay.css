@@ -57,12 +57,22 @@
   bottom: auto;
 }
 
-[data-dadict-translation] > span {
+[data-dadict-translation] [data-line] {
   padding: 0.05em 0.3em;
   border-radius: 0.15em;
   background: rgb(8 8 8 / 0.75);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+/* The translation's line before and a held one, dimmed like the subtitles'. */
+[data-dadict-translation] [data-previous] {
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+[data-dadict-translation] [data-held] {
+  opacity: 0.75;
 }
 
 [data-dadict-captions][data-dragging] [data-word] {

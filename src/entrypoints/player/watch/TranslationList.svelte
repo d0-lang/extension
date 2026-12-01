@@ -6,8 +6,12 @@
   import ChooseFiles from "../open/ChooseFiles.svelte"
   import { keepFocus } from "./keys"
   import { ITEM } from "./menu"
+  import TimingControl from "./TimingControl.svelte"
 
-  /** The menu's list of files to show as a translation, at the other edge of the video, and a way to open another. */
+  /**
+   * The menu's list of files to show as a translation, at the other edge of the video, its timing against the
+   * subtitles, and a way to open another.
+   */
   let {
     subtitles,
     label,
@@ -69,6 +73,16 @@
   </button>
 {/each}
 <div class="my-1 h-px bg-white/10"></div>
+{#if showing !== undefined}
+  <TimingControl
+    translation
+    shiftMs={subtitles.translationShiftMs}
+    onShift={(ms) => {
+      subtitles.translationShiftMs = ms
+    }}
+  />
+  <div class="my-1 h-px bg-white/10"></div>
+{/if}
 <!-- The menu stays open until a file is picked, as closing it would take the file input with it. -->
 <ChooseFiles
   accept=".srt,.vtt,.ass,.ssa"
