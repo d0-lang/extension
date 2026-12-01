@@ -28,6 +28,53 @@
   transform: translate(calc(var(--dadict-anchor-column) * -50%), calc(var(--dadict-anchor-row) * -50%));
 }
 
+/*
+ * A translation, at the edge of the player away from the subtitles, so reading it takes a look of its own. The
+ * attribute twice outweighs a player's reset of the text in it, as with the subtitles.
+ */
+[data-dadict-translation][data-dadict-translation] {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--dadict-caption-lift, 54px) + 2%);
+  z-index: 40;
+  width: max-content;
+  max-width: 90%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  white-space: pre-line;
+  text-wrap: balance;
+  color: #fff;
+  font:
+    500 var(--dadict-caption-size, 22px) / 1.4 "YouTube Noto",
+    Roboto,
+    Arial,
+    sans-serif;
+}
+
+[data-dadict-translation][data-side="top"] {
+  top: calc(var(--dadict-caption-drop, 0px) + 2%);
+  bottom: auto;
+}
+
+[data-dadict-translation] [data-line] {
+  padding: 0.05em 0.3em;
+  border-radius: 0.15em;
+  background: rgb(8 8 8 / 0.75);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* The translation's line before and a held one, dimmed like the subtitles'. */
+[data-dadict-translation] [data-previous] {
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+[data-dadict-translation] [data-held] {
+  opacity: 0.75;
+}
+
 [data-dadict-captions][data-dragging] [data-word] {
   cursor: grabbing;
 }

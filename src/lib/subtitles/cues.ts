@@ -108,14 +108,85 @@ const shownOf = (cues: ReadonlyArray<Cue>, index: number, styled: boolean): Show
  * still be clicked.
  */
 export const shownAt = (cues: ReadonlyArray<Cue>, ms: number, styled: boolean): Shown | undefined => {
+  const at = showingAt(cues, ms)
+  return at === undefined ? undefined : { ...shownOf(cues, at.index, styled), ...(at.held && { held: true }) }
+}
+
+/** The cue that shows at `ms`, and whether it is held in the silence after it. */
+const showingAt = (cues: ReadonlyArray<Cue>, ms: number): { index: number; held: boolean } | undefined => {
   const index = indexAt(cues, ms)
   if (index !== undefined) {
-    return shownOf(cues, index, styled)
+    return { index, held: false }
   }
   const ended = endedAt(cues, ms)
   return ended === undefined || ms - cues[ended]!.endMs >= PREVIOUS_GAP_MS
     ? undefined
-    : { ...shownOf(cues, ended, styled), held: true }
+    : { index: ended, held: true }
+}
+
+/**
+ * The lines of `translation` said while the cue that shows at `ms` in `cues` does, each overlapping it by at least half
+ * of the shorter of the two. A translation cut into other pieces still lines up, without a sliver of the line next to it.
+ * The translation's line before shows above, as the cue's does, and it is held while the cue is. `styled` is whether
+ * the translation's styles show.
+ */
+export const translationAt = (
+  cues: ReadonlyArray<Cue>,
+  translation: ReadonlyArray<Cue>,
+  ms: number,
+  styled: boolean,
+): Shown | undefined => {
+  const at = showingAt(cues, ms)
+  if (at === undefined) {
+    return undefined
+  }
+  const { startMs, endMs } = cues[at.index]!
+  const said: Array<number> = []
+  // Cues in order never overlap, so they end in order too.
+  const first = (endedAt(translation, startMs) ?? -1) + 1
+  for (let index = first; index < translation.length && translation[index]!.startMs < endMs; index++) {
+    const line = translation[index]!
+    const overlap = Math.min(endMs, line.endMs) - Math.max(startMs, line.startMs)
+    if (overlap * 2 >= Math.min(endMs - startMs, line.endMs - line.startMs)) {
+      said.push(index)
+    }
+  }
+  const [firstSaid] = said
+  if (firstSaid === undefined) {
+    return undefined
+  }
+  // Readings are what the words say, not how they look, so they show without the styles too.
+  const shown = ({ text, styles, ruby }: Styled): Styled => ({
+    text,
+    styles: styled ? styles : undefined,
+    ruby,
+  })
+  const before = translation[firstSaid - 1]
+  return {
+    ...shown(said.map((index): Styled => translation[index]!).reduce(joined)),
+    previous:
+      before !== undefined && translation[firstSaid]!.startMs - before.endMs <= PREVIOUS_GAP_MS
+        ? shown(before)
+        : undefined,
+    ...(at.held && { held: true }),
+  }
+}
+
+/** `first` and `then` as one text, a line apart, with their styles and readings. */
+const joined = (first: Styled, then: Styled): Styled => {
+  // Past the first text and the line break after it.
+  const shift = <T extends { from: number; to: number }>(run: T): T => ({
+    ...run,
+    from: run.from + first.text.length + 1,
+    to: run.to + first.text.length + 1,
+  })
+  const styles = [...(first.styles ?? []), ...(then.styles ?? []).map(shift)]
+  const ruby = [...(first.ruby ?? []), ...(then.ruby ?? []).map(shift)]
+  return {
+    text: `${first.text}\n${then.text}`,
+    ...(styles.length > 0 && { styles }),
+    ...(ruby.length > 0 && { ruby }),
+  }
 }
 
 /**
@@ -132,20 +203,10 @@ export const inOrder = (cues: ReadonlyArray<Cue>): Array<Cue> => {
   for (const cue of sorted) {
     const last = together.at(-1)
     if (last !== undefined && last.startMs === cue.startMs) {
-      // Past the first cue's text and the line break after it.
-      const shift = <T extends { from: number; to: number }>(run: T): T => ({
-        ...run,
-        from: run.from + last.text.length + 1,
-        to: run.to + last.text.length + 1,
-      })
-      const styles = [...(last.styles ?? []), ...(cue.styles ?? []).map(shift)]
-      const ruby = [...(last.ruby ?? []), ...(cue.ruby ?? []).map(shift)]
       together[together.length - 1] = {
         ...last,
         endMs: Math.max(last.endMs, cue.endMs),
-        text: `${last.text}\n${cue.text}`,
-        ...(styles.length > 0 && { styles }),
-        ...(ruby.length > 0 && { ruby }),
+        ...joined(last, cue),
       }
     } else {
       together.push(cue)

@@ -217,7 +217,8 @@ const keepLastRow = (cue: HTMLElement) => {
 }
 
 /**
- * Draws cues in `root`, which has the `data-dadict-captions` attribute the styles are scoped to. The returned function
+ * Draws cues in `root`, which has the attribute the styles are scoped to, `data-dadict-captions` or, for a translation,
+ * `data-dadict-translation`. The returned function
  * shows a cue and says whether anything changed. `place` runs once the rows change, before a slide is measured.
  * `visible` is whether `root` showed before this cue, since only then is there a row to slide from.
  * When the cue before is the one showing, that row slides up and keeps its words, so a lookup on one stays open.
