@@ -126,6 +126,7 @@ export class ServerSetup {
         languages,
         unoffered: languages.filter((lang) => !server.languages.includes(lang)),
         issue: issues[server.url]?.kind,
+        testing: server.legal === null,
         context: server.features?.includes("context") === true ? contextSending(server) : undefined,
         sources: server.sources ?? [],
       }

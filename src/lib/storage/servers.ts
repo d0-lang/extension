@@ -5,6 +5,7 @@
 import { ResultAsync } from "neverthrow"
 import { toError } from "../errors"
 import { getServerLabels, type ServerLabels } from "./labels"
+import { updateServers } from "./lock"
 
 /** Language pair advertised by a dictionary server, e.g. `de_en`. */
 export type LanguagePair = string
@@ -91,10 +92,10 @@ export const getServerIssues = async (): Promise<ServerIssues> => {
 
 export const setServerIssue = (url: string, issue: ServerIssue): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
-    (async () => {
+    updateServers(async () => {
       const serverIssues = await getServerIssues()
       await browser.storage.local.set({ serverIssues: { ...serverIssues, [url]: issue } })
-    })(),
+    }),
     toError,
   )
 
@@ -111,7 +112,7 @@ export const getStoredServer = async (url: string): Promise<BoundServer | undefi
 /** Delete the record, with its pinned key, its issue, its label explanations, and every language mapped to it. */
 export const removeServer = (url: string): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
-    (async () => {
+    updateServers(async () => {
       const [servers, serverByLang, serverIssues, serverLabels] = await Promise.all([
         getServers(),
         getServerByLang(),
@@ -126,7 +127,7 @@ export const removeServer = (url: string): ResultAsync<void, Error> =>
         serverIssues: withoutUrls(serverIssues, [url]),
         serverLabels: withoutUrls(serverLabels, [url]),
       })
-    })(),
+    }),
     toError,
   )
 
@@ -140,7 +141,7 @@ export const bindServer = (
   movedFrom: string | undefined = undefined,
 ): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
-    (async () => {
+    updateServers(async () => {
       const [servers, serverByLang, serverIssues, serverLabels] = await Promise.all([
         getServers(),
         getServerByLang(),
@@ -166,6 +167,6 @@ export const bindServer = (
         serverIssues: withoutUrls(serverIssues, [server.url, movedFrom]),
         serverLabels: withoutUrls(serverLabels, [movedFrom]),
       })
-    })(),
+    }),
     toError,
   )

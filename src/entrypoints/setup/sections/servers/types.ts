@@ -10,6 +10,8 @@ export type ServerRow = {
   /** Mapped languages the server stopped listing. Lookups skip them. */
   unoffered: Array<string>
   issue: ServerIssue["kind"] | undefined
+  /** Accepted without a privacy policy or terms. */
+  testing: boolean
   /** Unset when the server does not take sentences at all. */
   context: ContextSending | undefined
   sources: Array<CreditSource>

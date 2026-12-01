@@ -1,4 +1,5 @@
 /** The last label explanations each server sent, kept until a later fetch succeeds. */
+import { updateServers } from "./lock"
 import type { LanguagePair } from "./servers"
 
 /** What a label stands for, and optionally a longer explanation. Both are plain text. */
@@ -21,7 +22,10 @@ export const getServerLabels = async (): Promise<ServerLabels> => {
 }
 
 /** `labels` unset drops what was kept for `url`. */
-export const setServerLabels = async (url: string, labels: LabelsByPair | undefined): Promise<void> => {
-  const { [url]: _old, ...rest } = await getServerLabels()
-  await browser.storage.local.set({ serverLabels: labels === undefined ? rest : { ...rest, [url]: labels } })
-}
+export const setServerLabels = (url: string, labels: LabelsByPair | undefined): Promise<void> =>
+  updateServers(async () => {
+    const { [url]: _old, ...rest } = await getServerLabels()
+    await browser.storage.local.set({
+      serverLabels: labels === undefined ? rest : { ...rest, [url]: labels },
+    })
+  })

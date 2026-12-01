@@ -7,6 +7,7 @@
   import { ServerSetup } from "../ServerSetup.svelte"
   import ConnectStep from "./ConnectStep.svelte"
   import IdentityStep from "./IdentityStep.svelte"
+  import KeyExplainer from "./KeyExplainer.svelte"
   import ReviewStep from "./ReviewStep.svelte"
 
   let { setup }: { setup: ServerSetup } = $props()
@@ -14,6 +15,9 @@
   const session = new HandshakeSession()
   let content = $state<HTMLElement | null>(null)
   let url = $state("")
+  /** Showing how the server's key works, in place of the review or the identity warning. */
+  let explaining = $state(false)
+  const identityName = $derived(setup.servers[session.identityServer ?? ""]?.name)
 
   const finish = async (run: () => Promise<HandshakeOk | undefined>) => {
     const result = await run()
@@ -55,10 +59,18 @@
       }
     }}
   >
-    {#if setup.draft !== null}
-      <ReviewStep {setup} />
+    {#if explaining}
+      <KeyExplainer keyChanged={setup.draft === null} onBack={() => (explaining = false)} />
+    {:else if setup.draft !== null}
+      <ReviewStep {setup} onExplain={() => (explaining = true)} />
     {:else if session.identityUrls !== null}
-      <IdentityStep {session} onTrust={() => void finish(session.continue)} onCancel={close} />
+      <IdentityStep
+        {session}
+        name={identityName}
+        onExplain={() => (explaining = true)}
+        onTrust={() => void finish(session.continue)}
+        onCancel={close}
+      />
     {:else}
       <ConnectStep {setup} {session} bind:url onConnect={() => void connect()} />
     {/if}

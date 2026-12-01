@@ -12,9 +12,8 @@ const notificationText = (result: CheckResult): { title: string; message: string
       }
     case "identity":
       return {
-        title: `${result.name} changed its identity`,
-        message:
-          "Its signing key is different. Lookups to it are paused until you review it in DaDict settings.",
+        title: `${result.name}'s secret key changed`,
+        message: "Lookups to it are paused until you check why in DaDict settings.",
       }
     case "legal":
       return {
@@ -25,7 +24,8 @@ const notificationText = (result: CheckResult): { title: string; message: string
     case "broken":
       return {
         title: `Can't verify ${result.name}`,
-        message: "Its answer failed the signature check. Lookups to it are paused until it verifies again.",
+        message:
+          "The server sent a wrong signature. Lookups to it are paused until it signs correctly again.",
       }
     default:
       return undefined
