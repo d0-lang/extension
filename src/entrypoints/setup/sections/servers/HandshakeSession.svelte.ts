@@ -40,6 +40,8 @@ export class HandshakeSession {
   connecting = $state(false)
   failure = $state.raw<ConnectFailure | null>(null)
   identityUrls = $state.raw<Array<string> | null>(null)
+  /** The bound server whose key changed, while its warning shows. */
+  identityServer = $state<string | null>(null)
   brokenUrls = $state.raw<Array<string> | null>(null)
   /** Holds back trusting a new key. */
   identityLock = new Countdown()
@@ -56,6 +58,7 @@ export class HandshakeSession {
   clearWarnings = () => {
     this.failure = null
     this.identityUrls = null
+    this.identityServer = null
     this.brokenUrls = null
     this.#pending = undefined
     this.identityLock.stop()
@@ -67,6 +70,7 @@ export class HandshakeSession {
     this.#attemptUrl = url
     this.failure = null
     this.identityUrls = null
+    this.identityServer = null
     this.brokenUrls = null
     const result = await handshake(url, newKey)
     if (result.isOk()) {
@@ -89,9 +93,13 @@ export class HandshakeSession {
     this.connecting = false
     if (cause.kind === "identity") {
       // Only a bound server has a key to change. Its lookups pause here too, not only at the next check.
-      void normalizeServerUrl(this.#attemptUrl)
-        .asyncAndThen((url) => setServerIssue(url, { kind: "identity" }))
-        .mapErr((error) => console.warn("Could not pause the server", error))
+      const bound = normalizeServerUrl(this.#attemptUrl)
+      if (bound.isOk()) {
+        this.identityServer = bound.value
+        void setServerIssue(bound.value, { kind: "identity" }).mapErr((error) =>
+          console.warn("Could not pause the server", error),
+        )
+      }
       this.identityUrls = cause.verificationUrls
       this.#pending = { url: this.#attemptUrl, key: cause.newKey }
       this.brokenUrls = null
@@ -101,6 +109,7 @@ export class HandshakeSession {
     if (cause.kind === "broken") {
       this.brokenUrls = cause.verificationUrls
       this.identityUrls = null
+      this.identityServer = null
       this.#pending = undefined
       this.identityLock.stop()
       return

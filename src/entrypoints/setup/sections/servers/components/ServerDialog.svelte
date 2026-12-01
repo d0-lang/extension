@@ -17,8 +17,7 @@
   let url = $state("")
   /** Review is showing how the server's key works instead. */
   let explaining = $state(false)
-  /** The stored name, while reconnecting to a bound server. */
-  const boundName = $derived(setup.servers[setup.editUrl ?? ""]?.name)
+  const identityName = $derived(setup.servers[session.identityServer ?? ""]?.name)
 
   const finish = async (run: () => Promise<HandshakeOk | undefined>) => {
     const result = await run()
@@ -67,7 +66,7 @@
     {:else if session.identityUrls !== null}
       <IdentityStep
         {session}
-        name={boundName}
+        name={identityName}
         onTrust={() => void finish(session.continue)}
         onCancel={close}
       />

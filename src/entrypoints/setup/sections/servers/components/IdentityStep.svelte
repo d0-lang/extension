@@ -13,7 +13,6 @@
     onCancel,
   }: {
     session: HandshakeSession
-    /** Unset when the dialog did not open from a bound server's card. */
     name: string | undefined
     onTrust: () => void
     onCancel: () => void
