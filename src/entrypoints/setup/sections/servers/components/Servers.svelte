@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import { prefersReducedMotion } from "svelte/motion"
+  import { slide } from "svelte/transition"
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis"
   import FileTextIcon from "@lucide/svelte/icons/file-text"
   import PencilIcon from "@lucide/svelte/icons/pencil"
@@ -74,6 +76,17 @@
   /** Folding away fewer than this many would save less than the button takes. */
   const MIN_FOLDED_AWAY = 3
 
+  const motion = $derived(prefersReducedMotion.current ? 0 : 200)
+
+  /** Opens or closes a card's space as it fades, so the cards around it move with it instead of under it. */
+  const unfold = (node: Element) => {
+    const { css, ...rest } = slide(node, { duration: motion })
+    return { ...rest, css: (t: number, u: number) => `${css?.(t, u)}; opacity: ${t}` }
+  }
+
+  /** One height for languages and the button after them, so a row does not grow when the button joins it. */
+  const chip = "inline-flex h-6 items-center rounded-full px-2.5 text-xs"
+
   /** Server URLs whose cards show every language. */
   let unfolded = $state<Record<string, boolean>>({})
 
@@ -145,9 +158,10 @@
       </ol>
     </div>
   {:else}
-    <ul class="flex flex-col gap-3">
+    <ul class="-mb-3 flex flex-col">
       {#each servers.rows as row (row.url)}
-        <li>
+        <!-- Padding, not a gap, so the space between cards closes with the card. -->
+        <li class="pb-3" transition:unfold>
           <ContextMenu>
             <ContextMenuTrigger
               class={[
@@ -234,10 +248,7 @@
                         {#each group.pairs as lang (lang)}
                           {@const unoffered = row.unoffered.includes(lang)}
                           <li
-                            class={[
-                              "bg-muted rounded-full px-2.5 py-0.5 text-xs",
-                              unoffered && "text-muted-foreground line-through",
-                            ]}
+                            class={[chip, "bg-muted", unoffered && "text-muted-foreground line-through"]}
                             title={unoffered
                               ? `${pairName(lang)}: no longer offered by this server`
                               : pairName(lang)}
@@ -246,10 +257,13 @@
                           </li>
                         {/each}
                         {#if groupIndex === groups.length - 1 && folds(row.languages)}
-                          <li>
+                          <li class="flex">
                             <button
                               type="button"
-                              class="text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer rounded-full border px-2.5 py-0.5 text-xs"
+                              class={[
+                                chip,
+                                "text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer border",
+                              ]}
                               onclick={() => (unfolded[row.url] = folded)}
                             >
                               {folded ? `+${row.languages.length - FOLDED_LANGUAGES} more` : "Show less"}
