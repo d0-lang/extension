@@ -32,6 +32,8 @@ export class SubtitleChoice {
   #wantedTranslation: File | undefined
   /** Counts the translation's reads, like `#reads` the track's. */
   #translationReads = 0
+  /** The language that was set for the translation's file when it was read. */
+  #translationReadAs: string | undefined
 
   /** `report` is told what to say when a file could not be used, and nothing once one could. */
   constructor(
@@ -103,19 +105,45 @@ export class SubtitleChoice {
       this.#dropTranslation()
       return
     }
+    await this.#readTranslation(file)
+  }
+
+  /**
+   * Makes `file` the translation, unless it could not be read, something else was wanted meanwhile, or it became the
+   * track. `keepProblem` leaves what was last reported, about another file, to stay.
+   */
+  async #readTranslation(file: File, keepProblem = false) {
     const read = ++this.#translationReads
     this.#wantedTranslation = file
-    const loaded = await this.load(file, this.chosenLanguage(file))
+    const chosen = this.chosenLanguage(file)
+    const loaded = await this.load(file, chosen)
     if (read !== this.#translationReads) {
       return
     }
     this.#wantedTranslation = undefined
-    if (loaded.isErr()) {
-      this.report(problemOf(file.name, loaded.error))
+    // A file is not its own translation.
+    if (this.track?.file === file) {
+      this.#dropTranslation()
       return
     }
-    this.report(undefined)
+    if (loaded.isErr()) {
+      this.report(problemOf(file.name, loaded.error))
+      // The translation kept may have had its language changed while this read was under way.
+      const kept = this.translation
+      if (
+        kept !== undefined &&
+        kept.file !== file &&
+        this.chosenLanguage(kept.file) !== this.#translationReadAs
+      ) {
+        await this.#readTranslation(kept.file, true)
+      }
+      return
+    }
+    if (!keepProblem) {
+      this.report(undefined)
+    }
     this.translation = loaded.value
+    this.#translationReadAs = chosen
   }
 
   /** Adds `files` to the list and shows the first as the translation, leaving the track as it is. */
@@ -135,8 +163,13 @@ export class SubtitleChoice {
   /** Takes `file` off the list. Nothing else takes its place if it was showing. */
   remove(file: File) {
     this.files = this.files.filter((other) => other !== file)
-    if ((this.#wantedTranslation ?? this.translation?.file) === file) {
-      this.#dropTranslation()
+    // The translation showing and the one on its way are each dropped only for their own file.
+    if (this.#wantedTranslation === file) {
+      this.#translationReads++
+      this.#wantedTranslation = undefined
+    }
+    if (this.translation?.file === file) {
+      this.translation = undefined
     }
     const waitedOn = this.#wanted === file
     if (waitedOn) {

@@ -223,4 +223,37 @@ describe("SubtitleChoice", () => {
     await choice.pickTranslation(fr)
     expect(choice.translationShiftMs).toBe(0)
   })
+
+  it("drops the translation showing when its file is removed while another is on its way", async () => {
+    const { choice, a, b, end } = held()
+    void choice.pickTranslation(a)
+    await end(0)
+    void choice.pickTranslation(b)
+    choice.remove(a)
+    expect(choice.translation).toBeUndefined()
+    await end(1)
+    expect(choice.translation?.file).toBe(b)
+  })
+
+  it("drops a translation that became the subtitles while it was read", async () => {
+    const { choice, b, end } = held()
+    void choice.pickTranslation(b)
+    void choice.pick(b)
+    await end(1)
+    await end(0)
+    expect(choice.track?.file).toBe(b)
+    expect(choice.translation).toBeUndefined()
+  })
+
+  it("gives the translation kept its new language once the one it waited on fails, still saying why", async () => {
+    const { choice, a, b, end, problems } = held()
+    void choice.pickTranslation(a)
+    await end(0)
+    void choice.pickTranslation(b)
+    void choice.setLanguage(a, "de")
+    await end(1, true)
+    await end(2)
+    expect([choice.translation?.file, choice.translation?.lang]).toEqual([a, "de"])
+    expect(problems.at(-1)).toContain(b.name)
+  })
 })

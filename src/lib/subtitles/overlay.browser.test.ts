@@ -382,6 +382,18 @@ describe("dragging", () => {
     expect(translation.top).toBeGreaterThan(box.getBoundingClientRect().top + box.clientHeight / 2)
   })
 
+  it("moves the translation to the other edge when it shows again after the subtitles were dragged", () => {
+    const box = player()
+    const overlay = createOverlay(ctx(), box, HOST, () => {}, SETTINGS)
+    const translation = { cue: { text: "We have a guest." }, lang: "en" }
+    overlay.show({ text: "Mamy gościa." }, "pl", translation)
+    overlay.show({ text: "Mamy gościa." }, "pl")
+    drag(wordSpan("gościa"), 0, -400)
+    overlay.show({ text: "Mamy gościa." }, "pl", { ...translation, cue: { ...translation.cue, held: true } })
+    const shown = document.querySelector("[data-dadict-translation]")!.getBoundingClientRect()
+    expect(shown.top).toBeGreaterThan(box.getBoundingClientRect().top + box.clientHeight / 2)
+  })
+
   it("puts the subtitles back where they start", () => {
     const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
     overlay.show({ text: "Mamy gościa." }, "pl")

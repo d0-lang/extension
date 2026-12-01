@@ -1,4 +1,7 @@
-/* Scoped to the attribute, since the YouTube overlay puts the rows in the page's own DOM. */
+/*
+ * Scoped to the attribute, since the YouTube overlay puts the rows in the page's own DOM. A translation's rows share
+ * only the readings, as the overlay styles the rest of them.
+ */
 
 /* The attribute twice outweighs a player's reset of the text in it, like ARD's `.ardplayer div { font: inherit }`. */
 [data-dadict-captions][data-dadict-captions] {
@@ -57,7 +60,8 @@
 }
 
 /* A line with readings over some of its characters, like furigana, has its background reach up behind them. */
-[data-dadict-captions] [data-line]:has([data-ruby]) {
+[data-dadict-captions] [data-line]:has([data-ruby]),
+[data-dadict-translation] [data-line]:has([data-ruby]) {
   padding-top: 0.55em;
 }
 
@@ -66,7 +70,8 @@
  * reading is drawn from the attribute, so it is never text that is looked up, selected or copied, and a click on it,
  * also where it is wider than them, is one on them.
  */
-[data-dadict-captions] [data-ruby] {
+[data-dadict-captions] [data-ruby],
+[data-dadict-translation] [data-ruby] {
   position: relative;
   display: inline-block;
   padding-top: 0.55em;
@@ -74,7 +79,8 @@
   line-height: 1;
 }
 
-[data-dadict-captions] [data-ruby]::before {
+[data-dadict-captions] [data-ruby]::before,
+[data-dadict-translation] [data-ruby]::before {
   content: attr(data-ruby);
   position: absolute;
   top: 0;

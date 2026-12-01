@@ -346,11 +346,12 @@ export const createOverlay = (
   const showTranslation = (translation: Translation | undefined) => {
     const visible = !hint.hidden
     hint.hidden = translation === undefined
-    if (
-      translation !== undefined &&
-      !translationRows(translation.cue, translation.lang, visible) &&
-      !visible
-    ) {
+    if (translation === undefined) {
+      return
+    }
+    translationRows(translation.cue, translation.lang, visible)
+    // The subtitles may have been dragged to the other edge while it was hidden.
+    if (!visible) {
       sideTranslation()
     }
   }
