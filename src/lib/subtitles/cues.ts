@@ -127,12 +127,14 @@ const showingAt = (cues: ReadonlyArray<Cue>, ms: number): { index: number; held:
 /**
  * The lines of `translation` said while the cue that shows at `ms` in `cues` does, each overlapping it by at least half
  * of the shorter of the two. A translation cut into other pieces still lines up, without a sliver of the line next to it.
- * The translation's line before shows above, as the cue's does, and it is held while the cue is.
+ * The translation's line before shows above, as the cue's does, and it is held while the cue is. `styled` is whether
+ * the translation's styles show.
  */
 export const translationAt = (
   cues: ReadonlyArray<Cue>,
   translation: ReadonlyArray<Cue>,
   ms: number,
+  styled: boolean,
 ): Shown | undefined => {
   const at = showingAt(cues, ms)
   if (at === undefined) {
@@ -153,14 +155,37 @@ export const translationAt = (
   if (firstSaid === undefined) {
     return undefined
   }
+  // Readings are what the words say, not how they look, so they show without the styles too.
+  const shown = ({ text, styles, ruby }: Styled): Styled => ({
+    text,
+    styles: styled ? styles : undefined,
+    ruby,
+  })
   const before = translation[firstSaid - 1]
   return {
-    text: said.map((index) => translation[index]!.text).join("\n"),
+    ...shown(said.map((index): Styled => translation[index]!).reduce(joined)),
     previous:
       before !== undefined && translation[firstSaid]!.startMs - before.endMs <= PREVIOUS_GAP_MS
-        ? { text: before.text }
+        ? shown(before)
         : undefined,
     ...(at.held && { held: true }),
+  }
+}
+
+/** `first` and `then` as one text, a line apart, with their styles and readings. */
+const joined = (first: Styled, then: Styled): Styled => {
+  // Past the first text and the line break after it.
+  const shift = <T extends { from: number; to: number }>(run: T): T => ({
+    ...run,
+    from: run.from + first.text.length + 1,
+    to: run.to + first.text.length + 1,
+  })
+  const styles = [...(first.styles ?? []), ...(then.styles ?? []).map(shift)]
+  const ruby = [...(first.ruby ?? []), ...(then.ruby ?? []).map(shift)]
+  return {
+    text: `${first.text}\n${then.text}`,
+    ...(styles.length > 0 && { styles }),
+    ...(ruby.length > 0 && { ruby }),
   }
 }
 
@@ -178,20 +203,10 @@ export const inOrder = (cues: ReadonlyArray<Cue>): Array<Cue> => {
   for (const cue of sorted) {
     const last = together.at(-1)
     if (last !== undefined && last.startMs === cue.startMs) {
-      // Past the first cue's text and the line break after it.
-      const shift = <T extends { from: number; to: number }>(run: T): T => ({
-        ...run,
-        from: run.from + last.text.length + 1,
-        to: run.to + last.text.length + 1,
-      })
-      const styles = [...(last.styles ?? []), ...(cue.styles ?? []).map(shift)]
-      const ruby = [...(last.ruby ?? []), ...(cue.ruby ?? []).map(shift)]
       together[together.length - 1] = {
         ...last,
         endMs: Math.max(last.endMs, cue.endMs),
-        text: `${last.text}\n${cue.text}`,
-        ...(styles.length > 0 && { styles }),
-        ...(ruby.length > 0 && { ruby }),
+        ...joined(last, cue),
       }
     } else {
       together.push(cue)
