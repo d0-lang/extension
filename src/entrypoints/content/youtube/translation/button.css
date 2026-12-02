@@ -1,0 +1,62 @@
+/* Only while the extension's subtitles are in the player, as the translation shows with them. */
+.html5-video-player:not(:has(> [data-dadict-captions])) [data-dadict-translate],
+[data-dadict-translate][hidden] {
+  display: none !important;
+}
+
+[data-dadict-translate] {
+  position: relative;
+}
+
+[data-dadict-translate] > svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+/* The line under a button that is on, like the one under the CC button. */
+[data-dadict-translate][aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 9px;
+  left: 12px;
+  width: 24px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(225 0 45);
+}
+
+[data-dadict-translation-menu] {
+  max-height: calc(100% - 7em);
+  overflow-y: auto;
+}
+
+[data-dadict-translation-menu] > [data-heading] {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4em 1.2em 0.6em;
+  color: #eee;
+}
+
+[data-dadict-translation-menu] > [data-heading] > span + span,
+[data-dadict-translation-menu] > button > span > span + span {
+  color: rgb(255 255 255 / 0.6);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+[data-dadict-translation-menu] > hr {
+  height: 1px;
+  margin: 0.3em 0;
+  border: 0;
+  background: rgb(255 255 255 / 0.1);
+}
+
+[data-dadict-translation-menu] > button > span {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-dadict-translation-menu] > button:not([aria-checked="true"]) > svg {
+  visibility: hidden;
+}

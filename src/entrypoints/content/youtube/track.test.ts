@@ -20,6 +20,7 @@ describe("trackOf", () => {
   it("reads a creator track", () => {
     expect(trackOf({ url: `${BASE}&lang=ja`, body: creatorBody })).toEqual({
       videoId: "XwI2ku2_7rU",
+      url: `${BASE}&lang=ja`,
       lang: "ja",
       translatedFrom: undefined,
       asr: false,
