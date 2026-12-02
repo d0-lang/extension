@@ -122,7 +122,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <Button
       class={[
-        "[--deck-fill:var(--primary)] hover:[--deck-fill:color-mix(in_oklch,var(--primary)_80%,var(--background))]",
+        "[--deck-fill:var(--primary)] hover:[--deck-fill:color-mix(in_srgb,var(--primary)_80%,var(--background))]",
         // The next word may have no meanings picked, which disables the button under the card still in the air.
         tossing !== undefined && "disabled:opacity-100",
         buttonRing("send"),
