@@ -50,7 +50,20 @@
     }
   })
 
+  /** Whether the last press was the mouse's rather than a key's. */
+  let pointing = false
+  /**
+   * The control the keys last moved focus to. Chromium counts a control the mouse focused as `:focus-visible` once a
+   * key is pressed, so that cannot tell them apart.
+   */
+  let tabbed: EventTarget | null = null
+
+  const onFocusIn = (event: FocusEvent) => {
+    tabbed = pointing ? null : event.target
+  }
+
   const onKeyDown = (event: KeyboardEvent) => {
+    pointing = false
     const target = event.target as HTMLElement | null
     if (target?.closest("input, textarea, [contenteditable]") !== null && target !== null) {
       return
@@ -60,10 +73,7 @@
       return
     }
     // A control reached with Tab takes Space and Enter itself. One the mouse left focused does not.
-    if (
-      action.kind === "activate" &&
-      target?.matches("button:focus-visible, [role]:focus-visible") === true
-    ) {
+    if (action.kind === "activate" && target === tabbed && target?.matches("button, [role]") === true) {
       return
     }
     event.preventDefault()
@@ -110,7 +120,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeyDown} />
+<svelte:window onkeydown={onKeyDown} onpointerdowncapture={() => (pointing = true)} onfocusin={onFocusIn} />
 
 <div class="bg-background min-h-svh">
   <PageHeader class="max-w-6xl" />
