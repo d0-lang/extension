@@ -342,7 +342,8 @@ export const createOverlay = (
   const rows = createRows(root, settings, place)
   let marked: ReadonlyArray<Range> = []
   let current: { cue: Shown; lang: string } | undefined
-  const translationRows = createRows(hint, settings, sideTranslation)
+  // Still, since a moving line draws the eye, and the translation is to take a look of its own.
+  const translationRows = createRows(hint, { ...settings, slide: false }, sideTranslation)
 
   const showTranslation = (translation: Translation | undefined) => {
     const visible = !hint.hidden

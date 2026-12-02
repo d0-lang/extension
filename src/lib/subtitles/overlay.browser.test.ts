@@ -315,6 +315,19 @@ describe("createOverlay", () => {
     )
   })
 
+  it("moves the subtitles to the next cue but keeps the translation still", () => {
+    const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
+    overlay.show({ text: "Mamy gościa." }, "pl", { cue: { text: "We have a guest." }, lang: "en" })
+    overlay.show({ text: "Nie wiem.", previous: { text: "Mamy gościa." } }, "pl", {
+      cue: { text: "I don't know.", previous: { text: "We have a guest." } },
+      lang: "en",
+    })
+    const moving = (selector: string) =>
+      document.querySelector(selector)!.getAnimations({ subtree: true }).length > 0
+    expect(moving("[data-dadict-captions]")).toBe(true)
+    expect(moving("[data-dadict-translation]")).toBe(false)
+  })
+
   it("hides the translation with the cue", () => {
     const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
     overlay.show({ text: "Mamy gościa." }, "pl", { cue: { text: "We have a guest." }, lang: "en" })
