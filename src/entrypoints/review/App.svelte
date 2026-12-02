@@ -50,7 +50,26 @@
     }
   })
 
+  /** Whether the last press was the mouse's rather than a key's. */
+  let pointing = false
+  /**
+   * The control the keys last moved focus to. Chromium counts a control the mouse focused as `:focus-visible` once a
+   * key is pressed, so that cannot tell them apart.
+   */
+  let tabbed: EventTarget | null = null
+
+  const onFocusIn = (event: FocusEvent) => {
+    tabbed = pointing ? null : event.target
+  }
+
+  // Clicking the control that already has focus moves no focus, so it is let go here.
+  const onPointerDown = () => {
+    pointing = true
+    tabbed = null
+  }
+
   const onKeyDown = (event: KeyboardEvent) => {
+    pointing = false
     const target = event.target as HTMLElement | null
     if (target?.closest("input, textarea, [contenteditable]") !== null && target !== null) {
       return
@@ -60,13 +79,18 @@
       return
     }
     // A control reached with Tab takes Space and Enter itself. One the mouse left focused does not.
-    if (
-      action.kind === "activate" &&
-      target?.matches("button:focus-visible, [role]:focus-visible") === true
-    ) {
+    if (action.kind === "activate" && target === tabbed && target?.matches("button, [role]") === true) {
       return
     }
     event.preventDefault()
+    // Chromium rings a control the mouse focused once a key is pressed, though the keys act on the selection.
+    if (target !== tabbed) {
+      target?.blur()
+    }
+    // A checkbox the mouse left focused would toggle its meaning on its own as well.
+    if (action.kind === "activate") {
+      event.stopPropagation()
+    }
     // A held key repeats, and two drops in a row drop the word, so only a fresh press counts.
     if (event.repeat && (action.kind === "drop" || action.kind === "activate")) {
       return
@@ -110,7 +134,8 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeyDown} />
+<!-- Keys are caught on the way down, before a focused control's own handler. -->
+<svelte:window onkeydowncapture={onKeyDown} onpointerdowncapture={onPointerDown} onfocusin={onFocusIn} />
 
 <div class="bg-background min-h-svh">
   <PageHeader class="max-w-6xl" />
