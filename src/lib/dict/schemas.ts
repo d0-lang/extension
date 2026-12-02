@@ -80,6 +80,37 @@ export const newSourceSchema = z.object({
   new_source: z.string().check(z.minLength(1)),
 })
 
+/** The protocol's caps on a sense's examples. */
+export const EXAMPLES_MAX = 3
+export const EXAMPLE_TEXT_MAX = 300
+
+const exampleTextSchema = z.string().check(z.minLength(1), z.maxLength(EXAMPLE_TEXT_MAX))
+
+const exampleSchema = z.object({
+  text: exampleTextSchema,
+  // A bad translation is dropped, not the example.
+  translation: z.catch(z.optional(exampleTextSchema), undefined),
+})
+
+// A malformed example is dropped on its own, and any past the cap. None left is unset.
+const examplesSchema = z.catch(
+  z.optional(
+    z.pipe(
+      z.array(z.unknown()),
+      z.transform((items) => {
+        const examples = items
+          .flatMap((item) => {
+            const example = exampleSchema.safeParse(item)
+            return example.success ? [example.data] : []
+          })
+          .slice(0, EXAMPLES_MAX)
+        return examples.length === 0 ? undefined : examples
+      }),
+    ),
+  ),
+  undefined,
+)
+
 const lookupEntrySchema = z.object({
   lemma: z.string(),
   pos: z.string(),
@@ -101,6 +132,7 @@ const lookupEntrySchema = z.object({
     z.object({
       glosses: z.array(z.string()).check(z.minLength(1)),
       see: z.optional(z.array(z.string())),
+      examples: examplesSchema,
     }),
   ),
   /** Pages the entry is built from. Shown only on the origin of a metadata source. */
@@ -181,6 +213,7 @@ export type ServerSource = z.infer<typeof sourceSchema>
 export type LookupResult = z.infer<typeof lookupResultSchema>
 export type LookupEntry = z.infer<typeof lookupEntrySchema>
 export type LookupSegment = z.infer<typeof lookupSegmentSchema>
+export type SenseExample = z.infer<typeof exampleSchema>
 export type LabelsResult = z.infer<typeof labelsResultSchema>
 
 export const parseBody = <S extends z.ZodMiniType>(

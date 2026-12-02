@@ -22,7 +22,10 @@ export const SAMPLE_ENTRIES: Array<LookupEntry> = [
     },
     senses: [
       { glosses: ["a female parent", "mom"], see: ["mom"] },
-      { glosses: ["the source or origin of something"] },
+      {
+        glosses: ["the source or origin of something"],
+        examples: [{ text: "Necessity is the mother of invention." }],
+      },
     ],
     sources: ["https://en.wiktionary.org/wiki/mother"],
   },
