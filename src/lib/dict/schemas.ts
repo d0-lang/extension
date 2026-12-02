@@ -92,18 +92,16 @@ const exampleSchema = z.object({
   translation: z.catch(z.optional(exampleTextSchema), undefined),
 })
 
-// A malformed example is dropped on its own, and any past the cap. None left is unset.
+// Only those up to the cap are read, so a long list costs nothing. A malformed one is dropped on its own. None left is unset.
 const examplesSchema = z.catch(
   z.optional(
     z.pipe(
       z.array(z.unknown()),
       z.transform((items) => {
-        const examples = items
-          .flatMap((item) => {
-            const example = exampleSchema.safeParse(item)
-            return example.success ? [example.data] : []
-          })
-          .slice(0, EXAMPLES_MAX)
+        const examples = items.slice(0, EXAMPLES_MAX).flatMap((item) => {
+          const example = exampleSchema.safeParse(item)
+          return example.success ? [example.data] : []
+        })
         return examples.length === 0 ? undefined : examples
       }),
     ),

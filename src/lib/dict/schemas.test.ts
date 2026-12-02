@@ -66,11 +66,9 @@ describe("lookupResultSchema", () => {
       body({
         glosses: ["I like"],
         examples: [
-          "Тебе нравится?",
-          { text: "" },
           { text: long },
-          { translation: "Do you like it?" },
           { text: "a".repeat(EXAMPLE_TEXT_MAX), translation: long },
+          "Тебе нравится?",
         ],
       }),
     )
@@ -80,14 +78,17 @@ describe("lookupResultSchema", () => {
     })
   })
 
-  it("keeps only the first examples up to the cap", () => {
-    const examples = Array.from({ length: EXAMPLES_MAX + 1 }, (_, index) => ({ text: `Пример ${index}.` }))
-    const parsed = lookupResultSchema.parse(body({ glosses: ["example"], examples }))
-    expect(parsed.entries[0]?.senses[0]?.examples).toEqual(examples.slice(0, EXAMPLES_MAX))
+  it("reads only the examples up to the cap", () => {
+    const examples = Array.from({ length: EXAMPLES_MAX }, (_, index) => ({ text: `Пример ${index}.` }))
+    const parsed = lookupResultSchema.parse(
+      body({ glosses: ["example"], examples: [...examples, { text: "Ещё." }] }),
+    )
+    expect(parsed.entries[0]?.senses[0]?.examples).toEqual(examples)
   })
 
-  it("treats examples that are not a list, or that all fail, as none", () => {
-    for (const examples of ["Тебе нравится?", [{ text: 1 }], []]) {
+  it("treats examples that are not a list, or whose first ones all fail, as none", () => {
+    const failing = Array.from({ length: EXAMPLES_MAX }, () => ({ text: "" }))
+    for (const examples of ["Тебе нравится?", [{ text: 1 }], [], [...failing, { text: "Тебе нравится?" }]]) {
       const parsed = lookupResultSchema.parse(body({ glosses: ["I like"], examples }))
       expect(parsed.entries[0]?.senses[0]?.examples).toBeUndefined()
     }
