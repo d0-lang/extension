@@ -11,6 +11,7 @@
   import type { PairLabels } from "$lib/storage"
   import type { AudioPlayer } from "./audio.svelte"
   import LabelTag from "./LabelTag.svelte"
+  import SenseExamples from "./SenseExamples.svelte"
   import { isUserKeep } from "./keyboard"
   import { explanationOf, posName } from "./labels"
   import Stressed from "./Stressed.svelte"
@@ -180,6 +181,9 @@
               0
                 ? ", "
                 : ""}{@render seeLink(target, target, language)}{/each}{/if}
+          {#if sense.examples !== undefined}
+            <SenseExamples examples={sense.examples} />
+          {/if}
         </li>
       {/each}
     </ol>

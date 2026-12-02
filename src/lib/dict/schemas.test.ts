@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
+  EXAMPLE_TEXT_MAX,
+  EXAMPLES_MAX,
   LABEL_NAME_MAX,
   LABEL_TEXT_MAX,
   LEGAL_CHANGE_MAX,
@@ -47,6 +49,49 @@ describe("lookupResultSchema", () => {
 
   it("rejects a sense with translations instead of glosses", () => {
     expect(lookupResultSchema.safeParse(body({ translations: ["mat"] })).success).toBe(false)
+  })
+
+  it("keeps examples, with and without a translation", () => {
+    const examples = [
+      { text: "Тебе нравится эта песня?", translation: "Do you like this song?" },
+      { text: "Детям очень понравился зоопарк." },
+    ]
+    const parsed = lookupResultSchema.parse(body({ glosses: ["I like"], examples }))
+    expect(parsed.entries[0]?.senses[0]?.examples).toEqual(examples)
+  })
+
+  it("drops malformed examples and keeps the rest and the sense", () => {
+    const long = "a".repeat(EXAMPLE_TEXT_MAX + 1)
+    const parsed = lookupResultSchema.parse(
+      body({
+        glosses: ["I like"],
+        examples: [
+          { text: long },
+          { text: "a".repeat(EXAMPLE_TEXT_MAX), translation: long },
+          "Тебе нравится?",
+        ],
+      }),
+    )
+    expect(parsed.entries[0]?.senses[0]).toEqual({
+      glosses: ["I like"],
+      examples: [{ text: "a".repeat(EXAMPLE_TEXT_MAX) }],
+    })
+  })
+
+  it("reads only the examples up to the cap", () => {
+    const examples = Array.from({ length: EXAMPLES_MAX }, (_, index) => ({ text: `Пример ${index}.` }))
+    const parsed = lookupResultSchema.parse(
+      body({ glosses: ["example"], examples: [...examples, { text: "Ещё." }] }),
+    )
+    expect(parsed.entries[0]?.senses[0]?.examples).toEqual(examples)
+  })
+
+  it("treats examples that are not a list, or whose first ones all fail, as none", () => {
+    const failing = Array.from({ length: EXAMPLES_MAX }, () => ({ text: "" }))
+    for (const examples of ["Тебе нравится?", [{ text: 1 }], [], [...failing, { text: "Тебе нравится?" }]]) {
+      const parsed = lookupResultSchema.parse(body({ glosses: ["I like"], examples }))
+      expect(parsed.entries[0]?.senses[0]?.examples).toBeUndefined()
+    }
   })
 
   it("keeps sources and audio objects", () => {

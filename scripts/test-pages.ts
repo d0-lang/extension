@@ -26,8 +26,8 @@ const pages: Record<string, TestPage> = {
 </section>
 <section lang="ru">
   <h2>Russian</h2>
-  <p>Собака спит под столом, а я хочу написать письмо.</p>
-  <p class="expect">собака shows noun, f and anim, and стол shows m and inan. Hovering or tabbing to f, m, anim or pf shows its name, and anim and pf their text too. inan has no explanation and takes no focus.</p>
+  <p>Собака спит под столом, а я хочу написать письмо. Мне нравится эта песня.</p>
+  <p class="expect">собака shows noun, f and anim, and стол shows m and inan. Hovering or tabbing to f, m, anim or pf shows its name, and anim and pf their text too. inan has no explanation and takes no focus. собака's second sense, написать and нравится show example sentences under their glosses, each with its translation muted under it. собака's first sense has none.</p>
 </section>`,
   },
   moving: {

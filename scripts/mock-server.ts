@@ -176,12 +176,12 @@ const scenarios: Record<string, Scenario> = {
       "Credits Wiktionary and Wikimedia Commons under a long name, links each entry and recording, and explains its Russian labels. German Wiktionary covers only de_en, and one has a name over 100 characters.",
     steps: [
       "Add it and tick both languages.",
-      "Look up Mutter or Haus on a German page, or собака or написать on a Russian one.",
+      "Look up Mutter or Haus on a German page, or собака, написать or нравится on a Russian one.",
       "Press Sources below the entries. Hover a label, or Tab to it.",
       "Press the bug button in the toolbar popup, in the same tab and in a tab without a lookup. Then press Report a problem in settings.",
     ],
     expect:
-      "The review and the card credit Wiktionary under CC-BY-SA-4.0, Commons under its long name, and German Wiktionary used for German → English only, not the source with the overlong name. Sources lists one row per page and per recording (two formats of one recording are one row), each named Wiktionary or Commons, with the long Commons name cut short and whole on hover, a German Wiktionary row for Mutter but not for собака, and no row for the tracker.example link. Other words show no Sources button. pos reads noun or verb. f, anim and pf show their name, pf also its text; inan has no explanation and stays a plain tag. After a lookup, the report page offers Report “Mutter” on github.com, which opens the dict-server-ts word form with word, lang and client added. From a tab without a lookup it offers only Something else went wrong. From settings it offers the last word looked up in any tab.",
+      "The review and the card credit Wiktionary under CC-BY-SA-4.0, Commons under its long name, and German Wiktionary used for German → English only, not the source with the overlong name. Sources lists one row per page and per recording (two formats of one recording are one row), each named Wiktionary or Commons, with the long Commons name cut short and whole on hover, a German Wiktionary row for Mutter but not for собака, and no row for the tracker.example link. Other words show no Sources button. pos reads noun or verb. f, anim and pf show their name, pf also its text; inan has no explanation and stays a plain tag. собака's second sense, написать and нравится show example sentences under their glosses, each with its translation muted under it. After a lookup, the report page offers Report “Mutter” on github.com, which opens the dict-server-ts word form with word, lang and client added. From a tab without a lookup it offers only Something else went wrong. From settings it offers the last word looked up in any tab.",
   },
   testing: {
     name: "Testing Only",
@@ -343,7 +343,7 @@ type MockEntry = {
   pos: string
   labels?: Array<string>
   pron?: { reading?: string; ipa?: Array<string>; audio?: Array<{ url: string; source?: string }> }
-  senses: Array<{ glosses: Array<string> }>
+  senses: Array<{ glosses: Array<string>; examples?: Array<{ text: string; translation?: string }> }>
   sources?: Array<string>
   match?: Array<string>
 }
@@ -403,7 +403,16 @@ const CREDITED_WORDS: Record<string, Record<string, Array<MockEntry>>> = {
         pos: "NOUN",
         labels: ["f", "anim"],
         pron: { audio: [commonsAudio("Ru-собака.ogg", "76")] },
-        senses: [{ glosses: ["dog"] }, { glosses: ["at sign (@)"] }],
+        senses: [
+          { glosses: ["dog"] },
+          {
+            glosses: ["at sign (@)"],
+            examples: [
+              { text: "Адрес пишется через собаку.", translation: "The address is written with an at sign." },
+              { text: "Где на клавиатуре собака?", translation: "Where is the at sign on the keyboard?" },
+            ],
+          },
+        ],
         sources: [
           wiktionaryPage("собака", "Russian"),
           "https://de.wiktionary.org/wiki/%D1%81%D0%BE%D0%B1%D0%B0%D0%BA%D0%B0",
@@ -415,7 +424,12 @@ const CREDITED_WORDS: Record<string, Record<string, Array<MockEntry>>> = {
         lemma: "написа́ть",
         pos: "VERB",
         labels: ["pf"],
-        senses: [{ glosses: ["to write (down)"] }],
+        senses: [
+          {
+            glosses: ["to write (down)"],
+            examples: [{ text: "Я хочу написа́ть письмо.", translation: "I want to write a letter." }],
+          },
+        ],
         sources: [wiktionaryPage("написать", "Russian")],
       },
     ],
@@ -430,6 +444,26 @@ const CREDITED_WORDS: Record<string, Record<string, Array<MockEntry>>> = {
     ],
   },
 }
+
+// The protocol's example of a construction card, with examples.
+CREDITED_WORDS.ru_en!.нравится = [
+  {
+    lemma: "мне нравится",
+    pos: "X",
+    senses: [
+      {
+        glosses: [
+          "I like",
+          "someone likes something, literally “something pleases someone”. So the verb follows the thing: мне нравятся кошки, I like cats",
+        ],
+        examples: [
+          { text: "Тебе нравится эта песня?", translation: "Do you like this song?" },
+          { text: "Детям очень понравился зоопарк.", translation: "The kids really liked the zoo." },
+        ],
+      },
+    ],
+  },
+]
 
 // The test page has it in the instrumental.
 CREDITED_WORDS.ru_en!.столом = CREDITED_WORDS.ru_en!.стол!
