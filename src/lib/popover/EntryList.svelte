@@ -102,7 +102,7 @@
             class={[
               "relative inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md",
               here
-                ? "bg-link/15 text-link [--deck-fill:color-mix(in_oklch,var(--link)_15%,var(--popover))]"
+                ? "bg-link/15 text-link [--deck-fill:color-mix(in_srgb,var(--link)_15%,var(--popover))]"
                 : "bg-muted text-foreground hover:bg-accent [--deck-fill:var(--muted)] hover:[--deck-fill:var(--accent)]",
             ]}
             aria-label={here

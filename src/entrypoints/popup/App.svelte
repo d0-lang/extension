@@ -91,7 +91,7 @@
     {#if keptCount > 0}
       <Button
         size="lg"
-        class="text-base [--deck-fill:var(--primary)] hover:[--deck-fill:color-mix(in_oklch,var(--primary)_80%,var(--background))]"
+        class="text-base [--deck-fill:var(--primary)] hover:[--deck-fill:color-mix(in_srgb,var(--primary)_80%,var(--background))]"
         onclick={openReview}
       >
         <Deck single={keptCount === 1} />
