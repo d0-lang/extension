@@ -83,6 +83,10 @@
       return
     }
     event.preventDefault()
+    // Chromium rings a control the mouse focused once a key is pressed, though the keys act on the selection.
+    if (target !== tabbed) {
+      target?.blur()
+    }
     // A checkbox the mouse left focused would toggle its meaning on its own as well.
     if (action.kind === "activate") {
       event.stopPropagation()
