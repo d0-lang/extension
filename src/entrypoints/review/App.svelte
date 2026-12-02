@@ -83,6 +83,10 @@
       return
     }
     event.preventDefault()
+    // A checkbox the mouse left focused would toggle its meaning on its own as well.
+    if (action.kind === "activate") {
+      event.stopPropagation()
+    }
     // A held key repeats, and two drops in a row drop the word, so only a fresh press counts.
     if (event.repeat && (action.kind === "drop" || action.kind === "activate")) {
       return
@@ -126,7 +130,8 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeyDown} onpointerdowncapture={onPointerDown} onfocusin={onFocusIn} />
+<!-- Keys are caught on the way down, before a focused control's own handler. -->
+<svelte:window onkeydowncapture={onKeyDown} onpointerdowncapture={onPointerDown} onfocusin={onFocusIn} />
 
 <div class="bg-background min-h-svh">
   <PageHeader class="max-w-6xl" />
