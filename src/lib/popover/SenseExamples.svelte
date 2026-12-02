@@ -6,7 +6,7 @@
   let { examples }: { examples: Array<SenseExample> } = $props()
 </script>
 
-<ul class="mt-1 mb-0.5 flex flex-col gap-1 border-s-2 ps-2">
+<ul class="mt-1 mb-0.5 flex flex-col gap-1 border-s-2 ps-1.5">
   {#each examples as example, index (index)}
     <li>
       <p dir="auto"><Stressed text={example.text} /></p>

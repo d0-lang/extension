@@ -425,7 +425,7 @@
     <BackBar back={goBack} />
   {/if}
   {#if view.reply === undefined}
-    <p class="text-muted-foreground px-3 py-2">
+    <p class="text-muted-foreground px-2.5 py-2">
       {view.word === ""
         ? "No word found here. Select one and try again."
         : "That selection is too long. Select a word or a short phrase."}
@@ -434,7 +434,7 @@
     <!-- Every view gets its own scroller, starting from its own position. -->
     {#key view}
       {#await view.reply}
-        <p class="text-muted-foreground px-3 py-2" role="status">
+        <p class="text-muted-foreground px-2.5 py-2" role="status">
           Looking up {view.word}…
         </p>
       {:then result}
@@ -446,20 +446,20 @@
           <div
             {@attach restoreScroll}
             data-popover-scroll
-            class="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-3 py-2"
+            class="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2.5 py-2"
           >
             <SourceList links={view.sources} />
           </div>
         {:else if !result.ok}
-          <p class="text-destructive px-3 py-2 wrap-anywhere" role="alert">
+          <p class="text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
             {errorText(result.error)}
           </p>
         {:else if entries.length === 0}
-          <p class="text-muted-foreground px-3 py-2 wrap-anywhere">
+          <p class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
             No entries for {view.word}{shown === undefined ? "" : ` in ${shown}`}.
           </p>
           {#if result.paused.length > 0}
-            <p class="text-muted-foreground px-3 pb-2 wrap-anywhere">
+            <p class="text-muted-foreground px-2.5 pb-2 wrap-anywhere">
               {pausedText(result.paused)}
             </p>
           {/if}
@@ -474,7 +474,7 @@
             {@attach restoreScroll}
             data-popover-scroll
             role={split === undefined ? undefined : "tabpanel"}
-            class="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-3 py-2"
+            class="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
           >
             <div class="relative flex flex-col gap-2">
               <EntryList

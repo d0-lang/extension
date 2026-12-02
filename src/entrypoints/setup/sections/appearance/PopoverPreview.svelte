@@ -135,13 +135,15 @@
       <BackBar back={goBack} />
     {/if}
     {#if view.sources !== undefined}
-      <div class="flex flex-col px-3 py-2">
+      <div class="flex flex-col px-2.5 py-2">
         <SourceList links={view.sources} />
       </div>
     {:else if entries.length === 0}
-      <p class="text-muted-foreground px-3 py-2 wrap-anywhere">No entries for {view.word} in this preview.</p>
+      <p class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
+        No entries for {view.word} in this preview.
+      </p>
     {:else}
-      <div class="flex flex-col gap-2 px-3 py-2">
+      <div class="flex flex-col gap-2 px-2.5 py-2">
         <div class="relative flex flex-col gap-2">
           <EntryList
             {entries}
