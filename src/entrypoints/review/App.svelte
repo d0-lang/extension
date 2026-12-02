@@ -62,6 +62,12 @@
     tabbed = pointing ? null : event.target
   }
 
+  // Clicking the control that already has focus moves no focus, so it is let go here.
+  const onPointerDown = () => {
+    pointing = true
+    tabbed = null
+  }
+
   const onKeyDown = (event: KeyboardEvent) => {
     pointing = false
     const target = event.target as HTMLElement | null
@@ -120,7 +126,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeyDown} onpointerdowncapture={() => (pointing = true)} onfocusin={onFocusIn} />
+<svelte:window onkeydown={onKeyDown} onpointerdowncapture={onPointerDown} onfocusin={onFocusIn} />
 
 <div class="bg-background min-h-svh">
   <PageHeader class="max-w-6xl" />
