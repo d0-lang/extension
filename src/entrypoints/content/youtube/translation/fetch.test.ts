@@ -10,6 +10,8 @@ const from = (url: string): Track => ({
   asr: false,
   cues: [],
   fast: false,
+  long: false,
+  json3: { events: [] },
 })
 
 const BASE = "https://www.youtube.com/api/timedtext?v=XwI2ku2_7rU&signature=abc&pot=token&fmt=json3"

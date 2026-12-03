@@ -52,7 +52,7 @@ export type Source = {
   isOn: () => Promise<boolean>
   keys: ReadonlyArray<string>
   /** What shows now, or `undefined` when the extension's subtitles are not to show, leaving the site's own. */
-  frame: () => Frame | undefined
+  frame: (settings: SubtitleSettings) => Frame | undefined
 }
 
 /**
@@ -144,7 +144,7 @@ export const showSubtitles = (
   }
 
   const update = () => {
-    frame = on && isEnabled() ? source.frame() : undefined
+    frame = on && isEnabled() ? source.frame(settings) : undefined
     if (frame?.key !== undefined && frame.key !== key) {
       key = frame.key
       overlay?.resetPosition()

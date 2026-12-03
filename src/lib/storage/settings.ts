@@ -26,6 +26,8 @@ export type SubtitleSettings = {
   position: SubtitlePosition
   /** Whether the colours, italics and places subtitles come with show. */
   styles: boolean
+  /** Whether YouTube's auto captions fill the player's width, rather than about 42 letters a line. */
+  longLines: boolean
 }
 
 const empty = {
@@ -38,6 +40,7 @@ const empty = {
     calm: true,
     position: "bottom",
     styles: true,
+    longLines: false,
   } as SubtitleSettings,
   showIpa: true,
   theme: "system" as Theme,
@@ -73,11 +76,18 @@ export const SUBTITLE_KEYS = [
   "subtitleCalm",
   "subtitlePosition",
   "subtitleStyles",
+  "subtitleLongLines",
 ]
 
 export const getSubtitleSettings = async (): Promise<SubtitleSettings> => {
-  const { subtitlePrevious, subtitleSlide, subtitleCalm, subtitlePosition, subtitleStyles } =
-    await browser.storage.local.get(SUBTITLE_KEYS)
+  const {
+    subtitlePrevious,
+    subtitleSlide,
+    subtitleCalm,
+    subtitlePosition,
+    subtitleStyles,
+    subtitleLongLines,
+  } = await browser.storage.local.get(SUBTITLE_KEYS)
   return {
     previous: typeof subtitlePrevious === "boolean" ? subtitlePrevious : empty.subtitles.previous,
     slide: typeof subtitleSlide === "boolean" ? subtitleSlide : empty.subtitles.slide,
@@ -87,7 +97,12 @@ export const getSubtitleSettings = async (): Promise<SubtitleSettings> => {
         ? (subtitlePosition as SubtitlePosition)
         : empty.subtitles.position,
     styles: typeof subtitleStyles === "boolean" ? subtitleStyles : empty.subtitles.styles,
+    longLines: typeof subtitleLongLines === "boolean" ? subtitleLongLines : empty.subtitles.longLines,
   }
+}
+
+export const setSubtitleLongLines = async (subtitleLongLines: boolean): Promise<void> => {
+  await browser.storage.local.set({ subtitleLongLines })
 }
 
 export const setSubtitleStyles = async (subtitleStyles: boolean): Promise<void> => {
