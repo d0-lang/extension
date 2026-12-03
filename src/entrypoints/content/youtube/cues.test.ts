@@ -300,6 +300,11 @@ describe("cuesOf for auto captions without word timings", () => {
     expect(texts(cuesOf(json3, true, false))).toEqual(["Tak, tak.", "Dobrze."])
   })
 
+  it("leaves out a cue that only describes a sound", () => {
+    const json3 = creator(["(Helle Klänge)", 0, 2000], ["Künstliche Intelligenz (KI)", 2000, 4000])
+    expect(texts(cuesOf(json3, true, false))).toEqual(["Künstliche Intelligenz (KI)"])
+  })
+
   it("cuts at a new speaker in a wide script too", () => {
     const json3 = creator(["今日は\n>> はい", 0, 4000])
     expect(texts(cuesOf(json3, true, false))).toEqual(["今日は", "はい"])

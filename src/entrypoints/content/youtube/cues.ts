@@ -398,7 +398,8 @@ const withGuessedTimes = (json3: Json3): Json3 => {
       let offset = 0
       return {
         ...event,
-        segs: (text.trim() === "" ? [] : wordsOf(text)).map((utf8) => {
+        // An event that only describes a sound, like `(Helle Klänge)`, says nothing, as with YouTube's own cues.
+        segs: (text.trim() === "" || SOUND_ONLY.test(tidy(text)) ? [] : wordsOf(text)).map((utf8) => {
           const tOffsetMs = Math.round((offset / text.length) * spanMs)
           offset += utf8.length
           return { utf8, tOffsetMs, ...(SPEAKER.test(utf8) && { isSpeakerChange: 1 }) }
