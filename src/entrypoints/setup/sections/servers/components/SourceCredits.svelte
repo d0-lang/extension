@@ -7,7 +7,8 @@
   /** The pairs to name for `source`, none when it is used for every pair the server offers. */
   const usedFor = (source: CreditSource): Array<LanguagePair> => {
     const languages = source.languages ?? []
-    return offered.every((pair) => languages.includes(pair)) ? [] : languages
+    const covered = new Set(languages)
+    return offered.every((pair) => covered.has(pair)) ? [] : languages
   }
 
   /** Sources shown before folding the rest away. */
