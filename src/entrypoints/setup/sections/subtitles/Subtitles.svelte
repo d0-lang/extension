@@ -140,7 +140,8 @@
         <div class="flex flex-col gap-0.5">
           <Label for="subtitle-long-lines">Long lines</Label>
           <p class="text-muted-foreground text-sm">
-            YouTube's auto-generated subtitles fill the player's width, rather than about 42 letters a line.
+            Subtitles fill the player's width instead of keeping their own line breaks. A new speaker's line
+            still starts on its own.
           </p>
         </div>
         <Switch

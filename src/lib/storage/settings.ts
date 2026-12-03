@@ -26,7 +26,7 @@ export type SubtitleSettings = {
   position: SubtitlePosition
   /** Whether the colours, italics and places subtitles come with show. */
   styles: boolean
-  /** Whether YouTube's auto captions fill the player's width, rather than about 42 letters a line. */
+  /** Whether subtitles fill the player's width rather than keep their line breaks. YouTube's auto captions are also cut wider. */
   longLines: boolean
 }
 
