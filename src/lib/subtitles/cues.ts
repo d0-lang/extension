@@ -81,20 +81,20 @@ const endedAt = (cues: ReadonlyArray<Cue>, ms: number): number | undefined => {
   return high < 0 ? undefined : high
 }
 
-/** What shows while the cue at `index` does. */
-const shownOf = (cues: ReadonlyArray<Cue>, index: number, styled: boolean): Shown => {
+/** What shows while the cue at `index` does. `placed` is whether places show, which only styled cues have. */
+const shownOf = (cues: ReadonlyArray<Cue>, index: number, styled: boolean, placed = styled): Shown => {
   const { text, styles, ruby, place, startMs } = cues[index]!
   const before = cues[index - 1]
   const follows =
     before !== undefined &&
     startMs - before.endMs <= PREVIOUS_GAP_MS &&
-    (!styled || JSON.stringify(before.place) === JSON.stringify(place))
+    (!placed || JSON.stringify(before.place) === JSON.stringify(place))
   // Readings are what the words say, not how they look, so they show without the styles too.
   return {
     text,
     styles: styled ? styles : undefined,
     ruby,
-    place: styled ? place : undefined,
+    place: placed ? place : undefined,
     previous: follows
       ? { text: before.text, styles: styled ? before.styles : undefined, ruby: before.ruby }
       : undefined,
@@ -125,51 +125,18 @@ const showingAt = (cues: ReadonlyArray<Cue>, ms: number): { index: number; held:
 }
 
 /**
- * The lines of `translation` said while the cue that shows at `ms` in `cues` does, each overlapping it by at least half
- * of the shorter of the two. A translation cut into other pieces still lines up, without a sliver of the line next to it.
- * The translation's line before shows above, as the cue's does, and it is held while the cue is. `styled` is whether
- * the translation's styles show.
+ * What of `translation` shows at `ms`, on its own timing as `shownAt` would show it, so it is never more than its own
+ * lines. It keeps to its edge, so places neither show nor keep the line before from showing.
  */
 export const translationAt = (
-  cues: ReadonlyArray<Cue>,
   translation: ReadonlyArray<Cue>,
   ms: number,
   styled: boolean,
 ): Shown | undefined => {
-  const at = showingAt(cues, ms)
-  if (at === undefined) {
-    return undefined
-  }
-  const { startMs, endMs } = cues[at.index]!
-  const said: Array<number> = []
-  // Cues in order never overlap, so they end in order too.
-  const first = (endedAt(translation, startMs) ?? -1) + 1
-  for (let index = first; index < translation.length && translation[index]!.startMs < endMs; index++) {
-    const line = translation[index]!
-    const overlap = Math.min(endMs, line.endMs) - Math.max(startMs, line.startMs)
-    if (overlap * 2 >= Math.min(endMs - startMs, line.endMs - line.startMs)) {
-      said.push(index)
-    }
-  }
-  const [firstSaid] = said
-  if (firstSaid === undefined) {
-    return undefined
-  }
-  // Readings are what the words say, not how they look, so they show without the styles too.
-  const shown = ({ text, styles, ruby }: Styled): Styled => ({
-    text,
-    styles: styled ? styles : undefined,
-    ruby,
-  })
-  const before = translation[firstSaid - 1]
-  return {
-    ...shown(said.map((index): Styled => translation[index]!).reduce(joined)),
-    previous:
-      before !== undefined && translation[firstSaid]!.startMs - before.endMs <= PREVIOUS_GAP_MS
-        ? shown(before)
-        : undefined,
-    ...(at.held && { held: true }),
-  }
+  const at = showingAt(translation, ms)
+  return at === undefined
+    ? undefined
+    : { ...shownOf(translation, at.index, styled, false), ...(at.held && { held: true }) }
 }
 
 /** `first` and `then` as one text, a line apart, with their styles and readings. */

@@ -166,9 +166,7 @@ export const showSubtitles = (
     }
     const ms = video.currentTime * 1000 - shiftMs
     const hint =
-      hidden || translation === undefined
-        ? undefined
-        : translationAt(track.cues, translation.cues, ms, settings.styles)
+      hidden || translation === undefined ? undefined : translationAt(translation.cues, ms, settings.styles)
     overlay.show(
       hidden ? undefined : shownAt(track.cues, ms, settings.styles),
       track.lang,
