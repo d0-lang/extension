@@ -280,7 +280,7 @@
               {/if}
               {#if row.sources.length > 0}
                 <div class="text-sm">
-                  <SourceCredits sources={row.sources} />
+                  <SourceCredits sources={row.sources} offered={row.offered} />
                 </div>
               {/if}
             </ContextMenuTrigger>

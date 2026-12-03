@@ -7,6 +7,8 @@ export type ServerRow = {
   name: string
   /** Mapped to this server, offered or not. */
   languages: Array<string>
+  /** Every pair the server lists, mapped or not. */
+  offered: Array<string>
   /** Mapped languages the server stopped listing. Lookups skip them. */
   unoffered: Array<string>
   issue: ServerIssue["kind"] | undefined

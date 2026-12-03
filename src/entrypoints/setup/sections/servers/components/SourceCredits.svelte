@@ -1,8 +1,14 @@
 <script lang="ts">
-  import type { CreditSource } from "$lib/storage"
-  import { pairName } from "$lib/languages"
+  import type { CreditSource, LanguagePair } from "$lib/storage"
+  import { pairsByTarget } from "../languages"
 
-  let { sources }: { sources: Array<CreditSource> } = $props()
+  let { sources, offered }: { sources: Array<CreditSource>; offered: ReadonlyArray<LanguagePair> } = $props()
+
+  /** The pairs to name for `source`, none when it is used for every pair the server offers. */
+  const usedFor = (source: CreditSource): Array<LanguagePair> => {
+    const languages = source.languages ?? []
+    return offered.every((pair) => languages.includes(pair)) ? [] : languages
+  }
 
   /** Sources shown before folding the rest away. */
   const FOLDED_SOURCES = 3
@@ -25,9 +31,7 @@
             href={source.licenseUrl}
             target="_blank"
             rel="noreferrer">{source.license}</a
-          >{/if}{/if}.{#if source.languages !== undefined}{" "}Used for {source.languages
-          .map(pairName)
-          .join(", ")}.{/if}
+          >{/if}{/if}.{#if usedFor(source).length > 0}{" "}Used for {pairsByTarget(usedFor(source))}.{/if}
     </li>
   {/each}
   {#if folds}
