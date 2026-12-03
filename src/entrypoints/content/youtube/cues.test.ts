@@ -300,6 +300,16 @@ describe("cuesOf for auto captions without word timings", () => {
     expect(texts(cuesOf(json3, true, false))).toEqual(["Tak, tak.", "Dobrze."])
   })
 
+  it("cuts at a new speaker in a wide script too", () => {
+    const json3 = creator(["今日は\n>> はい", 0, 4000])
+    expect(texts(cuesOf(json3, true, false))).toEqual(["今日は", "はい"])
+  })
+
+  it("drops a sound with spaces in it whole", () => {
+    const json3 = creator(["Ala [ __ ] ma kota", 0, 4000], ["[Muzyka]", 4000, 6000])
+    expect(texts(cuesOf(json3, true, false))).toEqual(["Ala ma kota"])
+  })
+
   it("splits a wide script into its words", () => {
     const json3 = creator(["今日はいい天気ですね。明日は雨が降るそうです。週末は晴れるといいですね", 0, 6000])
     for (const { text } of cuesOf(json3, true, false)) {

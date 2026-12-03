@@ -363,17 +363,19 @@ const timed = (json3: Json3): boolean =>
 const wordsOf = (text: string): Array<string> =>
   text.split(/(?<=\s)(?<!>>\s*)(?=\S)/u).flatMap((piece) =>
     WIDE.test(piece)
-      ? Array.from(SEGMENTER.segment(piece), ({ segment, isWordLike }) => ({ segment, isWordLike })).reduce<
-          Array<string>
-        >((words, { segment, isWordLike }) => {
-          // Punctuation and spaces go with the word before.
-          if (isWordLike !== true && words.length > 0) {
-            words[words.length - 1] += segment
-          } else {
-            words.push(segment)
-          }
-          return words
-        }, [])
+      ? Array.from(SEGMENTER.segment(piece))
+          .reduce<Array<{ text: string; word: boolean }>>((words, { segment, isWordLike }) => {
+            const last = words.at(-1)
+            // Punctuation and spaces go with the word before, and what comes before a first word, like `>>`, with it.
+            if (last !== undefined && (isWordLike !== true || !last.word)) {
+              last.text += segment
+              last.word ||= isWordLike === true
+            } else {
+              words.push({ text: segment, word: isWordLike === true })
+            }
+            return words
+          }, [])
+          .map(({ text: word }) => word)
       : [piece],
   )
 
@@ -386,13 +388,17 @@ const withGuessedTimes = (json3: Json3): Json3 => {
   return {
     ...json3,
     events: events.map((event, index) => {
-      const text = (event.segs ?? []).map(({ utf8 }) => utf8).join("")
+      // A sound like `[ __ ]` goes whole, before its brackets are split apart.
+      const text = (event.segs ?? [])
+        .map(({ utf8 }) => utf8)
+        .join("")
+        .replace(SOUND, "")
       const next = events[index + 1]?.tStartMs ?? Infinity
       const spanMs = Math.max(0, Math.min(event.dDurationMs, next - event.tStartMs))
       let offset = 0
       return {
         ...event,
-        segs: wordsOf(text).map((utf8) => {
+        segs: (text.trim() === "" ? [] : wordsOf(text)).map((utf8) => {
           const tOffsetMs = Math.round((offset / text.length) * spanMs)
           offset += utf8.length
           return { utf8, tOffsetMs, ...(SPEAKER.test(utf8) && { isSpeakerChange: 1 }) }
