@@ -301,7 +301,11 @@ describe("cuesOf for auto captions without word timings", () => {
   })
 
   it("leaves out a cue that only describes a sound", () => {
-    const json3 = creator(["(Helle Klänge)", 0, 2000], ["Künstliche Intelligenz (KI)", 2000, 4000])
+    const json3 = creator(
+      ["(Helle Klänge)", 0, 1000],
+      [">> (Applaus)", 1000, 2000],
+      ["Künstliche Intelligenz (KI)", 2000, 4000],
+    )
     expect(texts(cuesOf(json3, true, false))).toEqual(["Künstliche Intelligenz (KI)"])
   })
 

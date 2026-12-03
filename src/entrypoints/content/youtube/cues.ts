@@ -379,6 +379,17 @@ const wordsOf = (text: string): Array<string> =>
       : [piece],
   )
 
+/** Whether `text` only describes a sound, once the speaker markers its lines start with are gone. */
+const soundOnly = (text: string): boolean =>
+  SOUND_ONLY.test(
+    tidy(
+      text
+        .split("\n")
+        .map((line) => line.replace(SPEAKER, "$1"))
+        .join(" "),
+    ),
+  )
+
 /**
  * Untimed auto captions with a time guessed for each word, from where it sits in its event's text. An event's words
  * are spread over the time until the next event starts.
@@ -399,7 +410,7 @@ const withGuessedTimes = (json3: Json3): Json3 => {
       return {
         ...event,
         // An event that only describes a sound, like `(Helle Klänge)`, says nothing, as with YouTube's own cues.
-        segs: (text.trim() === "" || SOUND_ONLY.test(tidy(text)) ? [] : wordsOf(text)).map((utf8) => {
+        segs: (text.trim() === "" || soundOnly(text) ? [] : wordsOf(text)).map((utf8) => {
           const tOffsetMs = Math.round((offset / text.length) * spanMs)
           offset += utf8.length
           return { utf8, tOffsetMs, ...(SPEAKER.test(utf8) && { isSpeakerChange: 1 }) }
