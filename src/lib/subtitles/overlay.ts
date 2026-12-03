@@ -14,7 +14,7 @@ import css from "./overlay.css?inline"
 
 const STYLE_ID = "dadict-captions-style"
 
-/** Of the height of the 16:9 picture the player fits, like YouTube's own captions. */
+/** Of the player's height, like YouTube's own captions. */
 const SIZE_RATIO = 0.045
 const MIN_SIZE_PX = 14
 const MAX_SIZE_PX = 44
@@ -318,10 +318,7 @@ export const createOverlay = (
   }
 
   const resize = new ResizeObserver(() => {
-    // Sized by the 16:9 picture the player fits, so a taller player, like a 16:10 screen in fullscreen, does not make
-    // the text bigger than its lines are wide.
-    const height = Math.min(player.clientHeight, (player.clientWidth * 9) / 16)
-    const size = Math.min(MAX_SIZE_PX, Math.max(MIN_SIZE_PX, height * SIZE_RATIO))
+    const size = Math.min(MAX_SIZE_PX, Math.max(MIN_SIZE_PX, player.clientHeight * SIZE_RATIO))
     setProperty("--dadict-caption-size", `${size}px`)
     clearBars(true)
     place()
