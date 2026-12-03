@@ -1,4 +1,5 @@
 /** Undoes the languages YouTube picks from the viewer's own: dubbed audio, and subtitles in a language the video is not spoken in. */
+import { baseLanguage } from "$lib/captions"
 
 /** An audio track as the player API gives it. Its details sit under a key the player's build renames, so they are found by shape. */
 export type AudioTrack = { id: string }
@@ -18,8 +19,6 @@ type Player = HTMLElement & {
 
 /** For what no event tells of, like captions coming on. Cheap enough to run on every YouTube page. */
 const CHECK_MS = 1000
-
-const baseLanguage = (code: string): string => code.split(/[-_.]/u)[0]!.toLowerCase()
 
 const detailsOf = (track: AudioTrack): AudioDetails | undefined =>
   Object.values(track as Record<string, unknown>).find(

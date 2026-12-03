@@ -89,65 +89,40 @@ describe("shownAt", () => {
 })
 
 describe("translationAt", () => {
-  const cues = [cue("Raz", 0, 1000), cue("Dwa", 1000, 2000), cue("Trzy", 5000, 6000)]
-
-  it("shows the line said with the cue, cut the same", () => {
-    const translation = [cue("One", 0, 1000), cue("Two", 1000, 2000), cue("Three", 5000, 6000)]
-    expect(translationAt(cues, translation, 1500, true)?.text).toBe("Two")
-    expect(translationAt(cues, translation, 5000, true)?.text).toBe("Three")
-  })
-
-  it("shows a longer line for each cue it covers", () => {
-    const translation = [cue("One, two", 0, 2000)]
-    expect(translationAt(cues, translation, 500, true)?.text).toBe("One, two")
-    expect(translationAt(cues, translation, 1500, true)?.text).toBe("One, two")
-  })
-
-  it("shows every shorter line inside the cue", () => {
-    const translation = [cue("Th-", 5000, 5400), cue("-ree", 5400, 6000)]
-    expect(translationAt(cues, translation, 5100, true)?.text).toBe("Th-\n-ree")
-  })
-
-  it("leaves out a line that only reaches into the cue", () => {
+  it("shows each line on its own timing, however the subtitles are cut", () => {
     const translation = [cue("One", 0, 1200), cue("Two", 1200, 2000)]
-    expect(translationAt(cues, translation, 1500, true)?.text).toBe("Two")
-    expect(translationAt(cues, translation, 500, true)?.text).toBe("One")
+    expect(translationAt(translation, 500, true)?.text).toBe("One")
+    expect(translationAt(translation, 1500, true)?.text).toBe("Two")
   })
 
   it("shows the translation's line before above, unless it ended long before", () => {
-    const translation = [cue("One", 0, 1000), cue("Two", 1000, 2000), cue("Three", 4900, 6000)]
-    expect(translationAt(cues, translation, 1500, true)?.previous).toEqual({ text: "One" })
-    expect(translationAt(cues, translation, 5500, true)?.previous).toEqual({ text: "Two" })
-    expect(
-      translationAt(cues, [cue("One", 0, 500), cue("Two", 4000, 6000)], 5500, true)?.previous,
-    ).toBeUndefined()
-  })
-
-  it("puts a line that only reaches into the cue above it", () => {
-    const translation = [cue("One", 0, 1200), cue("Two", 1200, 2000)]
-    expect(translationAt(cues, translation, 1500, true)?.previous).toEqual({ text: "One" })
-  })
-
-  it("keeps each line's styles, or only the readings with the styles off", () => {
-    const translation: Array<Cue> = [
-      { startMs: 5000, endMs: 5400, text: "Th-", styles: [{ from: 0, to: 3, italic: true }] },
-      { startMs: 5400, endMs: 6000, text: "-ree", styles: [{ from: 0, to: 4, color: "#ffff00" }] },
-    ]
-    expect(translationAt(cues, translation, 5100, true)).toMatchObject({
-      text: "Th-\n-ree",
-      styles: [
-        { from: 0, to: 3, italic: true },
-        { from: 4, to: 8, color: "#ffff00" },
-      ],
+    expect(translationAt([cue("One", 0, 1000), cue("Two", 1000, 2000)], 1500, true)?.previous).toEqual({
+      text: "One",
     })
-    expect(translationAt(cues, translation, 5100, false)?.styles).toBeUndefined()
+    expect(translationAt([cue("One", 0, 500), cue("Two", 4000, 6000)], 5500, true)?.previous).toBeUndefined()
   })
 
-  it("stays with the cue held in the silence after it, and shows nothing without one", () => {
+  it("keeps the styles, or only the readings with the styles off", () => {
+    const translation: Array<Cue> = [
+      { startMs: 5000, endMs: 6000, text: "Three", styles: [{ from: 0, to: 5, italic: true }] },
+    ]
+    expect(translationAt(translation, 5100, true)?.styles).toEqual([{ from: 0, to: 5, italic: true }])
+    expect(translationAt(translation, 5100, false)?.styles).toBeUndefined()
+  })
+
+  it("leaves out places, and shows the line before from another place", () => {
+    const translation: Array<Cue> = [
+      { startMs: 0, endMs: 1000, text: "One", place: { anchor: 7, x: 50, y: 10 } },
+      { startMs: 1000, endMs: 2000, text: "Two", place: { anchor: 1, x: 50, y: 90 } },
+    ]
+    expect(translationAt(translation, 1500, true)).toEqual({ text: "Two", previous: { text: "One" } })
+  })
+
+  it("is held in the silence after a line, and shows nothing long after", () => {
     const translation = [cue("Two", 1000, 2000)]
-    expect(translationAt(cues, translation, 3000, true)).toMatchObject({ text: "Two", held: true })
-    expect(translationAt(cues, translation, 500, true)).toBeUndefined()
-    expect(translationAt(cues, translation, 9000, true)).toBeUndefined()
+    expect(translationAt(translation, 3000, true)).toMatchObject({ text: "Two", held: true })
+    expect(translationAt(translation, 500, true)).toBeUndefined()
+    expect(translationAt(translation, 9000, true)).toBeUndefined()
   })
 })
 

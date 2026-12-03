@@ -8,6 +8,8 @@ import { parseJson3 } from "./json3"
 
 export type Track = {
   videoId: string
+  /** The request it came from, whose token also gets the creator's other tracks. */
+  url: string
   /** What the cues are in. For a translation, the language YouTube translated into. */
   lang: string
   /** The track's own language, when YouTube machine-translated it. */
@@ -43,6 +45,7 @@ export const trackOf = ({ url, body }: Timedtext): Track | undefined => {
   const cues = cuesOf(json3, asr)
   return {
     videoId,
+    url,
     lang: tlang ?? lang,
     translatedFrom: tlang === undefined ? undefined : lang,
     asr,
