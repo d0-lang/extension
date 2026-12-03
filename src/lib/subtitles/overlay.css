@@ -9,10 +9,10 @@
   z-index: 40;
   width: max-content;
   /*
-   * 95% of a 16:9 player's width, in the text's own size (`overlay.ts`), so a cue wraps the same in a window and in
+   * 90% of a 16:9 player's width, in the text's own size (`overlay.ts`), so a cue wraps the same in a window and in
    * fullscreen. Only a player small enough to hit the smallest text size wraps sooner.
    */
-  max-width: min(95%, 37.5em);
+  max-width: min(90%, 35.5em);
   transform: translateX(-50%);
   /* Only the text takes clicks, so the gaps around it still reach the video. */
   pointer-events: none;
@@ -43,7 +43,7 @@
   z-index: 40;
   width: max-content;
   /* Wraps as the subtitles do. */
-  max-width: min(95%, 37.5em);
+  max-width: min(90%, 35.5em);
   transform: translateX(-50%);
   pointer-events: none;
   text-align: center;
