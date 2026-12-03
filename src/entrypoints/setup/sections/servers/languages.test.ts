@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { groupByTarget, pairMatches, sourceName } from "./languages"
+import { groupByTarget, pairMatches, pairsByTarget, sourceName } from "./languages"
 
 describe("groupByTarget", () => {
   it("groups by the target and sorts both by name", () => {
@@ -7,6 +7,16 @@ describe("groupByTarget", () => {
       { into: "English", pairs: ["de_en", "ru_en", "uk_en"] },
       { into: "German", pairs: ["en_de"] },
     ])
+  })
+})
+
+describe("pairsByTarget", () => {
+  it("names each target once", () => {
+    expect(pairsByTarget(["ru_en", "de_en", "uk_en"])).toBe("German, Russian, and Ukrainian → English")
+  })
+
+  it("keeps the groups apart", () => {
+    expect(pairsByTarget(["de_en", "en_de"])).toBe("German → English; English → German")
   })
 })
 

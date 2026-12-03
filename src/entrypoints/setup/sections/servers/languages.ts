@@ -23,6 +23,17 @@ export const groupByTarget = (
     .map(([into, grouped]) => ({ into, pairs: grouped.sort((a, b) => byName(sourceName(a), sourceName(b))) }))
 }
 
+const andList = new Intl.ListFormat("en", { type: "conjunction" })
+
+/**
+ * Pairs with each target named once, groups apart: "German and Russian → English; English → German".
+ * The words around it are English, so the list is joined in English.
+ */
+export const pairsByTarget = (pairs: ReadonlyArray<LanguagePair>): string =>
+  groupByTarget(pairs)
+    .map(({ into, pairs: grouped }) => `${andList.format(grouped.map(sourceName))} → ${into}`)
+    .join("; ")
+
 /** Whether `query` is in either language's name or in the code, ignoring case. */
 export const pairMatches = (pair: LanguagePair, query: string): boolean => {
   const needle = query.trim().toLocaleLowerCase()

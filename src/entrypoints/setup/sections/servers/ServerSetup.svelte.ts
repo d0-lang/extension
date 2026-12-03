@@ -124,6 +124,7 @@ export class ServerSetup {
         url: server.url,
         name: server.name,
         languages,
+        offered: server.languages,
         unoffered: languages.filter((lang) => !server.languages.includes(lang)),
         issue: issues[server.url]?.kind,
         testing: server.legal === null,

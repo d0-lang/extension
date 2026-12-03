@@ -363,7 +363,7 @@
       {#if sources.length > 0}
         <div class="flex flex-col gap-1">
           <p class="font-medium">Sources</p>
-          <SourceCredits {sources} />
+          <SourceCredits {sources} offered={languages} />
         </div>
       {/if}
 
