@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BoundRoute } from "$lib/dict/lookup"
   import { pairName } from "$lib/languages"
+  import { WHEEL_LINE_PX } from "../page/hold"
 
   /** `shown` is the key of the route in use. `pick` gets the key of the one picked. */
   let {
@@ -66,25 +67,97 @@
     }
   })
 
-  /** Lets a mouse wheel scroll the bar sideways. Svelte's `onwheel` is passive, so it could not keep the page still. */
+  /**
+   * Lets a mouse wheel scroll the bar sideways, and a sideways swipe while Alt is held, which the page's hold leaves to
+   * it. Svelte's `onwheel` is passive, so it could not keep the page still.
+   */
   const wheelScrolls = (target: HTMLElement) => {
     const onWheel = (event: WheelEvent) => {
-      if (target.scrollWidth > target.clientWidth && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-        event.preventDefault()
-        target.scrollLeft += event.deltaY
+      const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      // Without Alt a sideways swipe scrolls the bar by itself, and more smoothly.
+      if (target.scrollWidth <= target.clientWidth || (sideways && !event.altKey)) {
+        return
       }
+      // Alt + wheel goes through history in Firefox.
+      event.preventDefault()
+      // Firefox can count a mouse wheel in lines.
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? WHEEL_LINE_PX
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? target.clientWidth
+            : 1
+      target.scrollLeft += (sideways ? event.deltaX : event.deltaY) * unit
     }
     target.addEventListener("wheel", onWheel, { passive: false })
     return () => target.removeEventListener("wheel", onWheel)
   }
+
+  /** A mouse drag farther than this scrolls the bar instead of picking the language it started on. */
+  const DRAG_PX = 4
+
+  /** Lets a mouse drag the bar sideways. A finger scrolls it by itself. */
+  const dragScrolls = (target: HTMLElement) => {
+    let drag: { pointer: number; x: number; left: number; moved: boolean } | undefined
+    /** Set when the press that just ended dragged, so its click picks nothing. */
+    let dragged = false
+    const onDown = (event: PointerEvent) => {
+      dragged = false
+      if (event.pointerType === "mouse" && event.button === 0 && target.scrollWidth > target.clientWidth) {
+        drag = { pointer: event.pointerId, x: event.clientX, left: target.scrollLeft, moved: false }
+      }
+    }
+    const onMove = (event: PointerEvent) => {
+      if (drag?.pointer !== event.pointerId) {
+        return
+      }
+      const by = event.clientX - drag.x
+      if (!drag.moved && Math.abs(by) < DRAG_PX) {
+        return
+      }
+      if (!drag.moved) {
+        drag.moved = true
+        // So the drag goes on once the cursor leaves the bar.
+        target.setPointerCapture(event.pointerId)
+      }
+      target.scrollLeft = drag.left - by
+    }
+    const onUp = (event: PointerEvent) => {
+      if (drag?.pointer === event.pointerId) {
+        dragged = drag.moved
+        drag = undefined
+      }
+    }
+    const onClick = (event: MouseEvent) => {
+      if (dragged) {
+        event.stopPropagation()
+        event.preventDefault()
+        dragged = false
+      }
+    }
+    target.addEventListener("pointerdown", onDown)
+    target.addEventListener("pointermove", onMove)
+    target.addEventListener("pointerup", onUp)
+    target.addEventListener("pointercancel", onUp)
+    target.addEventListener("click", onClick, { capture: true })
+    return () => {
+      target.removeEventListener("pointerdown", onDown)
+      target.removeEventListener("pointermove", onMove)
+      target.removeEventListener("pointerup", onUp)
+      target.removeEventListener("pointercancel", onUp)
+      target.removeEventListener("click", onClick, { capture: true })
+    }
+  }
 </script>
 
-<div class="mt-auto flex shrink-0 items-center gap-2 border-t p-2">
+<div class="mt-auto flex shrink-0 items-center gap-2 border-t p-2 select-none">
   <div
     bind:this={strip}
     {@attach wheelScrolls}
+    {@attach dragScrolls}
+    data-popover-sideways
     class={[
-      "flex min-w-0 flex-1 justify-center-safe gap-1 overflow-x-auto [scrollbar-width:none]",
+      "flex min-w-0 flex-1 justify-center-safe gap-1 overflow-x-auto [scrollbar-width:thin]",
       more.start && more.end
         ? "mask-x-from-[calc(100%-2rem)] mask-x-to-100%"
         : more.start

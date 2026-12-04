@@ -157,6 +157,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     wordAt: (x, y) => wordAt(x, y, session.locale()),
     isOverPopover: popover.isAt,
     popoverScroller: popover.scroller,
+    popoverSideways: popover.sideways,
     show: ({ word, anchor, element, range }) =>
       void open(word, anchor, element, range, sentenceAround(range, word, session.locale())),
     close: popover.close,
