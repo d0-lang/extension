@@ -322,14 +322,22 @@
     history = history.slice(0, -1)
   }
 
+  /** Counts the switches, so only the last one picked replaces the view. */
+  let switches = 0
+
+  /** The shown reply stays until the new one is in, so the popover does not flash "Looking up…" in between. */
   const switchLanguage = (target: string) => {
     footerLanguage = target
-    tab = undefined
-    view = {
-      ...view,
-      reply: search?.(target, view.word),
-      scrollTop: undefined,
-    }
+    const from = view
+    const reply = search?.(target, from.word)
+    const switch_ = ++switches
+    void reply?.then(() => {
+      // Dropped once another switch, a followed link or Back has replaced the view.
+      if (switch_ === switches && view === from) {
+        tab = undefined
+        view = { ...from, reply, scrollTop: undefined }
+      }
+    })
   }
 
   // Only while this view is up, since a replaced view's reply can land after the new one's.

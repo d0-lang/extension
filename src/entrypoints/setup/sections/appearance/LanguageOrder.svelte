@@ -137,7 +137,7 @@
     </div>
     <ol
       bind:this={list}
-      class="relative flex flex-col gap-1"
+      class="relative flex flex-col gap-1.5"
       aria-label="Language order"
       onpointermove={onPointerMove}
       onpointerup={endDrag}
@@ -151,7 +151,7 @@
           animate:flip={{ duration: dragged ? 0 : FLIP_MS }}
           style:transform={dragged ? `translateY(${drag?.lift ?? 0}px)` : undefined}
           class={[
-            "bg-background flex items-center gap-2 rounded-md border p-1 text-sm",
+            "bg-background flex items-center gap-2 rounded-md border py-1.5 pr-2 pl-1 text-sm",
             dragged ? "border-ring relative z-10 shadow-md" : "transition-transform",
           ]}
         >
@@ -170,7 +170,7 @@
             <GripVerticalIcon class="size-4" />
           </button>
           {#if route !== undefined}
-            <span class="flex min-w-0 flex-1 flex-col">
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
               <span class="truncate">{pairName(route.lang)}</span>
               {#if shared.has(route.lang) || paused.includes(code)}
                 <span class="text-muted-foreground truncate text-xs">
