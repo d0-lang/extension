@@ -75,6 +75,10 @@
 
 <section class="flex flex-col gap-5">
   <SectionTitle title="Subtitles" />
+  <p class="text-muted-foreground text-sm">
+    Subtitles work on YouTube and the other
+    <a href="#integrations" class="text-foreground underline underline-offset-2">integrations</a>.
+  </p>
   <!-- The preview's column is as wide as the popover preview's, so the settings get the rest. -->
   <div class="grid items-start gap-5 @min-[48rem]:grid-cols-[minmax(0,1fr)_minmax(0,21.25rem)]">
     <div class={["flex flex-col divide-y rounded-lg border", !loaded && "invisible"]}>
