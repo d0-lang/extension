@@ -106,7 +106,7 @@
         Open any page in a language you added and do the same. This ticks itself off on your first lookup.
       </p>
     </Step>
-    <Step title="Check these out:" done={done[3] === true} current={current === 3}>
+    <Step title="Customize" done={done[3] === true} current={current === 3}>
       <div class="grid gap-2 @min-[28rem]:grid-cols-2">
         <SettingsTile href="#appearance" label="Appearance" icon={PaletteIcon}>
           <PopoverSketch />
@@ -135,7 +135,7 @@
     Also worth a try: <a href="#anki" class="text-foreground underline underline-offset-2"
       >keep words for Anki</a
     >
-    with <Keycap>Q</Keycap>, and click a subtitle word on YouTube.
+    with <Keycap>Q</Keycap>.
   </p>
 </section>
 
