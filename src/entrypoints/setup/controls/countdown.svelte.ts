@@ -1,4 +1,4 @@
-/** The protocol locks the identity and testing-server warnings for 5 seconds. */
+/** The protocol locks the identity and testing-server warnings for 5 seconds. Anki's unencrypted key warning matches. */
 export const WARNING_LOCK_SECONDS = 5
 
 /** Seconds left before a locked warning can be accepted. */

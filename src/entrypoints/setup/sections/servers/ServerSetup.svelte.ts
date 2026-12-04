@@ -18,7 +18,7 @@ import {
   type ServerByLang,
   type Servers,
 } from "$lib/storage"
-import { Countdown } from "./countdown.svelte"
+import { Countdown } from "../../controls/countdown.svelte"
 import { PUBLIC_SERVER } from "./public-server"
 import type { DialogState, ServerRow } from "./types"
 

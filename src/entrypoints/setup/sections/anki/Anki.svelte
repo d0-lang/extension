@@ -3,6 +3,8 @@
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert"
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check"
   import LoaderIcon from "@lucide/svelte/icons/loader-circle"
+  import LockOpenIcon from "@lucide/svelte/icons/lock-open"
+  import { Alert, AlertTitle } from "$lib/components/ui/alert"
   import { Button } from "$lib/components/ui/button"
   import { Input } from "$lib/components/ui/input"
   import { Label } from "$lib/components/ui/label"
@@ -14,17 +16,21 @@
     isSeedKey,
     getAnkiDecks,
     getAnkiEnabled,
+    getAnkiTarget,
     getSeeds,
     getLanguageOrder,
     getServerByLang,
     routesOf,
     setAnkiDeck,
     setAnkiEnabled,
+    setAnkiUrl,
     type AnkiDecks,
     type SourceLanguage,
   } from "$lib/storage"
+  import { Countdown } from "../../controls/countdown.svelte"
   import SectionTitle from "../../layout/SectionTitle.svelte"
-  import { ankiErrorText } from "$lib/anki/connect"
+  import { ankiErrorText, DEFAULT_ANKI_URL } from "$lib/anki/connect"
+  import { ankiAddress, isPlainRemote } from "./address"
   import { AnkiConnection } from "./connection.svelte"
   import DeckPicker from "./DeckPicker.svelte"
   import { sourceLanguages } from "$lib/languages"
@@ -37,12 +43,40 @@
   let languages = $state.raw<Array<SourceLanguage>>([])
   let keptCount = $state(0)
   let key = $state("")
+  /** The address as typed, and the one stored, which Anki is asked at. */
+  let address = $state("")
+  let savedAddress = $state<string>()
+  let addressInvalid = $state(false)
+  /** An address typed but not yet saved. What Anki said is about the saved one, so it hides meanwhile. */
+  const editing = $derived(savedAddress !== undefined && address !== savedAddress)
+  /** The address asking for a key it would get unencrypted. The key box stays locked a moment, so this is read. */
+  const keyInClear = $derived(
+    connection.status.kind === "key" && isPlainRemote(connection.status.url)
+      ? connection.status.url
+      : undefined,
+  )
+  const keyLock = new Countdown()
+  /** The address the key box is for. A key typed for one is not meant for the next. */
+  const askedBy = $derived(connection.status.kind === "key" ? connection.status.url : undefined)
+
+  $effect(() => {
+    void askedBy
+    key = ""
+  })
+
+  $effect(() => {
+    if (keyInClear !== undefined) {
+      keyLock.start()
+    }
+    return keyLock.stop
+  })
 
   const decks = $derived(connection.status.kind === "connected" ? connection.status.decks : [])
 
   const load = async () => {
-    const [on, picked, serverByLang, order, seeds] = await Promise.all([
+    const [on, target, picked, serverByLang, order, seeds] = await Promise.all([
       getAnkiEnabled(),
+      getAnkiTarget(),
       getAnkiDecks(),
       getServerByLang(),
       getLanguageOrder(),
@@ -52,11 +86,18 @@
     keptCount = seeds.length
     chosen = picked
     languages = sourceLanguages(routesOf(serverByLang), order)
+    if (target.url !== savedAddress) {
+      // Leaves alone an address still being typed here.
+      if (address === (savedAddress ?? "")) {
+        address = target.url
+      }
+      savedAddress = target.url
+      void connection.check()
+    }
   }
 
   onMount(() => {
     void load()
-    void connection.check()
     // Another settings tab, or binding a server, changes what is listed.
     const keys = [...ANKI_KEYS, "serverByLang", "languageOrder"]
     const onChanged = (changes: Record<string, unknown>, area: string) => {
@@ -71,6 +112,26 @@
   const toggle = async (checked: boolean) => {
     enabled = checked
     await setAnkiEnabled(checked)
+  }
+
+  const saveAddress = async () => {
+    const url = ankiAddress(address)
+    addressInvalid = url === undefined
+    if (url === undefined) {
+      return
+    }
+    address = url
+    if (url === savedAddress) {
+      return
+    }
+    savedAddress = url
+    await setAnkiUrl(url === DEFAULT_ANKI_URL ? undefined : url)
+    await connection.connect()
+  }
+
+  const submitAddress = (event: SubmitEvent) => {
+    event.preventDefault()
+    void saveAddress()
   }
 
   const submitKey = (event: SubmitEvent) => {
@@ -102,9 +163,34 @@
         onCheckedChange={(checked) => void toggle(checked)}
       />
     </div>
+    <form class="flex flex-col gap-3 p-4" onsubmit={submitAddress}>
+      <div class="flex flex-col gap-0.5">
+        <Label for="anki-address">Address</Label>
+        <p class="text-muted-foreground text-sm">Change it if Anki runs on another port or computer.</p>
+      </div>
+      <Input
+        id="anki-address"
+        bind:value={address}
+        inputmode="url"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder={DEFAULT_ANKI_URL}
+        aria-invalid={addressInvalid || undefined}
+        aria-describedby={addressInvalid ? "anki-address-error" : undefined}
+        onchange={() => void saveAddress()}
+        oninput={() => (addressInvalid = false)}
+      />
+      {#if addressInvalid}
+        <p id="anki-address-error" class="text-destructive text-sm">
+          Not an address. Type one like {DEFAULT_ANKI_URL}.
+        </p>
+      {/if}
+    </form>
     <div class="flex flex-col gap-3 p-4">
       <div class="flex items-center gap-3" role="status">
-        {#if connection.status.kind === "checking"}
+        {#if editing}
+          <p class="text-muted-foreground flex-1 text-sm">Connect to use this address.</p>
+        {:else if connection.status.kind === "checking"}
           <LoaderIcon class="text-muted-foreground size-4 shrink-0 animate-spin" />
           <p class="text-muted-foreground flex-1 text-sm">Looking for Anki…</p>
         {:else if connection.status.kind === "connected"}
@@ -114,11 +200,13 @@
           <CircleAlertIcon class="text-destructive size-4 shrink-0" />
           <p class="flex-1 text-sm">
             {connection.status.kind === "key"
-              ? "AnkiConnect asks for its API key. Find it under Tools → Add-ons → AnkiConnect → Config."
+              ? "AnkiConnect asks for its API key."
               : ankiErrorText(connection.status.error)}
           </p>
         {/if}
-        {#if connection.status.kind !== "key"}
+        {#if editing}
+          <Button variant="outline" size="sm" onclick={() => void saveAddress()}>Connect</Button>
+        {:else if connection.status.kind !== "key"}
           <Button
             variant="outline"
             size="sm"
@@ -129,10 +217,24 @@
           </Button>
         {/if}
       </div>
-      {#if connection.status.kind === "key"}
+      {#if connection.status.kind === "key" && !editing}
+        {#if keyInClear !== undefined}
+          <Alert variant="warning">
+            <LockOpenIcon />
+            <AlertTitle>The API key goes to this address unencrypted.</AlertTitle>
+          </Alert>
+        {/if}
         <form class="flex gap-2" onsubmit={submitKey}>
-          <Input bind:value={key} type="password" placeholder="API key" aria-label="AnkiConnect API key" />
-          <Button type="submit" variant="outline" disabled={connection.busy}>Connect</Button>
+          <Input
+            bind:value={key}
+            type="password"
+            placeholder="API key"
+            aria-label="AnkiConnect API key"
+            disabled={keyLock.locked}
+          />
+          <Button type="submit" variant="outline" disabled={connection.busy || keyLock.locked}>
+            Connect{keyLock.locked ? ` (${keyLock.seconds})` : ""}
+          </Button>
         </form>
       {/if}
     </div>

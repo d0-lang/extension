@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { onMount } from "svelte"
+  import { onMount, type Component } from "svelte"
   import BanIcon from "@lucide/svelte/icons/ban"
   import BugIcon from "@lucide/svelte/icons/bug"
   import CaptionsIcon from "@lucide/svelte/icons/captions"
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right"
-  import GraduationCapIcon from "@lucide/svelte/icons/graduation-cap"
   import KeyboardIcon from "@lucide/svelte/icons/keyboard"
   import PaletteIcon from "@lucide/svelte/icons/palette"
   import PlugIcon from "@lucide/svelte/icons/plug"
   import ServerIcon from "@lucide/svelte/icons/server"
   import SparklesIcon from "@lucide/svelte/icons/sparkles"
+  import Deck from "$lib/components/Deck.svelte"
   import { reportPagePath } from "$lib/report-page"
   import { cn } from "$lib/utils"
   import { blockedNote, serversNote, startNote, type Note } from "./notes"
@@ -31,7 +31,8 @@
     class?: string
   } = $props()
 
-  const icons: Record<SectionId, typeof ServerIcon> = {
+  /** Anki's is the deck its keep button shows. */
+  const icons: Record<SectionId, Component<{ class?: string }>> = {
     start: SparklesIcon,
     servers: ServerIcon,
     integrations: PlugIcon,
@@ -39,7 +40,7 @@
     appearance: PaletteIcon,
     subtitles: CaptionsIcon,
     hotkeys: KeyboardIcon,
-    anki: GraduationCapIcon,
+    anki: Deck,
   }
 
   const groups = $derived(sectionGroups(start === undefined ? ["start"] : []))
@@ -89,7 +90,7 @@
             >
               <span
                 class={[
-                  "bg-muted relative flex size-8 shrink-0 items-center justify-center rounded-lg md:size-6.5 md:rounded-md md:border md:bg-background",
+                  "bg-muted relative flex size-8 shrink-0 items-center justify-center rounded-lg [--deck-fill:var(--muted)] md:size-6.5 md:rounded-md md:border md:bg-background md:[--deck-fill:var(--background)]",
                   current ? "md:text-foreground" : "md:text-muted-foreground",
                 ]}
               >

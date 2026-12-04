@@ -1,15 +1,23 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import CaptionsIcon from "@lucide/svelte/icons/captions"
+  import PaletteIcon from "@lucide/svelte/icons/palette"
   import { Button } from "$lib/components/ui/button"
   import Keycap from "$lib/components/Keycap.svelte"
   import SectionTitle from "../../layout/SectionTitle.svelte"
   import ServerDialog from "../servers/components/ServerDialog.svelte"
   import { ServerSetup } from "../servers/ServerSetup.svelte"
+  import PopoverSketch from "./PopoverSketch.svelte"
   import type { StartProgress } from "./progress.svelte"
+  import SettingsTile from "./SettingsTile.svelte"
   import Step from "./Step.svelte"
+  import SubtitleSketch from "./SubtitleSketch.svelte"
   import TryIt from "./TryIt.svelte"
 
-  /** The first-run list: add a server, try a sample lookup here, then look up a word on a real page. */
+  /**
+   * The first-run list: add a server, try a sample lookup here, look up a word on a real page, then see Appearance
+   * and Subtitles.
+   */
   let { progress }: { progress: StartProgress } = $props()
 
   const servers = new ServerSetup()
@@ -23,10 +31,14 @@
   /** Set by the first sample lookup. The step stays open until Next, so the sample can be tried for a while. */
   let triedHere = $state(false)
 
-  const done = $derived([progress.steps[0], progress.steps[1] || triedHere, progress.steps[2]])
+  const done = $derived(progress.steps.map((step, index) => step || (index === 1 && triedHere)))
+  const total = $derived(progress.steps.length)
   /** What the bar shows and reads out, counting a sample lookup before Next. */
   const doneCount = $derived(done.filter(Boolean).length)
-  /** The first step not moved past. The sample step is moved past with Next, the others by doing them. */
+  /**
+   * The first step not moved past. The sample step is moved past with Next and the popover's with Done, so both its
+   * sections can be seen first. The others are moved past by doing them.
+   */
   const current = $derived(progress.steps.findIndex((step) => !step))
   const finished = $derived(progress.steps.every(Boolean))
 
@@ -46,16 +58,16 @@
     {/if}
   </SectionTitle>
   <div class="flex flex-col gap-3">
-    <p class="text-muted-foreground text-sm">Three steps. Each ticks itself off when you do it.</p>
+    <p class="text-muted-foreground text-sm">Four steps. Each ticks itself off when you do it.</p>
     <div
       class="bg-muted h-1 overflow-hidden rounded-full"
       role="progressbar"
       aria-valuenow={doneCount}
-      aria-valuemax={3}
+      aria-valuemax={total}
     >
       <div
         class="bg-primary h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.3,1.3,0.5,1)] motion-reduce:transition-none"
-        style:width="{(doneCount / 3) * 100}%"
+        style:width="{(doneCount / total) * 100}%"
       ></div>
     </div>
   </div>
@@ -94,6 +106,17 @@
         Open any page in a language you added and do the same. This ticks itself off on your first lookup.
       </p>
     </Step>
+    <Step title="Customize" done={done[3] === true} current={current === 3}>
+      <div class="grid gap-2 @min-[28rem]:grid-cols-2">
+        <SettingsTile href="#appearance" label="Appearance" icon={PaletteIcon}>
+          <PopoverSketch />
+        </SettingsTile>
+        <SettingsTile href="#subtitles" label="Subtitles" icon={CaptionsIcon}>
+          <SubtitleSketch />
+        </SettingsTile>
+      </div>
+      <Button class="self-start" onclick={() => void progress.customized()}>Done</Button>
+    </Step>
   </ol>
 
   {#if finished}
@@ -112,7 +135,7 @@
     Also worth a try: <a href="#anki" class="text-foreground underline underline-offset-2"
       >keep words for Anki</a
     >
-    with <Keycap>Q</Keycap>, and click a subtitle word on YouTube.
+    with <Keycap>Q</Keycap>.
   </p>
 </section>
 
