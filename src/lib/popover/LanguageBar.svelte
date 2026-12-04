@@ -111,6 +111,11 @@
       if (drag?.pointer !== event.pointerId) {
         return
       }
+      // A press that ended off the bar before the drag began went unseen.
+      if ((event.buttons & 1) === 0) {
+        drag = undefined
+        return
+      }
       const by = event.clientX - drag.x
       if (!drag.moved && Math.abs(by) < DRAG_PX) {
         return

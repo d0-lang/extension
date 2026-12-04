@@ -25,7 +25,10 @@ export const setLanguageOrder = async (languageOrder: Array<string>): Promise<vo
 
 export const getChipNames = async (): Promise<ChipNames> => {
   const { chipNames } = await browser.storage.local.get("chipNames")
-  return chipNames !== undefined && typeof chipNames === "object" && !Array.isArray(chipNames)
+  return chipNames !== undefined &&
+    chipNames !== null &&
+    typeof chipNames === "object" &&
+    !Array.isArray(chipNames)
     ? (chipNames as ChipNames)
     : empty.chipNames
 }

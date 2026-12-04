@@ -1,4 +1,4 @@
-import { namesRoute, type Route } from "../storage/routes"
+import { namesRoute, parseRoute, type Route } from "../storage/routes"
 
 /** What the page knows about its language. */
 export type LookupHints = {
@@ -23,9 +23,11 @@ export const rankRoutes = <T extends Route>(
 ): Array<T> => {
   const named = (key: string | undefined) =>
     key === undefined ? [] : bound.filter((route) => namesRoute(key, route))
+  // A pinned server that is gone, like one paused or removed, leaves the word to its pair's other servers.
   const chosen = named(pinned)
-  if (chosen.length > 0) {
-    return chosen
+  const chosenPair = chosen.length > 0 ? chosen : named(parseRoute(pinned ?? "")?.lang)
+  if (chosenPair.length > 0) {
+    return chosenPair
   }
   const pairs = new Set(bound.map(({ lang }) => lang))
   for (const code of pairs.size > 1 ? detected : []) {

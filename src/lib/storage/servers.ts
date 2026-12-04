@@ -81,7 +81,12 @@ export const getServers = async (): Promise<Servers> => {
 /** Reads a pair stored with a single server, from before a pair could have several, as a list of one. */
 export const getServerByLang = async (): Promise<ServerByLang> => {
   const { serverByLang } = await browser.storage.local.get("serverByLang")
-  if (serverByLang === undefined || typeof serverByLang !== "object" || Array.isArray(serverByLang)) {
+  if (
+    serverByLang === undefined ||
+    serverByLang === null ||
+    typeof serverByLang !== "object" ||
+    Array.isArray(serverByLang)
+  ) {
     return empty.serverByLang
   }
   return Object.fromEntries(

@@ -295,6 +295,7 @@
   }
 
   const followLink = (target: string, language: string | undefined) => {
+    dropSwitch()
     lockPlace()
     history = [...history, { ...view, scrollTop: scroller?.scrollTop, tab }]
     view = { word: target, followed: true, reply: follow(target, language) }
@@ -302,6 +303,7 @@
   }
 
   const openSources = (links: Array<SourceLink>) => {
+    dropSwitch()
     lockPlace()
     history = [...history, { ...view, scrollTop: scroller?.scrollTop, tab }]
     view = { ...view, scrollTop: undefined, sources: links }
@@ -317,6 +319,7 @@
   }
 
   const goBack = () => {
+    dropSwitch()
     view = history.at(-1) ?? view
     tab = view.tab
     history = history.slice(0, -1)
@@ -324,16 +327,25 @@
 
   /** Counts the switches, so only the last one picked replaces the view. */
   let switches = 0
+  /** Set while a picked language loads, so a reply that lands meanwhile does not mark another one in the footer. */
+  let switching = false
+
+  /** Another view replaces the shown one, so a switch still loading no longer does. */
+  const dropSwitch = () => {
+    switches++
+    switching = false
+  }
 
   /** The shown reply stays until the new one is in, so the popover does not flash "Looking up…" in between. */
   const switchLanguage = (target: string) => {
     footerLanguage = target
+    switching = true
     const from = view
     const reply = search?.(target, from.word)
     const switch_ = ++switches
     void reply?.then(() => {
-      // Dropped once another switch, a followed link or Back has replaced the view.
-      if (switch_ === switches && view === from) {
+      if (switch_ === switches) {
+        switching = false
         tab = undefined
         view = { ...from, reply, scrollTop: undefined }
       }
@@ -361,7 +373,9 @@
         return
       }
       languages = result.languages
-      footerLanguage = shownLanguage(result)
+      if (!switching) {
+        footerLanguage = shownLanguage(result)
+      }
     })
   })
 

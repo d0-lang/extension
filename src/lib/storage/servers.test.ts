@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { getChipNames } from "./languages"
 import { bindServer, getServerByLang, removeServer, type BoundServer } from "./servers"
 
 vi.mock("./lock", () => ({ updateServers: <T>(update: () => Promise<T>) => update() }))
@@ -40,6 +41,20 @@ describe("getServerByLang", () => {
   it("reads a pair stored with one server as a list of one, and drops pairs without any", async () => {
     stored.serverByLang = { de_en: A, ja_en: [A, B], pl_en: [], fi_en: 3 }
     expect(await getServerByLang()).toEqual({ de_en: [A], ja_en: [A, B] })
+  })
+
+  it("reads nothing from a missing or null value", async () => {
+    expect(await getServerByLang()).toEqual({})
+    stored.serverByLang = null
+    expect(await getServerByLang()).toEqual({})
+  })
+})
+
+describe("getChipNames", () => {
+  it("reads nothing from a missing or null value", async () => {
+    expect(await getChipNames()).toEqual({})
+    stored.chipNames = null
+    expect(await getChipNames()).toEqual({})
   })
 })
 
