@@ -101,11 +101,7 @@
         Open any page in a language you added and do the same. This ticks itself off on your first lookup.
       </p>
     </Step>
-    <Step title="Make the popover yours" done={done[3] === true} current={current === 3}>
-      <p class="text-muted-foreground text-sm">
-        Pick its theme, show or hide IPA and labels, and put your languages in the order you want. Hotkeys
-        lists the keys it answers to.
-      </p>
+    <Step title="Check these out" done={done[3] === true} current={current === 3}>
       <div class="flex flex-wrap items-center gap-2">
         <Button href="#appearance" variant="outline">Open Appearance</Button>
         <Button href="#hotkeys" variant="outline">Open Hotkeys</Button>
