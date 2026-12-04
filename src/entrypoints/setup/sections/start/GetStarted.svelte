@@ -30,7 +30,10 @@
   const total = $derived(progress.steps.length)
   /** What the bar shows and reads out, counting a sample lookup before Next. */
   const doneCount = $derived(done.filter(Boolean).length)
-  /** The first step not moved past. The sample step is moved past with Next, the others by doing them. */
+  /**
+   * The first step not moved past. The sample step is moved past with Next and the popover's with Done, so both its
+   * sections can be seen first. The others are moved past by doing them.
+   */
   const current = $derived(progress.steps.findIndex((step) => !step))
   const finished = $derived(progress.steps.every(Boolean))
 
@@ -104,13 +107,9 @@
         lists the keys it answers to.
       </p>
       <div class="flex flex-wrap items-center gap-2">
-        <Button href="#appearance" onclick={() => void progress.customized()}>Open Appearance</Button>
-        <Button href="#hotkeys" variant="outline" onclick={() => void progress.customized()}
-          >Open Hotkeys</Button
-        >
-        <Button variant="ghost" class="text-muted-foreground" onclick={() => void progress.customized()}
-          >Keep as it is</Button
-        >
+        <Button href="#appearance" variant="outline">Open Appearance</Button>
+        <Button href="#hotkeys" variant="outline">Open Hotkeys</Button>
+        <Button onclick={() => void progress.customized()}>Done</Button>
       </div>
     </Step>
   </ol>
