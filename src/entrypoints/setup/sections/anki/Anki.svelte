@@ -54,6 +54,13 @@
       : undefined,
   )
   const keyLock = new Countdown()
+  /** The address the key box is for. A key typed for one is not meant for the next. */
+  const askedBy = $derived(connection.status.kind === "key" ? connection.status.url : undefined)
+
+  $effect(() => {
+    void askedBy
+    key = ""
+  })
 
   $effect(() => {
     if (keyInClear !== undefined) {
@@ -83,8 +90,6 @@
         address = target.url
       }
       savedAddress = target.url
-      // A key typed for the old address is not meant for the new one.
-      key = ""
       void connection.check()
     }
   }
@@ -118,7 +123,6 @@
       return
     }
     savedAddress = url
-    key = ""
     await setAnkiUrl(url === DEFAULT_ANKI_URL ? undefined : url)
     await connection.connect()
   }
