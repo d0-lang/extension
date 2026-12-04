@@ -25,14 +25,31 @@ const read = async (onKey: string, offKey: string): Promise<Shown> => {
   }
 }
 
+/** Turns `lang` on or off in what is stored, so a change made meanwhile in another tab to another pair stays. */
+const setIn = async (onKey: string, offKey: string, lang: LanguagePair, on: boolean): Promise<void> => {
+  const others = (await read(onKey, offKey)).off.filter((other) => other !== lang)
+  await browser.storage.local.set({ [offKey]: on ? others : [...others, lang] })
+}
+
+/** The storage keys of what entries show, to read again when one changes. */
+export const SHOWN_KEYS = ["showIpa", "ipaOff", "showLabels", "labelsOff"]
+
 export const getShownIpa = (): Promise<Shown> => read("showIpa", "ipaOff")
 
-export const setShownIpa = async ({ on, off }: Shown): Promise<void> => {
-  await browser.storage.local.set({ showIpa: on, ipaOff: off })
+/** The switch as a whole. The pairs turned off stay off for when it is on again. */
+export const setShowIpa = async (showIpa: boolean): Promise<void> => {
+  await browser.storage.local.set({ showIpa })
 }
+
+export const setIpaIn = (lang: LanguagePair, on: boolean): Promise<void> =>
+  setIn("showIpa", "ipaOff", lang, on)
 
 export const getShownLabels = (): Promise<Shown> => read("showLabels", "labelsOff")
 
-export const setShownLabels = async ({ on, off }: Shown): Promise<void> => {
-  await browser.storage.local.set({ showLabels: on, labelsOff: off })
+/** The switch as a whole. The pairs turned off stay off for when it is on again. */
+export const setShowLabels = async (showLabels: boolean): Promise<void> => {
+  await browser.storage.local.set({ showLabels })
 }
+
+export const setLabelsIn = (lang: LanguagePair, on: boolean): Promise<void> =>
+  setIn("showLabels", "labelsOff", lang, on)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { getShownIpa, getShownLabels, isShownIn, setShownIpa } from "./shown"
+import { getShownIpa, getShownLabels, isShownIn, setIpaIn, setShowIpa } from "./shown"
 
 let stored: Record<string, unknown> = {}
 
@@ -41,9 +41,21 @@ describe("getShownIpa", () => {
   })
 
   it("reads back what was set, apart from the labels", async () => {
-    await setShownIpa({ on: true, off: ["de_en"] })
-    expect(await getShownIpa()).toEqual({ on: true, off: ["de_en"] })
+    await setIpaIn("de_en", false)
+    await setShowIpa(false)
+    expect(await getShownIpa()).toEqual({ on: false, off: ["de_en"] })
     expect(await getShownLabels()).toEqual({ on: true, off: [] })
+  })
+})
+
+describe("setIpaIn", () => {
+  it("keeps the other pairs as stored, and lists a pair once", async () => {
+    stored.ipaOff = ["ja_en"]
+    await setIpaIn("de_en", false)
+    await setIpaIn("de_en", false)
+    expect(stored.ipaOff).toEqual(["ja_en", "de_en"])
+    await setIpaIn("ja_en", true)
+    expect(stored.ipaOff).toEqual(["de_en"])
   })
 })
 

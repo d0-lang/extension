@@ -15,8 +15,11 @@
     getShownLabels,
     getTheme,
     setMarkStyle,
-    setShownIpa,
-    setShownLabels,
+    setIpaIn,
+    setLabelsIn,
+    setShowIpa,
+    setShowLabels,
+    SHOWN_KEYS,
     setTheme,
     type LanguagePair,
     type MarkStyle,
@@ -81,8 +84,18 @@
     })()
     // Adding a server or a language changes the pairs, from this tab or another.
     const onChanged = (changes: Record<string, unknown>, area: string) => {
-      if (area === "local" && LANGUAGE_KEYS.some((key) => key in changes)) {
+      if (area !== "local") {
+        return
+      }
+      if (LANGUAGE_KEYS.some((key) => key in changes)) {
         void loadPairs()
+      }
+      // Also from another tab, so this one does not show a stale switch or menu.
+      if (SHOWN_KEYS.some((key) => key in changes)) {
+        void Promise.all([getShownIpa(), getShownLabels()]).then(([ipa, labels]) => {
+          shownIpa = ipa
+          shownLabels = labels
+        })
       }
     }
     browser.storage.onChanged.addListener(onChanged)
@@ -107,14 +120,10 @@
     await setMarkStyle(picked.value)
   }
 
-  const onIpa = async (next: Shown) => {
-    shownIpa = next
-    await setShownIpa(next)
-  }
-
-  const onLabels = async (next: Shown) => {
-    shownLabels = next
-    await setShownLabels(next)
+  /** `shown` with `pair` turned on or off, as the page shows it before storage has it. */
+  const turnedIn = (shown: Shown, pair: LanguagePair, on: boolean): Shown => {
+    const others = shown.off.filter((other) => other !== pair)
+    return { ...shown, off: on ? others : [...others, pair] }
   }
 </script>
 
@@ -167,7 +176,14 @@
         title="Show IPA"
         shown={shownIpa}
         {pairs}
-        change={(next) => void onIpa(next)}
+        toggle={(on) => {
+          shownIpa = { ...shownIpa, on }
+          void setShowIpa(on)
+        }}
+        toggleIn={(pair, on) => {
+          shownIpa = turnedIn(shownIpa, pair, on)
+          void setIpaIn(pair, on)
+        }}
       >
         {#snippet description()}
           The phonetic spelling under each word, like <span class="text-foreground">/ˈhɛləʊ/</span> for hello.
@@ -178,7 +194,14 @@
         title="Show labels"
         shown={shownLabels}
         {pairs}
-        change={(next) => void onLabels(next)}
+        toggle={(on) => {
+          shownLabels = { ...shownLabels, on }
+          void setShowLabels(on)
+        }}
+        toggleIn={(pair, on) => {
+          shownLabels = turnedIn(shownLabels, pair, on)
+          void setLabelsIn(pair, on)
+        }}
       >
         {#snippet description()}
           The tags beside each word, like <span class="text-foreground">informal</span> or

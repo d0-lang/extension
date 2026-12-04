@@ -14,8 +14,8 @@
   import type { LanguagePair, Shown } from "$lib/storage"
 
   /**
-   * A switch for a part of each entry, with a menu beside it that turns it off for some of `pairs`. The menu only
-   * shows for two pairs or more, where the switch alone is not enough.
+   * A switch for a part of each entry, with a menu under it that turns it off for some of `pairs`. The menu shows for
+   * two pairs or more, where the switch alone is not enough, and for one that is off, so it can be turned on again.
    */
   let {
     id,
@@ -23,7 +23,8 @@
     description,
     shown,
     pairs,
-    change,
+    toggle,
+    toggleIn,
   }: {
     id: string
     title: string
@@ -31,15 +32,11 @@
     shown: Shown
     /** The user's pairs, in their language order. */
     pairs: Array<LanguagePair>
-    change: (next: Shown) => void
+    toggle: (on: boolean) => void
+    toggleIn: (pair: LanguagePair, on: boolean) => void
   } = $props()
 
   const onCount = $derived(pairs.filter((pair) => !shown.off.includes(pair)).length)
-
-  const setPair = (pair: LanguagePair, on: boolean) => {
-    const others = shown.off.filter((other) => other !== pair)
-    change({ ...shown, off: on ? others : [...others, pair] })
-  }
 </script>
 
 <div class="flex flex-col gap-3 p-4">
@@ -48,10 +45,10 @@
       <Label for={id}>{title}</Label>
       <p class="text-muted-foreground text-sm">{@render description()}</p>
     </div>
-    <Switch {id} checked={shown.on} onCheckedChange={(on) => change({ ...shown, on })} />
+    <Switch {id} checked={shown.on} onCheckedChange={toggle} />
   </div>
   <!-- Under the text, from its left edge, so a longer count does not move it. -->
-  {#if pairs.length > 1}
+  {#if pairs.length > 1 || pairs.some((pair) => shown.off.includes(pair))}
     <DropdownMenu>
       <DropdownMenuTrigger disabled={!shown.on}>
         {#snippet child({ props })}
@@ -71,7 +68,7 @@
         {#each pairs as pair (pair)}
           <DropdownMenuCheckboxItem
             checked={!shown.off.includes(pair)}
-            onCheckedChange={(on) => setPair(pair, on)}
+            onCheckedChange={(on) => toggleIn(pair, on)}
           >
             {pairName(pair)}
           </DropdownMenuCheckboxItem>
