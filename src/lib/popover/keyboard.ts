@@ -1,6 +1,6 @@
 /**
- * Popover keys: W/S scroll, A/D move between the parts of a split word, E plays the topmost pronunciation in view,
- * Q keeps the topmost entry in view for Anki, B opens the report page.
+ * Popover keys: W/S scroll, A/D move between the parts of a split word, Z/C move between the footer's languages,
+ * E plays the topmost pronunciation in view, Q keeps the topmost entry in view for Anki, B opens the report page.
  * Arrow keys stay the page's, because Alt + Left and Alt + Right are the browser's Back and Forward.
  */
 import { isTyping } from "../page/hold"
@@ -8,6 +8,8 @@ import { suspendAccessKeys } from "./accesskeys"
 
 // Physical keys, so they stay under the same fingers on any layout.
 const segmentSteps: Record<string, 1 | -1> = { KeyA: -1, KeyD: 1 }
+// Not Shift + A/D, as Alt + Shift switches the keyboard layout on many systems while Alt is still held.
+const languageSteps: Record<string, 1 | -1> = { KeyZ: -1, KeyC: 1 }
 const scrollSteps: Record<string, 1 | -1> = { KeyW: -1, KeyS: 1 }
 const PLAY_KEY = "KeyE"
 const KEEP_KEY = "KeyQ"
@@ -41,6 +43,8 @@ export type KeyActions = {
   scroller: () => HTMLElement | undefined
   /** False when there is no other part to pick, so the key reaches the page. */
   stepSegment: (step: 1 | -1) => boolean
+  /** False when the footer shows no other language, so the key reaches the page. Without it Z and C reach the page. */
+  stepLanguage?: (step: 1 | -1) => boolean
   play: (url: string) => void
   /** Whether entries can be kept for Anki. Without it Q reaches the page. */
   keeps?: boolean
@@ -52,6 +56,7 @@ export type KeyActions = {
 export const listenForKeys = ({
   scroller,
   stepSegment,
+  stepLanguage,
   play,
   keeps = false,
   report,
@@ -133,6 +138,10 @@ export const listenForKeys = ({
     if (segmentStep !== undefined) {
       return !event.repeat && stepSegment(segmentStep)
     }
+    const languageStep = languageSteps[event.code]
+    if (languageStep !== undefined) {
+      return stepLanguage !== undefined && !event.repeat && stepLanguage(languageStep)
+    }
     const scrollStep = scrollSteps[event.code]
     if (scrollStep !== undefined) {
       return startScroll(event.code, scrollStep)
@@ -192,6 +201,7 @@ export const listenForKeys = ({
   const restoreAccessKeys = suspendAccessKeys([
     ...Object.keys(segmentSteps),
     ...Object.keys(scrollSteps),
+    ...(stepLanguage === undefined ? [] : Object.keys(languageSteps)),
     PLAY_KEY,
     ...(keeps ? [KEEP_KEY] : []),
     ...(report === undefined ? [] : [REPORT_KEY]),

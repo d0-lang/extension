@@ -1,5 +1,5 @@
 /** Answers the content script's lookup requests. */
-import { boundLanguages, lookupWord, rankLanguages } from "$lib/dict"
+import { boundLanguages, lookupWord, rankRoutes } from "$lib/dict"
 import type { LookupReply, LookupRequestMessage } from "$lib/messages"
 import { isSiteBlocked } from "$lib/storage"
 
@@ -19,8 +19,8 @@ export const answer = async (
     boundLanguages().unwrapOr({ languages: [], paused: [] }),
     host === undefined ? true : isSiteBlocked(host),
   ])
-  // The order `lookupWord` tries them in, since it ranks the same languages with the same hints.
-  const tried = rankLanguages(languages, hints)
+  // The order `lookupWord` tries them in, since it ranks the same routes with the same hints.
+  const tried = rankRoutes(languages, hints).map(({ key }) => key)
   return lookupWord(word, hints, context, siteBlocked).match(
     (outcome): LookupReply => ({ ok: true, languages, paused, tried, ...outcome }),
     (error): LookupReply => ({ ok: false, languages, paused, tried, error }),

@@ -37,6 +37,7 @@
       hotkeys: [
         { action: "Scroll the popover", keys: ["W", "S"] },
         { action: "Move between the parts of a word", keys: ["A", "D"] },
+        { action: "Use the previous or next language at the bottom", keys: ["Z", "C"] },
         { action: "Play the pronunciation", keys: ["E"] },
         { action: "Keep the word for Anki, when Anki is on", keys: ["Q"] },
         { action: "Report a problem with the word", keys: ["B"] },

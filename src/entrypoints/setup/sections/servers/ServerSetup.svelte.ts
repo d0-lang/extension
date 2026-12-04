@@ -11,6 +11,7 @@ import {
   getServerByLang,
   getServerIssues,
   getServers,
+  pairsOn,
   removeServer,
   type AcceptedLegal,
   type ContextSending,
@@ -90,20 +91,29 @@ export class ServerSetup {
       return []
     }
     return Object.entries(this.serverByLang)
-      .filter(([lang, url]) => this.#belongsToDraft(url, draft) && !draft.meta.languages.includes(lang))
+      .filter(
+        ([lang, urls]) =>
+          urls.some((url) => this.#belongsToDraft(url, draft)) && !draft.meta.languages.includes(lang),
+      )
       .map(([lang]) => lang)
   })
 
   #belongsToDraft = (url: string, draft: HandshakeOk): boolean => url === draft.url || url === draft.movedFrom
 
-  /** Name of the other server `lang` is mapped to. Saving it ticked moves it to the draft. */
-  ownerElsewhere = (lang: string): string | undefined => {
-    const url = this.serverByLang[lang]
-    if (url === undefined || this.draft === null || this.#belongsToDraft(url, this.draft)) {
-      return undefined
+  /** Names of the other servers `lang` is mapped to. Saving it ticked adds the draft next to them. */
+  ownersElsewhere = (lang: string): Array<string> => {
+    const draft = this.draft
+    if (draft === null) {
+      return []
     }
-    return this.servers[url]?.name ?? url
+    return (this.serverByLang[lang] ?? [])
+      .filter((url) => !this.#belongsToDraft(url, draft))
+      .map((url) => this.servers[url]?.name ?? url)
   }
+
+  /** The languages of `row` that no other server has, whose lookups stop when it goes. */
+  onlyOn = (row: ServerRow): Array<string> =>
+    row.languages.filter((lang) => (this.serverByLang[lang] ?? []).every((url) => url === row.url))
 
   selectAll = (on: boolean) => {
     this.selected = Object.fromEntries((this.draft?.meta.languages ?? []).map((lang) => [lang, on]))
@@ -117,9 +127,8 @@ export class ServerSetup {
     ])
     this.servers = servers
     this.serverByLang = nextServerByLang
-    const mapped = Object.entries(nextServerByLang)
     this.rows = Object.values(servers).map((server) => {
-      const languages = mapped.filter(([, url]) => url === server.url).map(([lang]) => lang)
+      const languages = pairsOn(nextServerByLang, server.url)
       return {
         url: server.url,
         name: server.name,
@@ -220,10 +229,10 @@ export class ServerSetup {
       this.context = "none"
     }
     this.selected = Object.fromEntries(
-      result.meta.languages.map((lang) => {
-        const mapped = this.serverByLang[lang]
-        return [lang, mapped !== undefined && this.#belongsToDraft(mapped, result)]
-      }),
+      result.meta.languages.map((lang) => [
+        lang,
+        (this.serverByLang[lang] ?? []).some((url) => this.#belongsToDraft(url, result)),
+      ]),
     )
     this.dialogState = "review-open"
   }

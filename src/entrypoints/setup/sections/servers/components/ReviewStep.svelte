@@ -259,7 +259,7 @@
                 </p>
                 <ul class="flex flex-col">
                   {#each group.pairs as lang (lang)}
-                    {@const owner = setup.ownerElsewhere(lang)}
+                    {@const owners = setup.ownersElsewhere(lang)}
                     <li>
                       <Label
                         for={`lang-${lang}`}
@@ -273,16 +273,10 @@
                         />
                         <span class="flex min-w-0 flex-1 flex-col gap-1">
                           <span title={pairName(lang)}>{sourceName(lang)}</span>
-                          {#if owner !== undefined}
-                            <span
-                              class={[
-                                "text-xs wrap-anywhere",
-                                setup.selected[lang]
-                                  ? "text-foreground font-medium"
-                                  : "text-muted-foreground",
-                              ]}
-                            >
-                              {setup.selected[lang] ? `Moves from ${owner}` : `Used by ${owner}`}
+                          {#if owners.length > 0}
+                            <span class="text-muted-foreground text-xs wrap-anywhere">
+                              {setup.selected[lang] ? "Also on" : "On"}
+                              {owners.join(", ")}
                             </span>
                           {/if}
                         </span>

@@ -38,6 +38,31 @@ describe("listenForKeys", () => {
     expect(press("KeyD", { altKey: true })).toBe(true)
   })
 
+  it("moves between the footer's languages on Z and C, once per press, with Alt held too", () => {
+    const stepLanguage = vi.fn((_step: 1 | -1) => true)
+    stop = listenForKeys({
+      stepSegment: () => false,
+      stepLanguage,
+      scroller: () => undefined,
+      play: () => {},
+    })
+    expect(press("KeyZ")).toBe(false)
+    expect(press("KeyC", { altKey: true })).toBe(false)
+    press("KeyC", { repeat: true })
+    expect(stepLanguage.mock.calls).toEqual([[-1], [1]])
+  })
+
+  it("lets Z and C reach the page without another language", () => {
+    stop = listenForKeys({
+      stepSegment: () => false,
+      stepLanguage: () => false,
+      scroller: () => undefined,
+      play: () => {},
+    })
+    expect(press("KeyZ")).toBe(true)
+    expect(press("KeyC")).toBe(true)
+  })
+
   it("keeps the topmost entry on a real Q, while keeping is on and an entry has the button", () => {
     const scroller = document.createElement("div")
     scroller.innerHTML = `<section><button data-keep></button></section>`

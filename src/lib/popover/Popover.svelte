@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte"
   import type { Keeping, KeepState } from "$lib/anki/keep"
+  import type { BoundRoute } from "$lib/dict/lookup"
   import type { LookupEntry } from "$lib/dict/types"
   import { sourceLinks, type SourceLink } from "$lib/dict/sources"
   import type { LookupReply } from "$lib/messages"
@@ -19,6 +20,7 @@
     shownEntries,
     shownLanguage,
     shownSplit,
+    steppedLanguage,
     steppedTab,
     wholeOnTop,
     type Split,
@@ -64,9 +66,9 @@
           dark: boolean
         }
       | undefined
-    /** Unset when `word` cannot be looked up. A language becomes the default for the rest of this page. */
+    /** Unset when `word` cannot be looked up. A route key becomes the default for the rest of this page. */
     search: ((language?: string, target?: string) => Promise<LookupReply>) | undefined
-    /** Look up a `see` word in `language`. */
+    /** Look up a `see` word in `language`, a route key. */
     follow: (target: string, language: string | undefined) => Promise<LookupReply>
     /** Called with each reply once it is the one on screen, cached or not. */
     shown: (word: string, reply: LookupReply) => void
@@ -195,9 +197,9 @@
   let wide = $state(false)
   /** Set by the first followed link, so the popover no longer moves away from the cursor. It only grows from then on. */
   let lock = $state<{ side: Side; minHeight: number }>()
-  /** Bound languages from the last reply. */
-  let languages = $state.raw<Array<string>>([])
-  /** The language the footer marks: the one being looked up, then the one that answered. */
+  /** Bound routes from the last reply. */
+  let languages = $state.raw<Array<BoundRoute>>([])
+  /** The route key the footer marks: the one being looked up, then the one that answered. */
   let footerLanguage = $state<string>()
   const audio = new AudioPlayer()
   onDestroy(audio.stop)
@@ -369,6 +371,21 @@
     }
   })
 
+  /** Wraps around. False while the footer is not shown, so the key reaches the page. */
+  const stepLanguage = (step: 1 | -1): boolean => {
+    const next = steppedLanguage(languages, footerLanguage, step)
+    if (
+      languages.length < 2 ||
+      view.sources !== undefined ||
+      view.reply === undefined ||
+      next === undefined
+    ) {
+      return false
+    }
+    switchLanguage(next.key)
+    return true
+  }
+
   /** Wraps around, skipping parts without entries. */
   const stepSegment = (step: 1 | -1): boolean => {
     if (keySplit === undefined || view.sources !== undefined) {
@@ -386,6 +403,7 @@
     listenForKeys({
       scroller: shownScroller,
       stepSegment,
+      stepLanguage,
       play: audio.play,
       keeps: keeping !== undefined,
       report,
@@ -431,7 +449,7 @@
         </p>
       {:then result}
         {@const entries = shownEntries(result, view.word, view.followed)}
-        {@const shown = shownLanguage(result)}
+        {@const shown = result.languages.find(({ key }) => key === shownLanguage(result))}
         {@const split = shownSplit(result, view.word, view.followed, marks?.offsetIn)}
         {@const shownTab = split === undefined ? undefined : (tab ?? split.opens)}
         {#if view.sources !== undefined}
@@ -448,7 +466,7 @@
           </p>
         {:else if entries.length === 0}
           <p class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
-            No entries for {view.word}{shown === undefined ? "" : ` in ${shown}`}.
+            No entries for {view.word}{shown === undefined ? "" : ` in ${shown.name}`}.
           </p>
           {#if result.paused.length > 0}
             <p class="text-muted-foreground px-2.5 pb-2 wrap-anywhere">
@@ -471,7 +489,7 @@
             <div class="relative flex flex-col gap-2">
               <EntryList
                 entries={tabEntries}
-                language={result.lang}
+                language={shownLanguage(result)}
                 server={result.server}
                 labels={result.labels}
                 {showIpa}

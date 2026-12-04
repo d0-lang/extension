@@ -1,4 +1,5 @@
 /** What the popover preview shows: English words, as a server would answer them, whatever languages are bound. */
+import type { BoundRoute } from "$lib/dict"
 import type { LookupEntry } from "$lib/dict/types"
 import type { CreditSource, PairLabels } from "$lib/storage"
 
@@ -68,4 +69,10 @@ export const SAMPLE_SOURCES: Array<CreditSource> = [
 ]
 
 /** Shown in the footer while fewer than two languages are bound, so there is something to switch between. */
-export const SAMPLE_LANGUAGES = ["en_en", "de_en", "fr_en", "es_en"]
+export const SAMPLE_LANGUAGES: Array<BoundRoute> = ["en_en", "de_en", "fr_en", "es_en"].map((lang) => ({
+  lang,
+  url: "",
+  key: lang,
+  name: lang.split("_", 1)[0] ?? lang,
+  serverName: "your server",
+}))

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte"
   import type { ClassValue } from "svelte/elements"
+  import type { BoundRoute } from "$lib/dict"
   import { entriesForLemma, playableAudio } from "$lib/dict/entries"
   import { sourceLinks, type SourceLink } from "$lib/dict/sources"
   import { AudioPlayer } from "$lib/popover/audio.svelte"
@@ -9,6 +10,7 @@
   import LanguageBar from "$lib/popover/LanguageBar.svelte"
   import SourceList from "$lib/popover/SourceList.svelte"
   import SourcesButton from "$lib/popover/SourcesButton.svelte"
+  import { steppedLanguage } from "$lib/popover/reply"
   import type { MarkStyle } from "$lib/storage"
   import { cn } from "$lib/utils"
   import { LANGUAGE_KEYS, orderedLanguages } from "./languages"
@@ -16,7 +18,8 @@
 
   /**
    * The lookup popover over a sample word, drawn by its own parts with the current settings.
-   * Its footer has the bound languages in their order, and E plays as on a page. The words stay English.
+   * Its footer has the bound languages in their order, and E plays and Z and C switch as on a page. The words stay
+   * English.
    * A `see` link, Back and Sources move between views as the popover does, within the sample.
    */
   let {
@@ -33,21 +36,22 @@
   let history = $state.raw<Array<View>>([])
   const entries = $derived(entriesForLemma(SAMPLE_ENTRIES, view.word))
   const links = $derived(sourceLinks(entries, SAMPLE_SOURCES, "en_en"))
-  let languages = $state.raw<Array<string>>([])
+  let languages = $state.raw<Array<BoundRoute>>([])
+  /** The key of the picked route. */
   let picked = $state<string>()
   let preview = $state<HTMLElement>()
-  /** The picked language while it is still in the footer. Otherwise English, or the first. */
+  /** The key of the picked route while it is still in the footer. Otherwise English's first, or the first. */
   const shown = $derived(
-    picked !== undefined && languages.includes(picked)
-      ? picked
-      : languages.includes("en_en")
-        ? "en_en"
-        : languages[0],
+    (
+      languages.find(({ key }) => key === picked) ??
+      languages.find(({ lang }) => lang === "en_en") ??
+      languages[0]
+    )?.key,
   )
 
   const load = async () => {
     const { order, paused } = await orderedLanguages()
-    const active = order.filter((code) => !paused.includes(code))
+    const active = order.filter(({ key }) => !paused.includes(key))
     languages = active.length < 2 ? SAMPLE_LANGUAGES : active
   }
 
@@ -89,6 +93,11 @@
       if (view.sources === undefined) {
         playFirst()
       }
+    }
+    const step = event.code === "KeyZ" ? -1 : event.code === "KeyC" ? 1 : undefined
+    if (step !== undefined && view.sources === undefined && !event.repeat) {
+      event.preventDefault()
+      picked = steppedLanguage(languages, shown, step)?.key
     }
   }
 
@@ -162,7 +171,7 @@
       </div>
     {/if}
     {#if languages.length > 1 && view.sources === undefined}
-      <LanguageBar {languages} {shown} pick={(code) => (picked = code)} />
+      <LanguageBar {languages} {shown} pick={(key) => (picked = key)} />
     {/if}
   </div>
 </div>

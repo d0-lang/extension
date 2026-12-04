@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { pairName, shortNames } from "$lib/languages"
+  import type { BoundRoute } from "$lib/dict/lookup"
+  import { pairName } from "$lib/languages"
 
+  /** `shown` is the key of the route in use. `pick` gets the key of the one picked. */
   let {
     languages,
     shown,
     pick,
   }: {
-    languages: Array<string>
+    languages: Array<BoundRoute>
     shown: string | undefined
-    pick: (code: string) => void
+    pick: (key: string) => void
   } = $props()
-
-  const names = $derived(shortNames(languages))
 
   /** Faded at an end with more languages past it, wide enough that a language there shows it is cut off. */
   const FADE_PX = 32
@@ -95,11 +95,11 @@
     aria-label="Languages"
     onscroll={measure}
   >
-    {#each languages as code (code)}
-      {@const active = shown === code}
+    {#each languages as { key, lang, name, serverName } (key)}
+      {@const active = shown === key}
       <button
         type="button"
-        data-code={code}
+        data-code={key}
         class={[
           "h-6 min-w-8 shrink-0 cursor-pointer rounded-md border px-2 text-xs font-medium",
           active
@@ -107,10 +107,12 @@
             : "text-muted-foreground hover:bg-accent hover:text-foreground",
         ]}
         aria-pressed={active}
-        title="Use {pairName(code)} on this page. Change the order under Appearance in settings."
-        onclick={() => pick(code)}
+        title="Use {pairName(
+          lang,
+        )} from {serverName} on this page. Change the order and names under Appearance in settings."
+        onclick={() => pick(key)}
       >
-        {names.get(code) ?? code}
+        {name}
       </button>
     {/each}
   </div>

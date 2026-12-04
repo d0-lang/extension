@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest"
+import { routeKey } from "../storage/routes"
+import { rankRoutes, type LookupHints } from "./rank"
+
+const A = "https://a.example"
+const B = "https://b.example"
+const bound = [
+  { lang: "ja_en", url: A },
+  { lang: "de_en", url: A },
+  { lang: "ja_en", url: B },
+]
+const hints = (given: Partial<LookupHints>): LookupHints => ({
+  pinned: undefined,
+  detected: [],
+  lastWorked: undefined,
+  ...given,
+})
+const ranked = (given: Partial<LookupHints>) => rankRoutes(bound, hints(given)).map(routeKey)
+
+describe("rankRoutes", () => {
+  it("tries only the pinned route", () => {
+    expect(ranked({ pinned: `ja_en ${B}`, detected: ["de"] })).toEqual([`ja_en ${B}`])
+  })
+
+  it("tries each route of a pinned pair, in order", () => {
+    expect(ranked({ pinned: "ja_en" })).toEqual([`ja_en ${A}`, `ja_en ${B}`])
+  })
+
+  it("tries only the routes of a detected language", () => {
+    expect(ranked({ detected: ["ja-JP"], lastWorked: "de_en" })).toEqual([`ja_en ${A}`, `ja_en ${B}`])
+  })
+
+  it("puts every route of the pair that last answered first, in order", () => {
+    expect(ranked({ lastWorked: "ja_en" })).toEqual([`ja_en ${A}`, `ja_en ${B}`, `de_en ${A}`])
+  })
+
+  it("tries every route in order without hints", () => {
+    expect(ranked({})).toEqual([`ja_en ${A}`, `de_en ${A}`, `ja_en ${B}`])
+  })
+
+  it("does not detect when only one pair is bound", () => {
+    const one = [
+      { lang: "ja_en", url: A },
+      { lang: "ja_en", url: B },
+    ]
+    expect(rankRoutes(one, hints({ detected: ["de"] })).map(routeKey)).toEqual([`ja_en ${A}`, `ja_en ${B}`])
+  })
+})

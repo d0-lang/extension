@@ -5,7 +5,7 @@ const setLastLookup = vi.fn(async () => {})
 const markLookedUp = vi.fn(async () => {})
 
 vi.mock("$lib/storage", () => ({
-  getServerByLang: async () => ({ de_en: "https://dict.example" }),
+  getServerByLang: async () => ({ de_en: ["https://other.example", "https://dict.example"] }),
   setLastLookup: (...args: Array<unknown>) => setLastLookup(...(args as [])),
   markLookedUp: () => markLookedUp(),
 }))
@@ -16,8 +16,11 @@ beforeEach(() => {
 })
 
 describe("rememberShown", () => {
-  it("keeps the word and language against the server bound to it, and ticks off a first lookup", async () => {
-    await rememberShown({ type: "lookup:shown", word: "Mutter", lang: "de_en" }, 7)
+  it("keeps the word, language and server, and ticks off a first lookup", async () => {
+    await rememberShown(
+      { type: "lookup:shown", word: "Mutter", lang: "de_en", server: "https://dict.example" },
+      7,
+    )
     expect(setLastLookup).toHaveBeenCalledWith(7, {
       word: "Mutter",
       lang: "de_en",
@@ -26,9 +29,19 @@ describe("rememberShown", () => {
     expect(markLookedUp).toHaveBeenCalled()
   })
 
-  it("keeps nothing for an unbound language, or without a tab", async () => {
-    await rememberShown({ type: "lookup:shown", word: "va", lang: "fr_en" }, 7)
-    await rememberShown({ type: "lookup:shown", word: "Mutter", lang: "de_en" }, undefined)
+  it("keeps nothing for a language not bound to the server, or without a tab", async () => {
+    await rememberShown(
+      { type: "lookup:shown", word: "va", lang: "fr_en", server: "https://dict.example" },
+      7,
+    )
+    await rememberShown(
+      { type: "lookup:shown", word: "Mutter", lang: "de_en", server: "https://third.example" },
+      7,
+    )
+    await rememberShown(
+      { type: "lookup:shown", word: "Mutter", lang: "de_en", server: "https://dict.example" },
+      undefined,
+    )
     expect(setLastLookup).not.toHaveBeenCalled()
     expect(markLookedUp).not.toHaveBeenCalled()
   })

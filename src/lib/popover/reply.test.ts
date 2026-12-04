@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { LookupReply } from "$lib/messages"
-import { shownSplit, steppedTab, wholeOnTop } from "./reply"
+import { shownLanguage, shownSplit, steppedLanguage, steppedTab, wholeOnTop } from "./reply"
 
 const entry = (lemma: string) => ({ lemma, pos: "X", senses: [{ glosses: [lemma] }] })
 
@@ -9,9 +9,9 @@ const reply = (
   segments: Array<{ text: string; entries?: Array<number> }>,
 ): LookupReply => ({
   ok: true,
-  languages: ["xx_en"],
+  languages: [],
   paused: [],
-  tried: ["xx_en"],
+  tried: [],
   lang: "xx_en",
   server: undefined,
   sources: [],
@@ -120,5 +120,62 @@ describe("steppedTab", () => {
   it("is unset with only one part to pick", () => {
     const shown = split(["食べる"], [{ text: "食べ", entries: [0] }, { text: "ました" }], "食べました")
     expect(steppedTab(shown, 0, 1)).toBeUndefined()
+  })
+})
+
+describe("shownLanguage", () => {
+  const A = "https://a.example"
+  const B = "https://b.example"
+  const answered = (
+    lang: string | undefined,
+    server: string | undefined,
+    tried: Array<string>,
+  ): LookupReply => ({
+    ok: true,
+    languages: [],
+    paused: [],
+    tried,
+    lang,
+    server,
+    sources: [],
+    labels: {},
+    entries: [],
+  })
+
+  it("is the route that answered", () => {
+    expect(shownLanguage(answered("ja_en", B, [`ja_en ${A}`, `ja_en ${B}`]))).toBe(`ja_en ${B}`)
+  })
+
+  it("is the only route asked on a miss", () => {
+    expect(shownLanguage(answered(undefined, undefined, [`ja_en ${A}`]))).toBe(`ja_en ${A}`)
+  })
+
+  it("is unset on a miss in several", () => {
+    expect(shownLanguage(answered(undefined, undefined, [`ja_en ${A}`, `ja_en ${B}`]))).toBeUndefined()
+  })
+})
+
+describe("steppedLanguage", () => {
+  const languages = ["ja1", "ja2", "de"].map((name) => ({
+    lang: "xx_en",
+    url: name,
+    key: name,
+    name,
+    serverName: name,
+  }))
+
+  it("steps to the next or previous route", () => {
+    expect(steppedLanguage(languages, "ja2", 1)?.key).toBe("de")
+    expect(steppedLanguage(languages, "ja2", -1)?.key).toBe("ja1")
+  })
+
+  it("wraps around at the ends", () => {
+    expect(steppedLanguage(languages, "de", 1)?.key).toBe("ja1")
+    expect(steppedLanguage(languages, "ja1", -1)?.key).toBe("de")
+  })
+
+  it("starts from an end when none is shown", () => {
+    expect(steppedLanguage(languages, undefined, 1)?.key).toBe("ja1")
+    expect(steppedLanguage(languages, undefined, -1)?.key).toBe("de")
   })
 })

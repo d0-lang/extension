@@ -8,7 +8,9 @@ import {
 } from "$lib/dict/entries"
 import type { DictError } from "$lib/dict/errors"
 import type { LookupEntry, LookupSegment } from "$lib/dict/types"
-import type { LookupReply } from "$lib/messages"
+import type { BoundRoute } from "$lib/dict/lookup"
+import { answeredRoute, type LookupReply } from "$lib/messages"
+import { routeKey } from "$lib/storage/routes"
 
 /**
  * `clicked` are the parts the looked-up word is in, when the split is of a longer word around it.
@@ -48,9 +50,25 @@ export const steppedTab = (split: Split, tab: number, step: 1 | -1): number | un
     : (pickable.findLast((index) => index < tab) ?? pickable.at(-1))
 }
 
-/** The language that answered, or the only one asked when it did not. Unset when several were asked and none answered. */
-export const shownLanguage = (result: LookupReply): string | undefined =>
-  (result.ok ? result.lang : undefined) ?? (result.tried.length === 1 ? result.tried[0] : undefined)
+/**
+ * The key of the route that answered, or of the only one asked when it did not. Unset when several were asked and none
+ * answered.
+ */
+export const shownLanguage = (result: LookupReply): string | undefined => {
+  const answered = answeredRoute(result)
+  return answered !== undefined ? routeKey(answered) : result.tried.length === 1 ? result.tried[0] : undefined
+}
+
+/** The route after `shown` in the direction of `step`, wrapping around. From neither end when none is shown. */
+export const steppedLanguage = (
+  languages: ReadonlyArray<BoundRoute>,
+  shown: string | undefined,
+  step: 1 | -1,
+): BoundRoute | undefined => {
+  const at = languages.findIndex(({ key }) => key === shown)
+  const from = at === -1 ? (step === 1 ? -1 : languages.length) : at
+  return languages[(from + step + languages.length) % languages.length]
+}
 
 /** A followed link shows only the entries whose lemma is `word`. */
 export const shownEntries = (result: LookupReply, word: string, followed: boolean): Array<LookupEntry> => {
@@ -92,9 +110,9 @@ export const shownSplit = (
   return { ...shown, clicked: partsCovering(texts, start, start + word.length) }
 }
 
-/** Why a miss may not be one: the languages it skipped because their server is paused. */
-export const pausedText = (paused: Array<string>): string =>
-  `Not checked in ${paused.join(", ")}, paused until you review ${paused.length === 1 ? "its server" : "their servers"} in DaDict settings.`
+/** Why a miss may not be one: the routes it skipped because their server is paused. */
+export const pausedText = (paused: Array<BoundRoute>): string =>
+  `Not checked in ${paused.map(({ name }) => name).join(", ")}, paused until you review ${paused.length === 1 ? "its server" : "their servers"} in DaDict settings.`
 
 export const errorText = (error: DictError): string => {
   switch (error.kind) {

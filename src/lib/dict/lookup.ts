@@ -1,28 +1,34 @@
 import { ResultAsync, err, ok, safeTry } from "neverthrow"
+import { chipNames } from "../languages"
 import {
   contextSending,
+  getChipNames,
   getServerByLang,
   getServerIssues,
   getServerLabels,
   getServers,
   getLanguageOrder,
-  orderLanguages,
+  orderRoutes,
+  routeKey,
+  routesOf,
   type ContextSending,
   type CreditSource,
   type PairLabels,
+  type Route,
 } from "../storage"
 import { lookup, type LookupContext } from "./api"
 import { fromUnknown, noServerError, pausedError, type DictError } from "./errors"
-import { rankLanguages, type LookupHints } from "./rank"
+import { rankRoutes, type LookupHints } from "./rank"
 import type { LookupResult } from "./schemas"
 
 /** A dead server must not hold up the languages after it. */
 const FALLBACK_TIMEOUT_MS = 2_000
 
+/** A route as the popover's footer shows it. `name` is what the footer calls it, `serverName` the server's own name. */
+export type BoundRoute = Route & { key: string; name: string; serverName: string }
+
 /** `context` is `none` when the server does not list the `context` feature. */
-type Target = {
-  lang: string
-  url: string
+type Target = BoundRoute & {
   context: ContextSending
   sources: Array<CreditSource>
   labels: PairLabels
@@ -40,36 +46,48 @@ export type LookupOutcome = {
   labels: PairLabels
 } & LookupResult
 
-/** `paused` are bound languages whose server has an issue the user has not resolved. */
-type Targets = { targets: Array<Target>; paused: Array<string> }
+/** `paused` are bound routes whose server has an issue the user has not resolved. */
+type Targets = { targets: Array<Target>; paused: Array<BoundRoute> }
 
-// A language whose server stopped listing it cannot answer. The rest come in the order the user put them in.
+// A pair its server stopped listing cannot answer. The rest come in the order the user put them in, and are numbered
+// with the paused ones in their place, so a pause does not rename the others.
 const loadTargets = (): ResultAsync<Targets, DictError> =>
   ResultAsync.fromPromise(
-    Promise.all([getServers(), getServerByLang(), getServerIssues(), getServerLabels(), getLanguageOrder()]),
+    Promise.all([
+      getServers(),
+      getServerByLang(),
+      getServerIssues(),
+      getServerLabels(),
+      getLanguageOrder(),
+      getChipNames(),
+    ]),
     fromUnknown,
-  ).map(([servers, serverByLang, issues, serverLabels, order]) => {
-    const listed = Object.entries(serverByLang).filter(([lang, url]) =>
-      servers[url]?.languages.includes(lang),
-    )
-    const ranked = orderLanguages(
-      listed.map(([lang]) => lang),
+  ).map(([servers, serverByLang, issues, serverLabels, order, names]) => {
+    const offered = orderRoutes(
+      routesOf(serverByLang).filter(({ lang, url }) => servers[url]?.languages.includes(lang)),
       order,
     )
-    const offered = listed.toSorted(([a], [b]) => ranked.indexOf(a) - ranked.indexOf(b))
-    const isPaused = (url: string) => issues[url] !== undefined
+    const named = chipNames(offered, names)
+    const bound = offered.map((route): BoundRoute => ({
+      ...route,
+      key: routeKey(route),
+      name: named.get(routeKey(route)) ?? route.lang,
+      serverName: servers[route.url]?.name ?? route.url,
+    }))
+    const isPaused = ({ url }: Route) => issues[url] !== undefined
     return {
-      targets: offered
-        .filter(([, url]) => !isPaused(url))
-        .map(([lang, url]) => ({
-          lang,
-          url,
-          context:
-            servers[url]?.features?.includes("context") === true ? contextSending(servers[url]) : "none",
-          sources: servers[url]?.sources ?? [],
-          labels: serverLabels[url]?.[lang] ?? {},
-        })),
-      paused: offered.filter(([, url]) => isPaused(url)).map(([lang]) => lang),
+      targets: bound
+        .filter((route) => !isPaused(route))
+        .map((route) => {
+          const server = servers[route.url]
+          return {
+            ...route,
+            context: server?.features?.includes("context") === true ? contextSending(server) : "none",
+            sources: server?.sources ?? [],
+            labels: serverLabels[route.url]?.[route.lang] ?? {},
+          }
+        }),
+      paused: bound.filter(isPaused),
     }
   })
 
@@ -118,14 +136,21 @@ const tryTargets = (
     )
   })
 
-/** `languages` a lookup can ask now, and the `paused` ones it skips until the user resolves their server's issue. */
+/**
+ * Routes a lookup can ask now as `languages`, and the `paused` ones it skips until the user resolves their server's
+ * issue. Both in the user's order.
+ */
 export const boundLanguages = (): ResultAsync<
-  { languages: Array<string>; paused: Array<string> },
+  { languages: Array<BoundRoute>; paused: Array<BoundRoute> },
   DictError
-> => loadTargets().map(({ targets, paused }) => ({ languages: targets.map(({ lang }) => lang), paused }))
+> =>
+  loadTargets().map(({ targets, paused }) => ({
+    languages: targets.map(({ lang, url, key, name, serverName }) => ({ lang, url, key, name, serverName })),
+    paused,
+  }))
 
 /**
- * Look `word` up in the bound languages `hints` rank first, stopping at the first hit.
+ * Look `word` up in the bound routes `hints` rank first, stopping at the first hit.
  * `context` only goes to servers that list the `context` feature and are set to take it from this site.
  * Servers with an issue are skipped until the user resolves it.
  */
@@ -140,16 +165,5 @@ export const lookupWord = (
     if (targets.length === 0) {
       return err(paused.length > 0 ? pausedError() : noServerError())
     }
-    const ranked = rankLanguages(
-      targets.map(({ lang }) => lang),
-      hints,
-    )
-    return ok(
-      yield* tryTargets(
-        word,
-        context,
-        siteBlocked,
-        ranked.flatMap((lang) => targets.filter((target) => target.lang === lang)),
-      ),
-    )
+    return ok(yield* tryTargets(word, context, siteBlocked, rankRoutes(targets, hints)))
   })

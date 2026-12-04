@@ -169,8 +169,10 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
   })
   listenWhileValid(ctx, browser.storage.onChanged, (changes) => {
     // A server's sentence setting and the blocked sites decide what an answer was based on, the order which
-    // language it came from.
-    if (["servers", "serverByLang", "contextSites", "languageOrder"].some((key) => key in changes)) {
+    // language it came from. Answers carry the footer's names.
+    if (
+      ["servers", "serverByLang", "contextSites", "languageOrder", "chipNames"].some((key) => key in changes)
+    ) {
       session.clearReplies()
     }
   })

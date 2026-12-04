@@ -2,8 +2,10 @@
   import { onMount, tick } from "svelte"
   import { flip } from "svelte/animate"
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical"
-  import { pairName, shortNames } from "$lib/languages"
-  import { setLanguageOrder } from "$lib/storage"
+  import { Input } from "$lib/components/ui/input"
+  import type { BoundRoute } from "$lib/dict"
+  import { chipNames, pairName } from "$lib/languages"
+  import { getChipNames, setChipName, setLanguageOrder, type ChipNames } from "$lib/storage"
   import { LANGUAGE_KEYS, orderedLanguages } from "./languages"
   import { dropIndex, moved } from "./reorder"
 
@@ -12,20 +14,39 @@
 
   const FLIP_MS = 150
 
-  /** Bound languages in the order the popover shows them, with the paused ones in their place too. */
+  /** Keys of the bound routes in the order the popover shows them, with the paused ones in their place too. */
   let order = $state.raw<Array<string>>([])
+  let routes = $state.raw<Map<string, BoundRoute>>(new Map())
   let paused = $state.raw<Array<string>>([])
+  /** The names the user gave. */
+  let given = $state.raw<ChipNames>({})
   let list = $state<HTMLElement>()
-  /** As the popover's footer names them. */
-  const names = $derived(shortNames(order))
+  const shownRoutes = $derived(order.flatMap((code) => routes.get(code) ?? []))
+  /** As the popover's footer numbers them in this order, which a name the user gives replaces. */
+  const numbered = $derived(chipNames(shownRoutes, {}))
+  /** Pairs on more than one server, whose rows name the server. */
+  const shared = $derived(
+    new Set(
+      shownRoutes
+        .filter((route, _, all) => all.some((other) => other !== route && other.lang === route.lang))
+        .map(({ lang }) => lang),
+    ),
+  )
   /** `grab` is where the item was pressed, from its top. `lift` moves it from its place to under the pointer. */
   let drag = $state<{ code: string; pointer: number; grab: number; lift: number }>()
 
   const load = async () => {
-    const next = await orderedLanguages()
-    order = next.order
+    const [next, names] = await Promise.all([orderedLanguages(), getChipNames()])
+    order = next.order.map(({ key }) => key)
+    routes = new Map(next.order.map((route) => [route.key, route]))
     paused = next.paused
+    given = names
     onload?.()
+  }
+
+  const rename = (route: BoundRoute, name: string) => {
+    given = { ...given, [route.url]: { ...given[route.url], [route.lang]: name.trim() } }
+    void setChipName(route, name)
   }
 
   onMount(() => {
@@ -109,7 +130,10 @@
   <div class="flex flex-col gap-3 p-4">
     <div class="flex flex-col gap-0.5">
       <p class="text-sm font-medium">Language order</p>
-      <p class="text-muted-foreground text-sm">The order of the languages at the bottom of the popover.</p>
+      <p class="text-muted-foreground text-sm">
+        The order of the languages at the bottom of the popover, and the names they have there. A language on
+        several servers asks the next one when the one before has no entry.
+      </p>
     </div>
     <ol
       bind:this={list}
@@ -121,12 +145,13 @@
     >
       {#each order as code (code)}
         {@const dragged = drag?.code === code}
+        {@const route = routes.get(code)}
         <li
           data-code={code}
           animate:flip={{ duration: dragged ? 0 : FLIP_MS }}
           style:transform={dragged ? `translateY(${drag?.lift ?? 0}px)` : undefined}
           class={[
-            "bg-background flex items-center gap-2 rounded-md border py-1 pr-3 pl-1 text-sm",
+            "bg-background flex items-center gap-2 rounded-md border p-1 text-sm",
             dragged ? "border-ring relative z-10 shadow-md" : "transition-transform",
           ]}
         >
@@ -137,19 +162,36 @@
               "text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 shrink-0 touch-none items-center justify-center rounded-sm outline-none focus-visible:ring-2",
               dragged ? "cursor-grabbing" : "cursor-grab",
             ]}
-            aria-label="Move {pairName(code)}"
+            aria-label="Move {route === undefined ? code : pairName(route.lang)}"
             title="Drag, or press ↑ and ↓, to move"
             onpointerdown={(event) => onPointerDown(event, code)}
             onkeydown={(event) => void onKeyDown(event, code)}
           >
             <GripVerticalIcon class="size-4" />
           </button>
-          <span class="truncate">{pairName(code)}</span>
-          <span class="text-muted-foreground shrink-0 text-xs">{names.get(code) ?? code}</span>
-          {#if paused.includes(code)}
-            <span class="text-muted-foreground ml-auto shrink-0 text-xs"
-              >Paused until its server is fixed</span
-            >
+          {#if route !== undefined}
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="truncate">{pairName(route.lang)}</span>
+              {#if shared.has(route.lang) || paused.includes(code)}
+                <span class="text-muted-foreground truncate text-xs">
+                  {[
+                    shared.has(route.lang) && route.serverName,
+                    paused.includes(code) && "Paused until its server is fixed",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              {/if}
+            </span>
+            <Input
+              class="h-7 w-24 shrink-0 text-xs"
+              value={given[route.url]?.[route.lang] ?? ""}
+              placeholder={numbered.get(code) ?? code}
+              maxlength={24}
+              aria-label="Name of {pairName(route.lang)} from {route.serverName} at the bottom of the popover"
+              title="The name at the bottom of the popover. Leave it empty for the numbered one."
+              onchange={(event) => rename(route, event.currentTarget.value)}
+            />
           {/if}
         </li>
       {/each}

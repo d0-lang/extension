@@ -6,6 +6,7 @@ import {
   bindServer,
   getServerByLang,
   getServers,
+  pairsOn,
   setServerIssue,
   type BoundServer,
   type ServerIssue,
@@ -96,9 +97,6 @@ export const checkServers = (
     }
     // Read again for each server, because an earlier move may have remapped languages.
     const serverByLang = yield* ResultAsync.fromPromise(getServerByLang(), toError)
-    const mapped = Object.entries(serverByLang)
-      .filter(([, url]) => url === server.url)
-      .map(([lang]) => lang)
-    const result = yield* checkServer(server, mapped)
+    const result = yield* checkServer(server, pairsOn(serverByLang, server.url))
     return ok(yield* checkServers(rest, [...results, result]))
   })
