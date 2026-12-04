@@ -7,11 +7,9 @@
   import { getLookupEnabled } from "$lib/storage"
   import SectionTitle from "../../layout/SectionTitle.svelte"
   import { groupIntegrations, integrations, SEARCH_FROM } from "./integrations"
-  import YouTubeIcon from "./YouTubeIcon.svelte"
 
-  /** The site's own icon, by integration name. Others show their first letter. */
+  /** An icon by integration name. Sites show their first letter, so none needs its own logo. */
   const icons: Record<string, Component<{ class?: string }>> = {
-    YouTube: YouTubeIcon,
     "Other sites": GlobeIcon,
   }
 
