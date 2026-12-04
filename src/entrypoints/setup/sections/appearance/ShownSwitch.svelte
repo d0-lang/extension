@@ -42,41 +42,41 @@
   }
 </script>
 
-<div class="flex flex-wrap items-center justify-between gap-4 p-4">
-  <div class="flex flex-col gap-0.5">
-    <Label for={id}>{title}</Label>
-    <p class="text-muted-foreground text-sm">{@render description()}</p>
-  </div>
-  <div class="flex items-center gap-3">
+<div class="flex flex-col gap-3 p-4">
+  <div class="flex items-center justify-between gap-4">
+    <div class="flex flex-col gap-0.5">
+      <Label for={id}>{title}</Label>
+      <p class="text-muted-foreground text-sm">{@render description()}</p>
+    </div>
     <Switch {id} checked={shown.on} onCheckedChange={(on) => change({ ...shown, on })} />
-    {#if pairs.length > 1}
-      <DropdownMenu>
-        <DropdownMenuTrigger disabled={!shown.on}>
-          {#snippet child({ props })}
-            <!-- One width whatever it says, so the switch beside it stays put. -->
-            <Button
-              {...props}
-              variant="outline"
-              size="sm"
-              class="w-44 justify-between"
-              aria-label="Languages for {title}"
-            >
-              {onCount === pairs.length ? "All languages" : `${onCount} of ${pairs.length} languages`}
-              <ChevronsUpDownIcon class="text-muted-foreground" />
-            </Button>
-          {/snippet}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" class="max-h-80 min-w-56">
-          {#each pairs as pair (pair)}
-            <DropdownMenuCheckboxItem
-              checked={!shown.off.includes(pair)}
-              onCheckedChange={(on) => setPair(pair, on)}
-            >
-              {pairName(pair)}
-            </DropdownMenuCheckboxItem>
-          {/each}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    {/if}
   </div>
+  <!-- Under the text, from its left edge, so a longer count does not move it. -->
+  {#if pairs.length > 1}
+    <DropdownMenu>
+      <DropdownMenuTrigger disabled={!shown.on}>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="outline"
+            size="sm"
+            class="self-start"
+            aria-label="Languages for {title}"
+          >
+            {onCount === pairs.length ? "All languages" : `${onCount} of ${pairs.length} languages`}
+            <ChevronsUpDownIcon class="text-muted-foreground" />
+          </Button>
+        {/snippet}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" class="max-h-80 min-w-56">
+        {#each pairs as pair (pair)}
+          <DropdownMenuCheckboxItem
+            checked={!shown.off.includes(pair)}
+            onCheckedChange={(on) => setPair(pair, on)}
+          >
+            {pairName(pair)}
+          </DropdownMenuCheckboxItem>
+        {/each}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  {/if}
 </div>
