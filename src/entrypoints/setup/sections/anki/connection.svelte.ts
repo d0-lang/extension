@@ -33,7 +33,8 @@ export class AnkiConnection {
     const run = ++this.runs
     this.busy = true
     if (key !== undefined) {
-      await setAnkiKey(key.trim() === "" ? undefined : key.trim())
+      // Bound to the address read now, so a key meant for one changed meanwhile is not sent to the new one.
+      await setAnkiKey((await getAnkiTarget()).url, key.trim() === "" ? undefined : key.trim())
     }
     const target = await getAnkiTarget()
     const granted = await requestPermission(target.url)
