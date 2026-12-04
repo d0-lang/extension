@@ -48,17 +48,25 @@
     <p class="text-muted-foreground text-sm">{@render description()}</p>
   </div>
   <div class="flex items-center gap-3">
+    <Switch {id} checked={shown.on} onCheckedChange={(on) => change({ ...shown, on })} />
     {#if pairs.length > 1}
       <DropdownMenu>
         <DropdownMenuTrigger disabled={!shown.on}>
           {#snippet child({ props })}
-            <Button {...props} variant="outline" size="sm" aria-label="Languages for {title}">
+            <!-- One width whatever it says, so the switch beside it stays put. -->
+            <Button
+              {...props}
+              variant="outline"
+              size="sm"
+              class="w-44 justify-between"
+              aria-label="Languages for {title}"
+            >
               {onCount === pairs.length ? "All languages" : `${onCount} of ${pairs.length} languages`}
               <ChevronsUpDownIcon class="text-muted-foreground" />
             </Button>
           {/snippet}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="max-h-80 min-w-56">
+        <DropdownMenuContent align="start" class="max-h-80 min-w-56">
           {#each pairs as pair (pair)}
             <DropdownMenuCheckboxItem
               checked={!shown.off.includes(pair)}
@@ -70,6 +78,5 @@
         </DropdownMenuContent>
       </DropdownMenu>
     {/if}
-    <Switch {id} checked={shown.on} onCheckedChange={(on) => change({ ...shown, on })} />
   </div>
 </div>
