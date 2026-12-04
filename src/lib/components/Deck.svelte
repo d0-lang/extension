@@ -13,10 +13,10 @@
 </script>
 
 <!-- Moved so the fan at rest sits in the middle: the upright card hugs the left, the tilted one reaches x 20. -->
-<!-- Measured from the drawn lines, strokes and round corners included, not from the cards' boxes. -->
+<!-- Then a little further right than the drawn lines' middle, as the upright card's full outline weighs more. -->
 <!-- `single` as an attribute: a change to `class` would rewrite it and wipe the motion `deck.ts` adds. -->
 <svg
-  viewBox="-1.75 0.1 24 24"
+  viewBox="-2.3 0.1 24 24"
   aria-hidden="true"
   class={["dict-deck", className]}
   data-single={single || undefined}
