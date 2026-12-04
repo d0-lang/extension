@@ -48,7 +48,7 @@
 }
 
 .dict-deck[data-single] .dict-deck-pile {
-  transform: translate(4.7px, 1.5px);
+  transform: translate(4.25px, 1.1px);
 }
 
 .dict-deck[data-single] .dict-deck-under,
