@@ -140,10 +140,7 @@
     <form class="flex flex-col gap-3 p-4" onsubmit={submitAddress}>
       <div class="flex flex-col gap-0.5">
         <Label for="anki-address">Address</Label>
-        <p class="text-muted-foreground text-sm">
-          For Anki on another port or computer, which also needs AnkiConnect's
-          <span class="text-foreground">webBindAddress</span> set.
-        </p>
+        <p class="text-muted-foreground text-sm">Change it if Anki runs on another port or computer.</p>
       </div>
       <Input
         id="anki-address"
