@@ -1,8 +1,8 @@
 /** How far the Get started list in settings has come. */
 
 /**
- * `tried` is the sample lookup on the list itself, `lookedUp` a first lookup on a real page. `customized` is the step on
- * the popover's settings, moved past with Done. `closed` hides the list, once it is done or skipped.
+ * `tried` is the sample lookup on the list itself, `lookedUp` a first lookup on a real page. `customized` is the step
+ * linking to Appearance and Subtitles, moved past with Done. `closed` hides the list, once it is done or skipped.
  */
 export type Onboarding = { tried: boolean; lookedUp: boolean; customized: boolean; closed: boolean }
 

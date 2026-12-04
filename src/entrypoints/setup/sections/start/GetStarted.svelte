@@ -1,17 +1,22 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import CaptionsIcon from "@lucide/svelte/icons/captions"
+  import PaletteIcon from "@lucide/svelte/icons/palette"
   import { Button } from "$lib/components/ui/button"
   import Keycap from "$lib/components/Keycap.svelte"
   import SectionTitle from "../../layout/SectionTitle.svelte"
   import ServerDialog from "../servers/components/ServerDialog.svelte"
   import { ServerSetup } from "../servers/ServerSetup.svelte"
+  import PopoverSketch from "./PopoverSketch.svelte"
   import type { StartProgress } from "./progress.svelte"
+  import SettingsTile from "./SettingsTile.svelte"
   import Step from "./Step.svelte"
+  import SubtitleSketch from "./SubtitleSketch.svelte"
   import TryIt from "./TryIt.svelte"
 
   /**
-   * The first-run list: add a server, try a sample lookup here, look up a word on a real page, then see the popover's
-   * settings.
+   * The first-run list: add a server, try a sample lookup here, look up a word on a real page, then see Appearance
+   * and Subtitles.
    */
   let { progress }: { progress: StartProgress } = $props()
 
@@ -102,11 +107,15 @@
       </p>
     </Step>
     <Step title="Check these out:" done={done[3] === true} current={current === 3}>
-      <div class="flex flex-wrap items-center gap-2">
-        <Button href="#appearance" variant="outline">Open Appearance</Button>
-        <Button href="#hotkeys" variant="outline">Open Hotkeys</Button>
-        <Button onclick={() => void progress.customized()}>Done</Button>
+      <div class="grid gap-2 @min-[28rem]:grid-cols-2">
+        <SettingsTile href="#appearance" label="Appearance" icon={PaletteIcon}>
+          <PopoverSketch />
+        </SettingsTile>
+        <SettingsTile href="#subtitles" label="Subtitles" icon={CaptionsIcon}>
+          <SubtitleSketch />
+        </SettingsTile>
       </div>
+      <Button class="self-start" onclick={() => void progress.customized()}>Done</Button>
     </Step>
   </ol>
 

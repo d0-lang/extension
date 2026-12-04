@@ -14,7 +14,7 @@ export class StartProgress {
 
   /** In the sidebar and opened first, until it is done or skipped. */
   shown = $derived(this.loaded && !this.onboarding.closed)
-  /** Server, sample lookup, real lookup, popover settings. */
+  /** Server, sample lookup, real lookup, Appearance and Subtitles. */
   steps = $derived([
     this.hasServer,
     this.onboarding.tried,
