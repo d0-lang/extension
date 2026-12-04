@@ -10,6 +10,8 @@ describe("ankiAddress", () => {
   it("adds http and the add-on's port to a bare host", () => {
     expect(ankiAddress("192.168.1.20")).toBe("http://192.168.1.20:8765")
     expect(ankiAddress("localhost:9000")).toBe("http://localhost:9000")
+    expect(ankiAddress("localhost/anki:9000")).toBe("http://localhost:8765/anki:9000")
+    expect(ankiAddress("[::1]")).toBe("http://[::1]:8765")
   })
 
   it("keeps a typed scheme, port and path", () => {

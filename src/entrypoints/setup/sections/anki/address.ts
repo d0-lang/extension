@@ -20,8 +20,9 @@ export const ankiAddress = (input: string): string | undefined => {
   if (url.username !== "" || url.password !== "") {
     return undefined
   }
-  // `URL` drops a port that is the scheme's own, so this reads what was typed.
-  if (!typedScheme && !/:\d+(\/|$)/.test(text)) {
+  // `URL` drops a port that is the scheme's own, so this reads what was typed, before any path.
+  const authority = text.split(/[/?#]/, 1)[0]!
+  if (!typedScheme && !/:\d+$/.test(authority)) {
     url.port = ANKI_PORT
   }
   return url.pathname === "/" ? url.origin : `${url.origin}${url.pathname.replace(/\/$/, "")}`

@@ -15,10 +15,14 @@ export class AnkiConnection {
   status = $state<AnkiStatus>({ kind: "checking" })
   busy = $state(false)
 
+  /** Counts the requests, so one for an address since changed does not land over a newer one. */
+  private runs = 0
+
   /** Reads the decks with the stored key. Asks nothing of the user. */
   check = async (): Promise<void> => {
+    const run = ++this.runs
     const target = await getAnkiTarget()
-    await this.settle(deckNames(target))
+    await this.settle(run, deckNames(target))
   }
 
   /**
@@ -26,23 +30,34 @@ export class AnkiConnection {
    * A key, when given, is stored first.
    */
   connect = async (key?: string): Promise<void> => {
+    const run = ++this.runs
     this.busy = true
     if (key !== undefined) {
       await setAnkiKey(key.trim() === "" ? undefined : key.trim())
     }
     const target = await getAnkiTarget()
     const granted = await requestPermission(target.url)
+    if (run !== this.runs) {
+      return
+    }
     if (granted.isOk() && granted.value.needsKey && target.key === undefined) {
       this.status = { kind: "key" }
       this.busy = false
       return
     }
-    await this.settle(granted.asyncAndThen(() => ensureNoteType(target)).andThen(() => deckNames(target)))
-    this.busy = false
+    await this.settle(
+      run,
+      granted.asyncAndThen(() => ensureNoteType(target)).andThen(() => deckNames(target)),
+    )
   }
 
-  private settle = async (decks: ResultAsync<Array<string>, AnkiError>): Promise<void> => {
+  /** Shows what `decks` gives, unless a newer request started meanwhile. */
+  private settle = async (run: number, decks: ResultAsync<Array<string>, AnkiError>): Promise<void> => {
     const result = await decks
+    if (run !== this.runs) {
+      return
+    }
+    this.busy = false
     this.status = result.match(
       (names): AnkiStatus => ({ kind: "connected", decks: names }),
       (error): AnkiStatus => (error.kind === "key" ? { kind: "key" } : { kind: "error", error }),

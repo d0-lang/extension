@@ -33,11 +33,14 @@ export const getAnkiTarget = async (): Promise<AnkiTarget> => {
   }
 }
 
-/** Unset goes back to the add-on's default address. */
+/**
+ * Unset goes back to the add-on's default address. Drops the API key, which belongs to the AnkiConnect it was
+ * entered for, so another one is never sent it.
+ */
 export const setAnkiUrl = async (ankiUrl: string | undefined): Promise<void> => {
   await (ankiUrl === undefined
-    ? browser.storage.local.remove("ankiUrl")
-    : browser.storage.local.set({ ankiUrl }))
+    ? browser.storage.local.remove(["ankiUrl", "ankiKey"])
+    : Promise.all([browser.storage.local.set({ ankiUrl }), browser.storage.local.remove("ankiKey")]))
 }
 
 export const setAnkiKey = async (ankiKey: string | undefined): Promise<void> => {
