@@ -36,7 +36,7 @@ beforeEach(() => {
     "https://other.example": { url: "https://other.example", languages: ["fi_en"] },
   }
   // pl_en is not in use, fi_en is on another server, and uk_en is no longer offered.
-  stored.serverByLang = { ru_en: URL_, de_en: URL_, uk_en: URL_, fi_en: "https://other.example" }
+  stored.serverByLang = { ru_en: [URL_], de_en: [URL_], uk_en: [URL_], fi_en: ["https://other.example"] }
   stored.serverLabels = { [URL_]: KEPT }
 })
 

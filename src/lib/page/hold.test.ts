@@ -106,6 +106,40 @@ describe("watchAltHold", () => {
     expect(show).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves the wheel to the popover's sideways part while the cursor is on it and it overflows", () => {
+    const scroller = document.createElement("div")
+    const sideways = document.createElement("div")
+    const scrollBy = vi.fn()
+    scroller.scrollBy = scrollBy
+    Object.defineProperties(sideways, { scrollWidth: { value: 300 }, clientWidth: { value: 100 } })
+    vi.spyOn(sideways, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 100, 30))
+    watchAltHold(fakeContext(aborts.signal), {
+      isEnabled: () => true,
+      wordAt: () => undefined,
+      isOverPopover: () => false,
+      popoverScroller: () => scroller,
+      popoverSideways: () => sideways,
+      show,
+      close,
+    })
+    pressAlt()
+    const wheel = (y: number) => {
+      const event = new WheelEvent("wheel", { deltaY: 40, cancelable: true })
+      // happy-dom leaves these out of a wheel event's init.
+      Object.defineProperties(event, {
+        altKey: { value: true },
+        clientX: { value: 50 },
+        clientY: { value: y },
+      })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(wheel(110)).toBe(false)
+    expect(scrollBy).not.toHaveBeenCalled()
+    expect(wheel(20)).toBe(true)
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+  })
+
   it("does not look a word up again when the text moves under a still cursor", () => {
     const [first] = texts()
     hold([hitOn(first!, "Kaiser", 10), hitOn(first!, "Kaiser", 14), hitOn(first!, "Kaiser", 18)])

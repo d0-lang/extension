@@ -103,5 +103,8 @@ export const createPopoverHost = (ctx: ContentScriptContext, css?: string) => {
       current !== undefined && document.elementFromPoint(x, y) === current.host,
     scroller: (): HTMLElement | undefined =>
       current?.shadow.querySelector<HTMLElement>("[data-popover-scroll]") ?? undefined,
+    /** The footer's languages, which scroll sideways. */
+    sideways: (): HTMLElement | undefined =>
+      current?.shadow.querySelector<HTMLElement>("[data-popover-sideways]") ?? undefined,
   }
 }

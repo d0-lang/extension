@@ -17,6 +17,7 @@
     getSeeds,
     getLanguageOrder,
     getServerByLang,
+    routesOf,
     setAnkiDeck,
     setAnkiEnabled,
     type AnkiDecks,
@@ -50,7 +51,7 @@
     enabled = on
     keptCount = seeds.length
     chosen = picked
-    languages = sourceLanguages(Object.keys(serverByLang), order)
+    languages = sourceLanguages(routesOf(serverByLang), order)
   }
 
   onMount(() => {

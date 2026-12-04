@@ -1,11 +1,13 @@
 /**
- * Bound servers, which server answers each language, and unresolved server issues.
- * `bindServer` writes one server record and remaps the selected language pairs onto it.
+ * Bound servers, which servers answer each language, and unresolved server issues.
+ * `bindServer` writes one server record and maps the selected language pairs onto it.
  */
 import { ResultAsync } from "neverthrow"
 import { toError } from "../errors"
 import { getServerLabels, type ServerLabels } from "./labels"
+import { getChipNames, getLanguageOrder, type ChipNames } from "./languages"
 import { updateServers } from "./lock"
+import { parseRoute, routeKey } from "./routes"
 
 /** Language pair advertised by a dictionary server, e.g. `de_en`. */
 export type LanguagePair = string
@@ -50,8 +52,8 @@ export type ContextSending = "all" | "unblocked" | "none"
 /** What a server was set to, with the default for servers bound before it was asked. */
 export const contextSending = (server: BoundServer): ContextSending => server.context ?? "unblocked"
 
-/** Which bound server URL to use for each language pair. */
-export type ServerByLang = Record<LanguagePair, string>
+/** The bound server URLs for each language pair, in the order they were added. */
+export type ServerByLang = Record<LanguagePair, Array<string>>
 /** Normalized server URL → bound record. Key matches `BoundServer.url`. */
 export type Servers = Record<string, BoundServer>
 
@@ -76,11 +78,23 @@ export const getServers = async (): Promise<Servers> => {
     : empty.servers
 }
 
+/** Reads a pair stored with a single server, from before a pair could have several, as a list of one. */
 export const getServerByLang = async (): Promise<ServerByLang> => {
   const { serverByLang } = await browser.storage.local.get("serverByLang")
-  return serverByLang !== undefined && typeof serverByLang === "object" && !Array.isArray(serverByLang)
-    ? (serverByLang as ServerByLang)
-    : empty.serverByLang
+  if (
+    serverByLang === undefined ||
+    serverByLang === null ||
+    typeof serverByLang !== "object" ||
+    Array.isArray(serverByLang)
+  ) {
+    return empty.serverByLang
+  }
+  return Object.fromEntries(
+    Object.entries(serverByLang as Record<string, unknown>).flatMap(([lang, urls]) => {
+      const listed = (Array.isArray(urls) ? urls : [urls]).filter((url) => typeof url === "string")
+      return listed.length === 0 ? [] : [[lang, listed]]
+    }),
+  )
 }
 
 export const getServerIssues = async (): Promise<ServerIssues> => {
@@ -99,7 +113,7 @@ export const setServerIssue = (url: string, issue: ServerIssue): ResultAsync<voi
     toError,
   )
 
-const withoutUrls = <T extends ServerIssues | ServerLabels>(
+const withoutUrls = <T extends ServerIssues | ServerLabels | ChipNames>(
   byUrl: T,
   urls: ReadonlyArray<string | undefined>,
 ): T => Object.fromEntries(Object.entries(byUrl).filter(([url]) => !urls.includes(url))) as T
@@ -109,31 +123,66 @@ export const getStoredServer = async (url: string): Promise<BoundServer | undefi
   return servers[url]
 }
 
-/** Delete the record, with its pinned key, its issue, its label explanations, and every language mapped to it. */
+/** Drops pairs left without a server. */
+const compact = (serverByLang: ServerByLang): ServerByLang =>
+  Object.fromEntries(Object.entries(serverByLang).filter(([, urls]) => urls.length > 0))
+
+/**
+ * Delete the record, with its pinned key, its issue, its label explanations, its footer names, and its place on every
+ * language mapped to it.
+ */
 export const removeServer = (url: string): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
     updateServers(async () => {
-      const [servers, serverByLang, serverIssues, serverLabels] = await Promise.all([
+      const [servers, serverByLang, serverIssues, serverLabels, chipNames] = await Promise.all([
         getServers(),
         getServerByLang(),
         getServerIssues(),
         getServerLabels(),
+        getChipNames(),
       ])
       const { [url]: _removed, ...nextServers } = servers
 
       await browser.storage.local.set({
         servers: nextServers,
-        serverByLang: Object.fromEntries(Object.entries(serverByLang).filter(([, mapped]) => mapped !== url)),
+        serverByLang: compact(
+          Object.fromEntries(
+            Object.entries(serverByLang).map(([lang, urls]) => [
+              lang,
+              urls.filter((mapped) => mapped !== url),
+            ]),
+          ),
+        ),
         serverIssues: withoutUrls(serverIssues, [url]),
         serverLabels: withoutUrls(serverLabels, [url]),
+        chipNames: withoutUrls(chipNames, [url]),
       })
     }),
     toError,
   )
 
 /**
- * Make `selectedLanguages` the only languages mapped to `server`, and clear its issue.
- * `movedFrom` is purged: its record, its issue, its label explanations, and every language mapped to it.
+ * `urls` with `server` in it exactly when `selected`. It keeps its place, or that of `movedFrom`, and is added last
+ * otherwise.
+ */
+const placed = (
+  urls: ReadonlyArray<string>,
+  server: string,
+  selected: boolean,
+  movedFrom: string | undefined,
+) => {
+  const renamed = [...new Set(urls.map((url) => (url === movedFrom ? server : url)))]
+  if (!selected) {
+    return renamed.filter((url) => url !== server)
+  }
+  return renamed.includes(server) ? renamed : [...renamed, server]
+}
+
+/**
+ * Make `selectedLanguages` the only languages mapped to `server`, next to any other servers they are on, and clear its
+ * issue. Footer names of the languages it no longer has go.
+ * `movedFrom` is replaced by `server` in the languages, their order and their names, and its record, issue and label
+ * explanations go.
  */
 export const bindServer = (
   server: BoundServer,
@@ -142,30 +191,51 @@ export const bindServer = (
 ): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
     updateServers(async () => {
-      const [servers, serverByLang, serverIssues, serverLabels] = await Promise.all([
+      const [servers, serverByLang, serverIssues, serverLabels, chipNames, order] = await Promise.all([
         getServers(),
         getServerByLang(),
         getServerIssues(),
         getServerLabels(),
+        getChipNames(),
+        getLanguageOrder(),
       ])
 
-      const nextServerByLang = Object.fromEntries(
-        Object.entries(serverByLang).filter(([, url]) => url !== server.url && url !== movedFrom),
+      const langs = [...new Set([...Object.keys(serverByLang), ...selectedLanguages])]
+      const nextServerByLang = compact(
+        Object.fromEntries(
+          langs.map((lang) => [
+            lang,
+            placed(serverByLang[lang] ?? [], server.url, selectedLanguages.includes(lang), movedFrom),
+          ]),
+        ),
       )
-      for (const lang of selectedLanguages) {
-        nextServerByLang[lang] = server.url
-      }
 
       const nextServers = { ...servers, [server.url]: server }
       if (movedFrom !== undefined) {
         delete nextServers[movedFrom]
       }
 
+      const names = { ...chipNames[movedFrom ?? ""], ...chipNames[server.url] }
+      const keptNames = Object.fromEntries(
+        Object.entries(names).filter(([lang]) => selectedLanguages.includes(lang)),
+      )
+      const nextChipNames = withoutUrls(chipNames, [server.url, movedFrom])
+
       await browser.storage.local.set({
         servers: nextServers,
         serverByLang: nextServerByLang,
         serverIssues: withoutUrls(serverIssues, [server.url, movedFrom]),
         serverLabels: withoutUrls(serverLabels, [movedFrom]),
+        chipNames:
+          Object.keys(keptNames).length === 0 ? nextChipNames : { ...nextChipNames, [server.url]: keptNames },
+        ...(movedFrom === undefined
+          ? {}
+          : {
+              languageOrder: order.map((key) => {
+                const route = parseRoute(key)
+                return route?.url === movedFrom ? routeKey({ ...route, url: server.url }) : key
+              }),
+            }),
       })
     }),
     toError,

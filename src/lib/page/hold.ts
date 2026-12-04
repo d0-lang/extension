@@ -5,13 +5,15 @@ import { isFromUser } from "./user-input"
 /** Sweeping across a sentence must not send every word to a server. */
 const SETTLE_MS = 120
 
-const WHEEL_LINE_PX = 20
+export const WHEEL_LINE_PX = 20
 
 type HoldOptions = {
   isEnabled: () => boolean
   wordAt: (x: number, y: number) => WordHit | undefined
   isOverPopover: (x: number, y: number) => boolean
   popoverScroller: () => Element | undefined
+  /** The part of the popover that scrolls sideways, which takes the wheel itself while the cursor is on it. */
+  popoverSideways?: () => Element | undefined
   show: (hit: WordHit) => void
   close: () => void
 }
@@ -69,7 +71,7 @@ const isGone = (hit: WordHit): boolean => hit.range.collapsed || hit.range.getCl
  */
 export const watchAltHold = (
   ctx: ContentScriptContext,
-  { isEnabled, wordAt, isOverPopover, popoverScroller, show, close }: HoldOptions,
+  { isEnabled, wordAt, isOverPopover, popoverScroller, popoverSideways, show, close }: HoldOptions,
 ) => {
   let pointer: { x: number; y: number } | undefined
   let holding = false
@@ -161,6 +163,18 @@ export const watchAltHold = (
     if (!event.altKey) {
       release(true)
       return
+    }
+    const sideways = popoverSideways?.()
+    if (sideways !== undefined && sideways.scrollWidth > sideways.clientWidth) {
+      const { left, right, top, bottom } = sideways.getBoundingClientRect()
+      if (
+        event.clientX >= left &&
+        event.clientX <= right &&
+        event.clientY >= top &&
+        event.clientY <= bottom
+      ) {
+        return
+      }
     }
     event.preventDefault()
     const scroller = popoverScroller()

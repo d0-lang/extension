@@ -1,15 +1,18 @@
 /** The bound languages in the order the popover's footer shows them. */
-import { boundLanguages } from "$lib/dict"
-import { getLanguageOrder, orderLanguages } from "$lib/storage"
+import { boundLanguages, type BoundRoute } from "$lib/dict"
+import { getLanguageOrder, orderRoutes } from "$lib/storage"
 
-/** Storage keys that change the languages or their order. */
-export const LANGUAGE_KEYS = ["servers", "serverByLang", "serverIssues", "languageOrder"]
+/** Storage keys that change the languages, their order, or their names. */
+export const LANGUAGE_KEYS = ["servers", "serverByLang", "serverIssues", "languageOrder", "chipNames"]
 
-/** Every bound language in order, with the paused ones in their place, and which of them are paused. */
-export const orderedLanguages = async (): Promise<{ order: Array<string>; paused: Array<string> }> => {
+/** Every bound route in order, with the paused ones in their place, and the keys of the paused ones. */
+export const orderedLanguages = async (): Promise<{ order: Array<BoundRoute>; paused: Array<string> }> => {
   const [bound, stored] = await Promise.all([
     boundLanguages().unwrapOr({ languages: [], paused: [] }),
     getLanguageOrder(),
   ])
-  return { order: orderLanguages([...bound.languages, ...bound.paused], stored), paused: bound.paused }
+  return {
+    order: orderRoutes([...bound.languages, ...bound.paused], stored),
+    paused: bound.paused.map(({ key }) => key),
+  }
 }

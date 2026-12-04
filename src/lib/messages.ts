@@ -2,8 +2,9 @@
 import { ResultAsync, err, ok } from "neverthrow"
 import type { LookupContext } from "./dict/api"
 import { fromUnknown, type DictError } from "./dict/errors"
-import type { LookupOutcome } from "./dict/lookup"
+import type { BoundRoute, LookupOutcome } from "./dict/lookup"
 import type { LookupHints } from "./dict/rank"
+import { parseRoute, type Route } from "./storage/routes"
 
 /** Background to content: the context menu item was pressed in this frame. */
 export type OpenLookupMessage = { type: "lookup:open"; selectionText: string | undefined }
@@ -17,16 +18,21 @@ export type LookupRequestMessage = {
 }
 
 /**
- * Plain data, because a `Result` does not survive messaging. `languages` are the bound ones a lookup can ask.
+ * Plain data, because a `Result` does not survive messaging. `languages` are the bound routes a lookup can ask.
  * `paused` are bound but skipped until the user resolves their server's issue.
- * `tried` are the languages asked, in order, whether or not one answered.
+ * `tried` are the keys of the routes asked, in order, whether or not one answered.
  */
-export type LookupReply = { languages: Array<string>; paused: Array<string>; tried: Array<string> } & (
-  ({ ok: true } & LookupOutcome) | { ok: false; error: DictError }
-)
+export type LookupReply = {
+  languages: Array<BoundRoute>
+  paused: Array<BoundRoute>
+  tried: Array<string>
+} & (({ ok: true } & LookupOutcome) | { ok: false; error: DictError })
 
-/** Content to background: the popover shows `word`, answered or missed in `lang`, which the report page then offers. */
-export type ShownLookupMessage = { type: "lookup:shown"; word: string; lang: string }
+/**
+ * Content to background: the popover shows `word`, answered or missed in `lang` on `server`, which the report page
+ * then offers.
+ */
+export type ShownLookupMessage = { type: "lookup:shown"; word: string; lang: string; server: string }
 
 /** Content to background: fetch the recording at `url`, so the request carries nothing of the page. */
 export type AudioRequestMessage = { type: "audio:request"; url: string }
@@ -45,7 +51,8 @@ export const isLookupRequestMessage = (message: unknown): message is LookupReque
 export const isShownLookupMessage = (message: unknown): message is ShownLookupMessage =>
   (message as ShownLookupMessage | undefined)?.type === "lookup:shown" &&
   typeof (message as ShownLookupMessage).word === "string" &&
-  typeof (message as ShownLookupMessage).lang === "string"
+  typeof (message as ShownLookupMessage).lang === "string" &&
+  typeof (message as ShownLookupMessage).server === "string"
 
 const isLookupContext = (value: unknown): value is LookupContext | undefined =>
   value === undefined ||
@@ -81,21 +88,32 @@ export const requestLookup = (
     (error): LookupReply => ({ ok: false, languages: [], paused: [], tried: [], error }),
   )
 
+/** The route that answered `reply`. Unset on a miss or a failure. */
+export const answeredRoute = (reply: LookupReply): Route | undefined =>
+  reply.ok && reply.lang !== undefined && reply.server !== undefined
+    ? { lang: reply.lang, url: reply.server }
+    : undefined
+
 /**
- * The language a report on `reply` goes to: the one that answered, or on a miss the one ranked first.
+ * The route a report on `reply` goes to: the one that answered, or on a miss the one ranked first.
  * Unset when the lookup failed.
  */
-export const reportLanguage = (reply: LookupReply): string | undefined =>
-  reply.ok ? (reply.lang ?? reply.tried[0]) : undefined
+export const reportRoute = (reply: LookupReply): Route | undefined =>
+  reply.ok ? (answeredRoute(reply) ?? parseRoute(reply.tried[0] ?? "")) : undefined
 
 /** Tell the background which answer the popover shows. Sends nothing when the lookup failed. */
 export const sendShownLookup = (word: string, reply: LookupReply): void => {
-  const lang = reportLanguage(reply)
-  if (lang === undefined) {
+  const route = reportRoute(reply)
+  if (route === undefined) {
     return
   }
   browser.runtime
-    .sendMessage({ type: "lookup:shown", word, lang } satisfies ShownLookupMessage)
+    .sendMessage({
+      type: "lookup:shown",
+      word,
+      lang: route.lang,
+      server: route.url,
+    } satisfies ShownLookupMessage)
     .catch((error: unknown) => console.warn("Could not keep the shown lookup", error))
 }
 

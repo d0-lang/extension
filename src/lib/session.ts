@@ -1,15 +1,19 @@
 /**
- * What a page remembers between lookups: the language the user picked, the last one that answered, and recent replies.
+ * What a page remembers between lookups: the language and server the user picked, the language that last answered,
+ * and recent replies.
  * All of it ends with the page, so no list of visited sites gets stored.
  */
 import type { LookupContext } from "$lib/dict/api"
 import { requestLookup, type LookupReply } from "$lib/messages"
+import { parseRoute } from "$lib/storage/routes"
 import { contextText, detectLanguages } from "./page/language"
 
 const MAX_CACHED_REPLIES = 200
 
 export const createSession = () => {
+  /** A route key, or a pair for each of its routes. */
   let pinned: string | undefined
+  /** A pair. */
   let lastWorked: string | undefined
   const replies = new Map<string, LookupReply>()
 
@@ -67,7 +71,8 @@ export const createSession = () => {
       return pinned
     },
     // `de_en` is read as German. Unset until a language has answered on this page.
-    locale: (): string | undefined => (pinned ?? lastWorked)?.split("_")[0],
+    locale: (): string | undefined =>
+      (pinned === undefined ? lastWorked : (parseRoute(pinned)?.lang ?? pinned))?.split("_")[0],
     clearReplies: () => replies.clear(),
   }
 }

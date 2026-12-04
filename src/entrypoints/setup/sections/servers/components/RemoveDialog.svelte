@@ -32,8 +32,8 @@
         <DialogDescription>{target.url}</DialogDescription>
       </DialogHeader>
       <p class="text-sm">
-        {#if target.languages.length > 0}
-          Lookups for {target.languages.map(pairName).join(", ")} will stop working.
+        {#if setup.onlyOn(target).length > 0}
+          Lookups for {setup.onlyOn(target).map(pairName).join(", ")} will stop working.
         {/if}
         The stored key is deleted too, so adding this server again trusts whatever key it sends then.
       </p>

@@ -29,11 +29,11 @@
     keep,
   }: {
     entries: Array<LookupEntry>
-    /** The language `entries` are in, which a `see` link is looked up in. */
+    /** The key of the route `entries` came from, which a `see` link is looked up in. */
     language: string | undefined
     /** The server that sent `entries`, whose own host may serve their audio. */
     server: string | undefined
-    /** The server's explanations of the labels it sends for `language`. */
+    /** The server's explanations of the labels it sends for the pair `entries` are in. */
     labels: PairLabels
     showIpa: boolean
     audio: AudioPlayer

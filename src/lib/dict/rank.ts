@@ -1,10 +1,12 @@
+import { namesRoute, parseRoute, type Route } from "../storage/routes"
+
 /** What the page knows about its language. */
 export type LookupHints = {
-  /** Chosen by the user for this page. */
+  /** Chosen by the user for this page: a route key, or a pair for each of its routes. */
   pinned: string | undefined
   /** Detected from the text around the word, best first. */
   detected: Array<string>
-  /** The language that last returned entries on this page. */
+  /** The pair that last returned entries on this page. */
   lastWorked: string | undefined
 }
 
@@ -12,23 +14,28 @@ export type LookupHints = {
 const baseLanguage = (code: string): string => code.toLowerCase().split(/[-_]/, 1)[0] ?? ""
 
 /**
- * Bound languages to try, in order.
- * A detected language that is bound is the only one tried, so the word goes to one server.
+ * Bound routes to try, in order. A pair's routes stay in the order given, so one server is the fallback of another.
+ * A detected language that is bound is the only one tried, so the word goes to its servers alone.
  */
-export const rankLanguages = (
-  bound: ReadonlyArray<string>,
+export const rankRoutes = <T extends Route>(
+  bound: ReadonlyArray<T>,
   { pinned, detected, lastWorked }: LookupHints,
-): Array<string> => {
-  if (pinned !== undefined && bound.includes(pinned)) {
-    return [pinned]
+): Array<T> => {
+  const named = (key: string | undefined) =>
+    key === undefined ? [] : bound.filter((route) => namesRoute(key, route))
+  // A pinned server that is gone, like one paused or removed, leaves the word to its pair's other servers.
+  const chosen = named(pinned)
+  const chosenPair = chosen.length > 0 ? chosen : named(parseRoute(pinned ?? "")?.lang)
+  if (chosenPair.length > 0) {
+    return chosenPair
   }
-  for (const code of bound.length > 1 ? detected : []) {
-    const matches = bound.filter((lang) => baseLanguage(lang) === baseLanguage(code))
+  const pairs = new Set(bound.map(({ lang }) => lang))
+  for (const code of pairs.size > 1 ? detected : []) {
+    const matches = bound.filter(({ lang }) => baseLanguage(lang) === baseLanguage(code))
     if (matches.length > 0) {
       return matches
     }
   }
-  return lastWorked !== undefined && bound.includes(lastWorked)
-    ? [lastWorked, ...bound.filter((lang) => lang !== lastWorked)]
-    : [...bound]
+  const worked = named(lastWorked)
+  return [...worked, ...bound.filter((route) => !worked.includes(route))]
 }
