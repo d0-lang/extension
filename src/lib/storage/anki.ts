@@ -38,9 +38,11 @@ export const getAnkiTarget = async (): Promise<AnkiTarget> => {
  * entered for, so another one is never sent it.
  */
 export const setAnkiUrl = async (ankiUrl: string | undefined): Promise<void> => {
-  await (ankiUrl === undefined
-    ? browser.storage.local.remove(["ankiUrl", "ankiKey"])
-    : Promise.all([browser.storage.local.set({ ankiUrl }), browser.storage.local.remove("ankiKey")]))
+  // The key goes first, so a read in between gets the old address without it, never the new one with it.
+  await browser.storage.local.remove(ankiUrl === undefined ? ["ankiKey", "ankiUrl"] : "ankiKey")
+  if (ankiUrl !== undefined) {
+    await browser.storage.local.set({ ankiUrl })
+  }
 }
 
 export const setAnkiKey = async (ankiKey: string | undefined): Promise<void> => {
