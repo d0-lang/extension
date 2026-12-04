@@ -5,7 +5,7 @@
   import type { LookupEntry } from "$lib/dict/types"
   import { sourceLinks, type SourceLink } from "$lib/dict/sources"
   import type { LookupReply } from "$lib/messages"
-  import type { MarkStyle } from "$lib/storage"
+  import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
   import type { AnchorRect } from "../page/pick"
   import { AudioPlayer } from "$lib/popover/audio.svelte"
   import BackBar from "$lib/popover/BackBar.svelte"
@@ -34,7 +34,8 @@
     anchor,
     moved,
     dark,
-    showIpa,
+    shownIpa,
+    shownLabels,
     markStyle,
     highlight,
     marks,
@@ -53,7 +54,8 @@
      */
     moved?: () => { x: number; y: number } | undefined
     dark: boolean
-    showIpa: boolean
+    shownIpa: Shown
+    shownLabels: Shown
     markStyle: MarkStyle
     /** Covers the looked-up word. `dark` is the page behind it, which picks the colour that shows up there. */
     highlight: { range: Range; dark: boolean } | undefined
@@ -514,7 +516,8 @@
                 language={shownLanguage(result)}
                 server={result.server}
                 labels={result.labels}
-                {showIpa}
+                showIpa={isShownIn(shownIpa, result.lang)}
+                showLabels={isShownIn(shownLabels, result.lang)}
                 {audio}
                 follow={followLink}
                 reserveEnd={links.length > 0}

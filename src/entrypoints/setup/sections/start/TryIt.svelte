@@ -213,6 +213,7 @@
           server={undefined}
           labels={{}}
           showIpa
+          showLabels
           {audio}
           follow={() => {}}
         />

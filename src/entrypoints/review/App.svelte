@@ -3,7 +3,7 @@
   import { prefersReducedMotion } from "svelte/motion"
   import PageHeader from "$lib/components/PageHeader.svelte"
   import { playableAudio } from "$lib/dict/entries"
-  import { getShowIpa } from "$lib/storage"
+  import { getShownIpa, isShownIn, type Shown } from "$lib/storage"
   import CardPreview from "./CardPreview.svelte"
   import Editor from "./Editor.svelte"
   import { noteFields } from "./fields"
@@ -17,8 +17,8 @@
   import WordList from "./WordList.svelte"
 
   const review = new Review()
-  /** Whether cards get IPA, as the popover shows it. */
-  let ipa = $state(true)
+  /** Which cards get IPA, as the popover shows it. */
+  let ipa = $state.raw<Shown>({ on: true, off: [] })
   let dark = $state(false)
   let legend = $state<KeyLegend>()
 
@@ -33,11 +33,11 @@
     if (current === undefined || draft === undefined) {
       return undefined
     }
-    return noteFields(current, draft, ipa)
+    return noteFields(current, draft, isShownIn(ipa, current.lang))
   })
 
   onMount(() => {
-    void getShowIpa().then((shown) => (ipa = shown))
+    void getShownIpa().then((shown) => (ipa = shown))
     // `.dark` on the root is the extension's theme, which the preview follows.
     const root = document.documentElement
     dark = root.classList.contains("dark")

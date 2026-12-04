@@ -22,6 +22,7 @@
     server,
     labels,
     showIpa,
+    showLabels,
     audio,
     follow,
     reserveEnd = false,
@@ -36,6 +37,7 @@
     /** The server's explanations of the labels it sends for the pair `entries` are in. */
     labels: PairLabels
     showIpa: boolean
+    showLabels: boolean
     audio: AudioPlayer
     follow: (target: string, language: string | undefined) => void
     /** Keeps the end of the last sense free, for the Sources link to sit beside it. */
@@ -89,7 +91,7 @@
           </h2>
           {#if posName(entry.pos) !== ""}{" "}<span class="text-muted-foreground text-xs"
               >{posName(entry.pos)}</span
-            >{/if}{#each entry.labels ?? [] as label (label)}{" "}<LabelTag
+            >{/if}{#each showLabels ? (entry.labels ?? []) : [] as label (label)}{" "}<LabelTag
               {label}
               explanation={explanationOf(labels, label)}
             />{/each}

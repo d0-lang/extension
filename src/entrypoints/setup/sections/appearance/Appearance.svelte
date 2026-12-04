@@ -9,22 +9,26 @@
   import { Button } from "$lib/components/ui/button"
   import { Dialog, DialogContent, DialogHeader, DialogTitle } from "$lib/components/ui/dialog"
   import { ToggleGroupItem } from "$lib/components/ui/toggle-group"
-  import { Label } from "$lib/components/ui/label"
-  import { Switch } from "$lib/components/ui/switch"
   import {
     getMarkStyle,
-    getShowIpa,
+    getShownIpa,
+    getShownLabels,
     getTheme,
     setMarkStyle,
-    setShowIpa,
+    setShownIpa,
+    setShownLabels,
     setTheme,
+    type LanguagePair,
     type MarkStyle,
+    type Shown,
     type Theme,
   } from "$lib/storage"
   import Choice from "../../controls/Choice.svelte"
   import SectionTitle from "../../layout/SectionTitle.svelte"
   import LanguageOrder from "./LanguageOrder.svelte"
+  import { LANGUAGE_KEYS, orderedLanguages } from "./languages"
   import PopoverPreview from "./PopoverPreview.svelte"
+  import ShownSwitch from "./ShownSwitch.svelte"
   import { canUnderline } from "./underline"
 
   const themes = [
@@ -41,7 +45,10 @@
   let theme = $state<Theme>("system")
   /** The preview in a dialog, on screens without room for it beside the settings. */
   let previewOpen = $state(false)
-  let showIpa = $state(true)
+  let shownIpa = $state.raw<Shown>({ on: true, off: [] })
+  let shownLabels = $state.raw<Shown>({ on: true, off: [] })
+  /** Each pair once, in the language order, for the menus that turn IPA and labels off in some. */
+  let pairs = $state.raw<Array<LanguagePair>>([])
   let markStyle = $state<MarkStyle>("tint")
   /** Without the underline, tint is the only style left, so the choice is not shown. */
   let underlines = $state(false)
@@ -50,18 +57,36 @@
   /** Set once the language order is read, so the list does not appear after the rest. */
   let orderLoaded = $state(false)
 
-  onMount(async () => {
-    const [storedTheme, storedIpa, storedMark, drawsUnderline] = await Promise.all([
-      getTheme(),
-      getShowIpa(),
-      getMarkStyle(),
-      canUnderline(),
-    ])
-    theme = storedTheme
-    showIpa = storedIpa
-    markStyle = storedMark
-    underlines = drawsUnderline
-    loaded = true
+  const loadPairs = async () => {
+    const { order } = await orderedLanguages()
+    pairs = [...new Set(order.map(({ lang }) => lang))]
+  }
+
+  onMount(() => {
+    void (async () => {
+      const [storedTheme, storedIpa, storedLabels, storedMark, drawsUnderline] = await Promise.all([
+        getTheme(),
+        getShownIpa(),
+        getShownLabels(),
+        getMarkStyle(),
+        canUnderline(),
+        loadPairs(),
+      ])
+      theme = storedTheme
+      shownIpa = storedIpa
+      shownLabels = storedLabels
+      markStyle = storedMark
+      underlines = drawsUnderline
+      loaded = true
+    })()
+    // Adding a server or a language changes the pairs, from this tab or another.
+    const onChanged = (changes: Record<string, unknown>, area: string) => {
+      if (area === "local" && LANGUAGE_KEYS.some((key) => key in changes)) {
+        void loadPairs()
+      }
+    }
+    browser.storage.onChanged.addListener(onChanged)
+    return () => browser.storage.onChanged.removeListener(onChanged)
   })
 
   const onTheme = async (next: string) => {
@@ -82,9 +107,14 @@
     await setMarkStyle(picked.value)
   }
 
-  const onIpa = async (checked: boolean) => {
-    showIpa = checked
-    await setShowIpa(checked)
+  const onIpa = async (next: Shown) => {
+    shownIpa = next
+    await setShownIpa(next)
+  }
+
+  const onLabels = async (next: Shown) => {
+    shownLabels = next
+    await setShownLabels(next)
   }
 </script>
 
@@ -132,22 +162,36 @@
           </Choice>
         </div>
       {/if}
-      <div class="flex items-center justify-between gap-4 p-4">
-        <div class="flex flex-col gap-0.5">
-          <Label for="show-ipa">Show IPA</Label>
-          <p class="text-muted-foreground text-sm">
-            The phonetic spelling under each word, like <span class="text-foreground">/ˈhɛləʊ/</span> for hello.
-          </p>
-        </div>
-        <Switch id="show-ipa" checked={showIpa} onCheckedChange={(checked) => void onIpa(checked)} />
-      </div>
+      <ShownSwitch
+        id="show-ipa"
+        title="Show IPA"
+        shown={shownIpa}
+        {pairs}
+        change={(next) => void onIpa(next)}
+      >
+        {#snippet description()}
+          The phonetic spelling under each word, like <span class="text-foreground">/ˈhɛləʊ/</span> for hello.
+        {/snippet}
+      </ShownSwitch>
+      <ShownSwitch
+        id="show-labels"
+        title="Show labels"
+        shown={shownLabels}
+        {pairs}
+        change={(next) => void onLabels(next)}
+      >
+        {#snippet description()}
+          The tags beside each word, like <span class="text-foreground">informal</span> or
+          <span class="text-foreground">US</span>.
+        {/snippet}
+      </ShownSwitch>
       <LanguageOrder onload={() => (orderLoaded = true)} />
     </div>
     <!-- Stuck at the height it starts at, so scrolling never moves it: under the header, title and gaps while the
          window scrolls, and under the title and gaps once the section scrolls inside the page's card. -->
     <div class="self-stretch @max-[48rem]:hidden">
       <div class="sticky top-[8.25rem] xl:top-[4.75rem]">
-        <PopoverPreview class={["mx-auto", !loaded && "invisible"]} {showIpa} {markStyle} />
+        <PopoverPreview class={["mx-auto", !loaded && "invisible"]} {shownIpa} {shownLabels} {markStyle} />
       </div>
     </div>
   </div>
@@ -158,6 +202,6 @@
     <DialogHeader>
       <DialogTitle>Popover preview</DialogTitle>
     </DialogHeader>
-    <PopoverPreview class="mx-auto" {showIpa} {markStyle} />
+    <PopoverPreview class="mx-auto" {shownIpa} {shownLabels} {markStyle} />
   </DialogContent>
 </Dialog>
