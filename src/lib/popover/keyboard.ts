@@ -140,7 +140,8 @@ export const listenForKeys = ({
     }
     const languageStep = languageSteps[event.code]
     if (languageStep !== undefined) {
-      return stepLanguage !== undefined && !event.repeat && stepLanguage(languageStep)
+      // Only a real Z or C, so a page can't send the word to another server.
+      return stepLanguage !== undefined && event.isTrusted && !event.repeat && stepLanguage(languageStep)
     }
     const scrollStep = scrollSteps[event.code]
     if (scrollStep !== undefined) {
