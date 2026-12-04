@@ -141,8 +141,8 @@
       <div class="flex flex-col gap-0.5">
         <Label for="anki-address">Address</Label>
         <p class="text-muted-foreground text-sm">
-          Where AnkiConnect listens. Change it if Anki runs on another port or computer. Another computer's
-          AnkiConnect needs <span class="text-foreground">webBindAddress</span> set to listen beyond itself.
+          For Anki on another port or computer, which also needs AnkiConnect's
+          <span class="text-foreground">webBindAddress</span> set.
         </p>
       </div>
       <Input
