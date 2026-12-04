@@ -101,7 +101,7 @@
         Open any page in a language you added and do the same. This ticks itself off on your first lookup.
       </p>
     </Step>
-    <Step title="Check these out" done={done[3] === true} current={current === 3}>
+    <Step title="Check these out:" done={done[3] === true} current={current === 3}>
       <div class="flex flex-wrap items-center gap-2">
         <Button href="#appearance" variant="outline">Open Appearance</Button>
         <Button href="#hotkeys" variant="outline">Open Hotkeys</Button>
