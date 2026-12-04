@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { placePopover, roomOn } from "./position"
+import { pickSide, placePopover, roomOn } from "./position"
 
 const viewport = { width: 1000, height: 800 }
 const size = (height: number) => ({ width: 300, height })
@@ -48,5 +48,12 @@ describe("placePopover", () => {
     const place = placePopover({ top: 110, bottom: 130, left: 100, right: 140 }, size(300), tiny)
     expect(place).toMatchObject({ side: "below", maxHeight: 120 })
     expect(place.top).toBeLessThan(130)
+  })
+})
+
+describe("pickSide", () => {
+  it("goes above a word low on the screen once the popover is at full height, though a short one fits below", () => {
+    expect(pickSide(at(600), size(100), viewport)).toBe("below")
+    expect(pickSide(at(600), size(Infinity), viewport)).toBe("above")
   })
 })

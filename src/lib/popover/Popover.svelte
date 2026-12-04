@@ -11,7 +11,7 @@
   import EntryList from "$lib/popover/EntryList.svelte"
   import { listenForKeys } from "./keyboard"
   import LanguageBar from "$lib/popover/LanguageBar.svelte"
-  import { placePopover, type Side } from "./position"
+  import { pickSide, placePopover, type Side } from "./position"
   import { highlightRanges, type Paint } from "./highlight"
   import {
     errorText,
@@ -203,15 +203,11 @@
   onDestroy(audio.stop)
   /** How far the word has moved, which the popover moves with. */
   let shift = $state({ x: 0, y: 0 })
-  /** Whether the word has moved since the lookup opened. */
-  let wordMoved = false
-  /** Whether the popover has been placed, so `place.side` is a side it picked. */
-  let placed = false
   /**
-   * The side the popover was on when the word moved, or first placed on after, which it keeps rather than jumping over
-   * the word.
+   * For a word that moves, the side picked when the popover is first placed, which it keeps rather than jumping over the
+   * word. It is picked for a popover at full height, as the reply that grows it can come after the word has moved.
    */
-  let movedSide: Side | undefined
+  let movingSide: Side | undefined
   const shownAnchor = $derived({
     top: anchor.top + shift.y,
     bottom: anchor.bottom + shift.y,
@@ -228,19 +224,19 @@
     // Only the scroller shrinks under the cap, so what it hides is what the popover would grow by.
     const height =
       element.offsetHeight + (content === undefined ? 0 : content.scrollHeight - content.clientHeight)
+    const viewport = {
+      width: root?.clientWidth ?? window.innerWidth,
+      height: root?.clientHeight ?? window.innerHeight,
+    }
+    if (moved !== undefined) {
+      movingSide ??= pickSide(shownAnchor, { width: element.offsetWidth, height: Infinity }, viewport)
+    }
     place = placePopover(
       shownAnchor,
       { width: element.offsetWidth, height: Math.max(height, lock?.minHeight ?? 0) },
-      {
-        width: root?.clientWidth ?? window.innerWidth,
-        height: root?.clientHeight ?? window.innerHeight,
-      },
-      lock?.side ?? movedSide,
+      viewport,
+      lock?.side ?? movingSide,
     )
-    placed = true
-    if (wordMoved) {
-      movedSide ??= place.side
-    }
     if (place.maxHeight !== undefined && height > place.maxHeight) {
       wide = true
     }
@@ -272,10 +268,6 @@
       const now = moved()
       if (now !== undefined && (now.x !== shift.x || now.y !== shift.y)) {
         shift = now
-        wordMoved = true
-        if (placed) {
-          movedSide ??= place.side
-        }
         reposition()
       }
       frame = requestAnimationFrame(follow)

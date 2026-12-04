@@ -21,7 +21,8 @@ export const roomOn = (side: Side, anchor: AnchorRect, viewport: Size): number =
 
 const heightCap = (viewport: Size): number => Math.min(MAX_HEIGHT_PX, viewport.height * MAX_HEIGHT_SHARE)
 
-const pickSide = (anchor: AnchorRect, size: Size, viewport: Size): Side => {
+/** Below the anchor if `size` fits there, otherwise the roomier side. */
+export const pickSide = (anchor: AnchorRect, size: Size, viewport: Size): Side => {
   const roomBelow = roomOn("below", anchor, viewport)
   return Math.min(size.height, heightCap(viewport)) <= roomBelow ||
     roomBelow >= roomOn("above", anchor, viewport)
