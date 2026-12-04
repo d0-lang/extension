@@ -10,6 +10,7 @@
     DEFAULT_SUBTITLE_SETTINGS,
     getSubtitleSettings,
     setSubtitleStyles,
+    setSubtitleLongLines,
     setSubtitlePosition,
     setSubtitlePrevious,
     setSubtitleCalm,
@@ -40,6 +41,11 @@
   const onPrevious = async (checked: boolean) => {
     settings = { ...settings, previous: checked }
     await setSubtitlePrevious(checked)
+  }
+
+  const onLongLines = async (checked: boolean) => {
+    settings = { ...settings, longLines: checked }
+    await setSubtitleLongLines(checked)
   }
 
   const onStyles = async (checked: boolean) => {
@@ -128,6 +134,20 @@
           id="subtitle-styles"
           checked={settings.styles}
           onCheckedChange={(checked) => void onStyles(checked)}
+        />
+      </div>
+      <div class="flex items-center justify-between gap-4 p-4">
+        <div class="flex flex-col gap-0.5">
+          <Label for="subtitle-long-lines">Long lines</Label>
+          <p class="text-muted-foreground text-sm">
+            Subtitles fill the player's width instead of keeping their own line breaks. A new speaker's line
+            still starts on its own.
+          </p>
+        </div>
+        <Switch
+          id="subtitle-long-lines"
+          checked={settings.longLines}
+          onCheckedChange={(checked) => void onLongLines(checked)}
         />
       </div>
       <div class="flex flex-wrap items-center justify-between gap-4 p-4">

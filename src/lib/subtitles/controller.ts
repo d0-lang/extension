@@ -11,9 +11,11 @@ import type { WordHit } from "../page/pick"
 import type { Paint } from "../popover/highlight"
 import { addCopyMenu } from "./copy"
 import { shownAt, translationAt, type Cue } from "./cues"
+import { oneLine } from "./lines"
 import type { Host } from "./host"
 import { createOverlay, removeLeftovers, type Overlay } from "./overlay"
 import { keepPressFromPage } from "./press"
+import type { Shown } from "./rows"
 
 export type SubtitlesOptions = {
   /** Word lookup as a whole. Without it the subtitles are the site's own. */
@@ -26,8 +28,12 @@ export type SubtitlesOptions = {
   close: () => void
 }
 
-/** A track's cues and their language. `fast` is whether they mostly change within a couple of seconds. */
-export type Track = { lang: string; cues: ReadonlyArray<Cue>; fast: boolean }
+/**
+ * A track's cues and their language. `fast` is whether they mostly change within a couple of seconds. `asr` is
+ * whether they are auto captions the extension cut itself, already laid out for long lines, where a line break only
+ * parts speakers.
+ */
+export type Track = { lang: string; cues: ReadonlyArray<Cue>; fast: boolean; asr?: boolean }
 
 /**
  * What a site shows now: the video, the player it plays in, and the track it has on. `hidden` is whether no cue is to
@@ -52,8 +58,18 @@ export type Source = {
   isOn: () => Promise<boolean>
   keys: ReadonlyArray<string>
   /** What shows now, or `undefined` when the extension's subtitles are not to show, leaving the site's own. */
-  frame: () => Frame | undefined
+  frame: (settings: SubtitleSettings) => Frame | undefined
 }
+
+/** `shown` and its line before, each on one line when `long`, for the overlay to wrap. */
+const lined = (shown: Shown | undefined, long: boolean): Shown | undefined =>
+  shown === undefined || !long
+    ? shown
+    : {
+        ...shown,
+        ...oneLine(shown),
+        previous: shown.previous === undefined ? undefined : oneLine(shown.previous),
+      }
 
 /**
  * Shows the subtitles `source` finds, in place of the site's own, once `start` is called. A lookup pauses the video
@@ -144,7 +160,7 @@ export const showSubtitles = (
   }
 
   const update = () => {
-    frame = on && isEnabled() ? source.frame() : undefined
+    frame = on && isEnabled() ? source.frame(settings) : undefined
     if (frame?.key !== undefined && frame.key !== key) {
       key = frame.key
       overlay?.resetPosition()
@@ -166,9 +182,16 @@ export const showSubtitles = (
     }
     const ms = video.currentTime * 1000 - shiftMs
     const hint =
-      hidden || translation === undefined ? undefined : translationAt(translation.cues, ms, settings.styles)
+      hidden || translation === undefined
+        ? undefined
+        : lined(
+            translationAt(translation.cues, ms, settings.styles),
+            settings.longLines && translation.asr !== true,
+          )
     overlay.show(
-      hidden ? undefined : shownAt(track.cues, ms, settings.styles),
+      hidden
+        ? undefined
+        : lined(shownAt(track.cues, ms, settings.styles), settings.longLines && track.asr !== true),
       track.lang,
       hint === undefined || translation === undefined ? undefined : { cue: hint, lang: translation.lang },
     )

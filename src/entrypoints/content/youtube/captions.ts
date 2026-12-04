@@ -5,7 +5,7 @@ import { getLookupEnabled, getYoutubeCaptions } from "$lib/storage"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { showSubtitles, type Subtitles, type SubtitlesOptions } from "$lib/subtitles/controller"
 import { adShowing, captionsOn, findPlayer, videoIdOf, videoIn, YOUTUBE_HOST } from "./player"
-import { watchTracks, type Track } from "./track"
+import { watchTracks, withLines, type Track } from "./track"
 import { translationButton } from "./translation/button"
 import { youtubeTranslation } from "./translation/translation"
 
@@ -49,7 +49,7 @@ export const showYouTubeCaptions = (ctx: ContentScriptContext, options: Subtitle
     host: YOUTUBE_HOST,
     isOn: getYoutubeCaptions,
     keys: ["youtubeCaptions"],
-    frame: () => {
+    frame: ({ longLines }) => {
       // YouTube changes video without loading a new page.
       if (location.href !== href) {
         href = location.href
@@ -57,17 +57,19 @@ export const showYouTubeCaptions = (ctx: ContentScriptContext, options: Subtitle
       }
       const player = findPlayer()
       const video = player === null ? null : videoIn(player)
-      const track = videoId === undefined ? undefined : tracks.get(videoId)
-      if (player === null || video === null || track === undefined || !captionsOn(player)) {
+      const downloaded = videoId === undefined ? undefined : tracks.get(videoId)
+      if (player === null || video === null || downloaded === undefined || !captionsOn(player)) {
         return undefined
       }
+      const track = withLines(downloaded, longLines)
       main = track
       button.update(player, translation.choiceFor(track))
+      const hint = translation.trackFor(track)
       return {
         player,
         video,
         track,
-        translation: translation.trackFor(track),
+        translation: hint === undefined ? undefined : withLines(hint, longLines),
         hidden: adShowing(player),
         key: videoId,
       }
