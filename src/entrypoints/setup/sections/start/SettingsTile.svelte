@@ -13,7 +13,7 @@
 
 <a
   {href}
-  class="group bg-background hover:bg-accent/60 focus-visible:ring-ring flex flex-col overflow-hidden rounded-lg border outline-none focus-visible:ring-2"
+  class="group bg-background hover:border-foreground/25 focus-visible:ring-ring flex flex-col overflow-hidden rounded-lg border outline-none transition-colors focus-visible:ring-2"
 >
   <div
     class="bg-muted relative flex h-24 items-center justify-center overflow-hidden border-b"
@@ -25,7 +25,7 @@
     <Icon class="text-muted-foreground size-4" />
     {label}
     <ChevronRightIcon
-      class="text-muted-foreground ml-auto size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+      class="text-muted-foreground group-hover:text-foreground ml-auto size-4 transition-colors"
     />
   </span>
 </a>
