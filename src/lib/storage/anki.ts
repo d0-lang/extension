@@ -1,4 +1,4 @@
-/** Anki: whether cards can be added, the AnkiConnect API key, and each language's deck. */
+/** Anki: whether cards can be added, where AnkiConnect is and its API key, and each language's deck. */
 import { DEFAULT_ANKI_URL, type AnkiTarget } from "../anki/connect"
 import { languageName } from "../languages"
 
@@ -8,7 +8,7 @@ export type SourceLanguage = string
 /** The deck each language's cards go to. Languages the user never picked one for are missing. */
 export type AnkiDecks = Record<SourceLanguage, string>
 
-export const ANKI_KEYS = ["ankiEnabled", "ankiKey", "ankiDecks"]
+export const ANKI_KEYS = ["ankiEnabled", "ankiUrl", "ankiKey", "ankiDecks"]
 
 const empty = {
   ankiEnabled: false,
@@ -26,8 +26,18 @@ export const setAnkiEnabled = async (ankiEnabled: boolean): Promise<void> => {
 
 /** Where AnkiConnect is, with the API key to send if the user set one in the add-on. */
 export const getAnkiTarget = async (): Promise<AnkiTarget> => {
-  const { ankiKey } = await browser.storage.local.get("ankiKey")
-  return { url: DEFAULT_ANKI_URL, key: typeof ankiKey === "string" && ankiKey !== "" ? ankiKey : undefined }
+  const { ankiUrl, ankiKey } = await browser.storage.local.get(["ankiUrl", "ankiKey"])
+  return {
+    url: typeof ankiUrl === "string" && ankiUrl !== "" ? ankiUrl : DEFAULT_ANKI_URL,
+    key: typeof ankiKey === "string" && ankiKey !== "" ? ankiKey : undefined,
+  }
+}
+
+/** Unset goes back to the add-on's default address. */
+export const setAnkiUrl = async (ankiUrl: string | undefined): Promise<void> => {
+  await (ankiUrl === undefined
+    ? browser.storage.local.remove("ankiUrl")
+    : browser.storage.local.set({ ankiUrl }))
 }
 
 export const setAnkiKey = async (ankiKey: string | undefined): Promise<void> => {

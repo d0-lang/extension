@@ -14,17 +14,20 @@
     isSeedKey,
     getAnkiDecks,
     getAnkiEnabled,
+    getAnkiTarget,
     getSeeds,
     getLanguageOrder,
     getServerByLang,
     routesOf,
     setAnkiDeck,
     setAnkiEnabled,
+    setAnkiUrl,
     type AnkiDecks,
     type SourceLanguage,
   } from "$lib/storage"
   import SectionTitle from "../../layout/SectionTitle.svelte"
-  import { ankiErrorText } from "$lib/anki/connect"
+  import { ankiErrorText, DEFAULT_ANKI_URL } from "$lib/anki/connect"
+  import { ankiAddress } from "./address"
   import { AnkiConnection } from "./connection.svelte"
   import DeckPicker from "./DeckPicker.svelte"
   import { sourceLanguages } from "$lib/languages"
@@ -37,12 +40,17 @@
   let languages = $state.raw<Array<SourceLanguage>>([])
   let keptCount = $state(0)
   let key = $state("")
+  /** The address as typed, and the one stored, which Anki is asked at. */
+  let address = $state("")
+  let savedAddress = $state<string>()
+  let addressInvalid = $state(false)
 
   const decks = $derived(connection.status.kind === "connected" ? connection.status.decks : [])
 
   const load = async () => {
-    const [on, picked, serverByLang, order, seeds] = await Promise.all([
+    const [on, target, picked, serverByLang, order, seeds] = await Promise.all([
       getAnkiEnabled(),
+      getAnkiTarget(),
       getAnkiDecks(),
       getServerByLang(),
       getLanguageOrder(),
@@ -52,11 +60,18 @@
     keptCount = seeds.length
     chosen = picked
     languages = sourceLanguages(routesOf(serverByLang), order)
+    if (target.url !== savedAddress) {
+      // Leaves alone an address still being typed here.
+      if (address === (savedAddress ?? "")) {
+        address = target.url
+      }
+      savedAddress = target.url
+      void connection.check()
+    }
   }
 
   onMount(() => {
     void load()
-    void connection.check()
     // Another settings tab, or binding a server, changes what is listed.
     const keys = [...ANKI_KEYS, "serverByLang", "languageOrder"]
     const onChanged = (changes: Record<string, unknown>, area: string) => {
@@ -71,6 +86,26 @@
   const toggle = async (checked: boolean) => {
     enabled = checked
     await setAnkiEnabled(checked)
+  }
+
+  const saveAddress = async () => {
+    const url = ankiAddress(address)
+    addressInvalid = url === undefined
+    if (url === undefined) {
+      return
+    }
+    address = url
+    if (url === savedAddress) {
+      return
+    }
+    savedAddress = url
+    await setAnkiUrl(url === DEFAULT_ANKI_URL ? undefined : url)
+    await connection.connect()
+  }
+
+  const submitAddress = (event: SubmitEvent) => {
+    event.preventDefault()
+    void saveAddress()
   }
 
   const submitKey = (event: SubmitEvent) => {
@@ -102,6 +137,32 @@
         onCheckedChange={(checked) => void toggle(checked)}
       />
     </div>
+    <form class="flex flex-col gap-3 p-4" onsubmit={submitAddress}>
+      <div class="flex flex-col gap-0.5">
+        <Label for="anki-address">Address</Label>
+        <p class="text-muted-foreground text-sm">
+          Where AnkiConnect listens. Change it if Anki runs on another port or computer. Another computer's
+          AnkiConnect needs <span class="text-foreground">webBindAddress</span> set to listen beyond itself.
+        </p>
+      </div>
+      <Input
+        id="anki-address"
+        bind:value={address}
+        inputmode="url"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder={DEFAULT_ANKI_URL}
+        aria-invalid={addressInvalid || undefined}
+        aria-describedby={addressInvalid ? "anki-address-error" : undefined}
+        onchange={() => void saveAddress()}
+        oninput={() => (addressInvalid = false)}
+      />
+      {#if addressInvalid}
+        <p id="anki-address-error" class="text-destructive text-sm">
+          Not an address. Type one like {DEFAULT_ANKI_URL}.
+        </p>
+      {/if}
+    </form>
     <div class="flex flex-col gap-3 p-4">
       <div class="flex items-center gap-3" role="status">
         {#if connection.status.kind === "checking"}
