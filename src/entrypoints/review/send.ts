@@ -9,7 +9,8 @@ import {
   deckFor,
   getAnkiDecks,
   getAnkiTarget,
-  getShowIpa,
+  getShownIpa,
+  isShownIn,
   removeSeed,
   type CardDraft,
   type CardSeed,
@@ -47,10 +48,10 @@ export const sendCard = (
   seed: CardSeed,
   draft: CardDraft,
 ): ResultAsync<{ noteId: number; removed: boolean }, AnkiError> =>
-  ResultAsync.fromSafePromise(Promise.all([getAnkiTarget(), getAnkiDecks(), getShowIpa()])).andThen(
+  ResultAsync.fromSafePromise(Promise.all([getAnkiTarget(), getAnkiDecks(), getShownIpa()])).andThen(
     ([target, decks, ipa]) => {
       const deck = deckFor(decks, seed.lang.split("_", 1)[0] ?? seed.lang)
-      const fields = noteFields(seed, draft, ipa)
+      const fields = noteFields(seed, draft, isShownIn(ipa, seed.lang))
       const entry = seed.entries[draft.entry]
       if (fields === undefined || entry === undefined) {
         return errAsync<{ noteId: number; removed: boolean }, AnkiError>({

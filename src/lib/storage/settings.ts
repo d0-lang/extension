@@ -1,4 +1,4 @@
-/** Lookup toggle, YouTube subtitles and how subtitles show, IPA toggle, theme and how the looked-up word is marked. */
+/** Lookup toggle, YouTube subtitles and how subtitles show, theme and how the looked-up word is marked. */
 
 /** `system` follows the OS colour scheme. */
 export type Theme = "system" | "light" | "dark"
@@ -42,7 +42,6 @@ const empty = {
     styles: true,
     longLines: false,
   } as SubtitleSettings,
-  showIpa: true,
   theme: "system" as Theme,
   markStyle: "tint" as MarkStyle,
 }
@@ -150,15 +149,6 @@ export const getSiteSubtitles = async (site: SubtitleSite): Promise<boolean> => 
 
 export const setSiteSubtitles = async (site: SubtitleSite, on: boolean): Promise<void> => {
   await browser.storage.local.set({ [siteSubtitlesKey(site)]: on })
-}
-
-export const getShowIpa = async (): Promise<boolean> => {
-  const { showIpa } = await browser.storage.local.get("showIpa")
-  return typeof showIpa === "boolean" ? showIpa : empty.showIpa
-}
-
-export const setShowIpa = async (showIpa: boolean): Promise<void> => {
-  await browser.storage.local.set({ showIpa })
 }
 
 export const getTheme = async (): Promise<Theme> => {

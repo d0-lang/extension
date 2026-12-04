@@ -11,7 +11,7 @@
   import SourceList from "$lib/popover/SourceList.svelte"
   import SourcesButton from "$lib/popover/SourcesButton.svelte"
   import { steppedLanguage } from "$lib/popover/reply"
-  import type { MarkStyle } from "$lib/storage"
+  import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
   import { cn } from "$lib/utils"
   import { LANGUAGE_KEYS, orderedLanguages } from "./languages"
   import { SAMPLE_ENTRIES, SAMPLE_LABELS, SAMPLE_LANGUAGES, SAMPLE_SOURCES, SAMPLE_WORD } from "./sample"
@@ -23,10 +23,11 @@
    * A `see` link, Back and Sources move between views as the popover does, within the sample.
    */
   let {
-    showIpa,
+    shownIpa,
+    shownLabels,
     markStyle,
     class: className,
-  }: { showIpa: boolean; markStyle: MarkStyle; class?: ClassValue } = $props()
+  }: { shownIpa: Shown; shownLabels: Shown; markStyle: MarkStyle; class?: ClassValue } = $props()
 
   /** `sources` shows those links instead of the word's entries. */
   type View = { word: string; sources?: Array<SourceLink> }
@@ -40,14 +41,15 @@
   /** The key of the picked route. */
   let picked = $state<string>()
   let preview = $state<HTMLElement>()
-  /** The key of the picked route while it is still in the footer. Otherwise English's first, or the first. */
-  const shown = $derived(
-    (
-      languages.find(({ key }) => key === picked) ??
+  /** The picked route while it is still in the footer. Otherwise English's first, or the first. */
+  const shownRoute = $derived(
+    languages.find(({ key }) => key === picked) ??
       languages.find(({ lang }) => lang === "en_en") ??
-      languages[0]
-    )?.key,
+      languages[0],
   )
+  const shown = $derived(shownRoute?.key)
+  /** The pair whose IPA and labels settings apply. The sample footer's pairs are not the user's, so none do. */
+  const shownPair = $derived(languages === SAMPLE_LANGUAGES ? undefined : shownRoute?.lang)
 
   const load = async () => {
     const { order, paused } = await orderedLanguages()
@@ -159,7 +161,8 @@
             language="en_en"
             server={undefined}
             labels={SAMPLE_LABELS}
-            {showIpa}
+            showIpa={isShownIn(shownIpa, shownPair)}
+            showLabels={isShownIn(shownLabels, shownPair)}
             {audio}
             follow={(target) => open({ word: target })}
             reserveEnd={links.length > 0}
