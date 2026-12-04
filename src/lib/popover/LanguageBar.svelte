@@ -157,7 +157,7 @@
     {@attach dragScrolls}
     data-popover-sideways
     class={[
-      "flex min-w-0 flex-1 justify-center-safe gap-1 overflow-x-auto [scrollbar-width:thin]",
+      "flex min-w-0 flex-1 justify-center-safe gap-1 overflow-x-auto [scrollbar-width:none]",
       more.start && more.end
         ? "mask-x-from-[calc(100%-2rem)] mask-x-to-100%"
         : more.start
