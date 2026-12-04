@@ -5,6 +5,7 @@ let stored: Record<string, unknown> = {}
 
 beforeEach(() => {
   stored = {}
+  vi.stubGlobal("navigator", { locks: { request: (_name: string, update: () => unknown) => update() } })
   vi.stubGlobal("browser", {
     storage: {
       local: {

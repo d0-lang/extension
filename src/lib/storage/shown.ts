@@ -25,11 +25,16 @@ const read = async (onKey: string, offKey: string): Promise<Shown> => {
   }
 }
 
-/** Turns `lang` on or off in what is stored, so a change made meanwhile in another tab to another pair stays. */
-const setIn = async (onKey: string, offKey: string, lang: LanguagePair, on: boolean): Promise<void> => {
-  const others = (await read(onKey, offKey)).off.filter((other) => other !== lang)
-  await browser.storage.local.set({ [offKey]: on ? others : [...others, lang] })
-}
+/**
+ * Turns `lang` on or off in what is stored, so a change another tab made to another pair stays. The lock is shared by
+ * the extension's pages, so two of them cannot read the same list and each write back their own.
+ */
+const setIn = async (onKey: string, offKey: string, lang: LanguagePair, on: boolean): Promise<void> =>
+  // The DOM types do not unwrap the callback's promise, though the lock does.
+  await navigator.locks.request(offKey, async () => {
+    const others = (await read(onKey, offKey)).off.filter((other) => other !== lang)
+    await browser.storage.local.set({ [offKey]: on ? others : [...others, lang] })
+  })
 
 /** The storage keys of what entries show, to read again when one changes. */
 export const SHOWN_KEYS = ["showIpa", "ipaOff", "showLabels", "labelsOff"]

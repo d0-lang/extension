@@ -65,19 +65,28 @@
     pairs = [...new Set(order.map(({ lang }) => lang))]
   }
 
+  /** Counts the reads of the IPA and labels settings, so an older one that lands late is dropped. */
+  let shownReads = 0
+
+  const loadShown = async () => {
+    const read = ++shownReads
+    const [ipa, labels] = await Promise.all([getShownIpa(), getShownLabels()])
+    if (read === shownReads) {
+      shownIpa = ipa
+      shownLabels = labels
+    }
+  }
+
   onMount(() => {
     void (async () => {
-      const [storedTheme, storedIpa, storedLabels, storedMark, drawsUnderline] = await Promise.all([
+      const [storedTheme, storedMark, drawsUnderline] = await Promise.all([
         getTheme(),
-        getShownIpa(),
-        getShownLabels(),
         getMarkStyle(),
         canUnderline(),
         loadPairs(),
+        loadShown(),
       ])
       theme = storedTheme
-      shownIpa = storedIpa
-      shownLabels = storedLabels
       markStyle = storedMark
       underlines = drawsUnderline
       loaded = true
@@ -92,10 +101,7 @@
       }
       // Also from another tab, so this one does not show a stale switch or menu.
       if (SHOWN_KEYS.some((key) => key in changes)) {
-        void Promise.all([getShownIpa(), getShownLabels()]).then(([ipa, labels]) => {
-          shownIpa = ipa
-          shownLabels = labels
-        })
+        void loadShown()
       }
     }
     browser.storage.onChanged.addListener(onChanged)
