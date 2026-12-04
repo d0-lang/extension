@@ -1,10 +1,10 @@
 /** How far the Get started list in settings has come. */
 
 /**
- * `tried` is the sample lookup on the list itself, `lookedUp` a first lookup on a real page. `closed` hides the list,
- * once it is done or skipped.
+ * `tried` is the sample lookup on the list itself, `lookedUp` a first lookup on a real page. `customized` is a visit to
+ * the popover's settings, or keeping them as they are. `closed` hides the list, once it is done or skipped.
  */
-export type Onboarding = { tried: boolean; lookedUp: boolean; closed: boolean }
+export type Onboarding = { tried: boolean; lookedUp: boolean; customized: boolean; closed: boolean }
 
 /**
  * A key for each flag, so a write changes only its own. The settings page and the background both write them, and
@@ -13,6 +13,7 @@ export type Onboarding = { tried: boolean; lookedUp: boolean; closed: boolean }
 const KEYS = {
   tried: "onboardingTried",
   lookedUp: "onboardingLookedUp",
+  customized: "onboardingCustomized",
   closed: "onboardingClosed",
 } satisfies Record<keyof Onboarding, string>
 
@@ -21,7 +22,12 @@ export const ONBOARDING_KEYS = Object.values(KEYS)
 export const getOnboarding = async (): Promise<Onboarding> => {
   const stored = await browser.storage.local.get(ONBOARDING_KEYS)
   const flag = (key: keyof Onboarding) => stored[KEYS[key]] === true
-  return { tried: flag("tried"), lookedUp: flag("lookedUp"), closed: flag("closed") }
+  return {
+    tried: flag("tried"),
+    lookedUp: flag("lookedUp"),
+    customized: flag("customized"),
+    closed: flag("closed"),
+  }
 }
 
 export const setOnboarding = async (patch: Partial<Onboarding>): Promise<void> => {

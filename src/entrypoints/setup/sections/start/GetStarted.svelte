@@ -9,7 +9,10 @@
   import Step from "./Step.svelte"
   import TryIt from "./TryIt.svelte"
 
-  /** The first-run list: add a server, try a sample lookup here, then look up a word on a real page. */
+  /**
+   * The first-run list: add a server, try a sample lookup here, look up a word on a real page, then see the popover's
+   * settings.
+   */
   let { progress }: { progress: StartProgress } = $props()
 
   const servers = new ServerSetup()
@@ -23,7 +26,8 @@
   /** Set by the first sample lookup. The step stays open until Next, so the sample can be tried for a while. */
   let triedHere = $state(false)
 
-  const done = $derived([progress.steps[0], progress.steps[1] || triedHere, progress.steps[2]])
+  const done = $derived(progress.steps.map((step, index) => step || (index === 1 && triedHere)))
+  const total = $derived(progress.steps.length)
   /** What the bar shows and reads out, counting a sample lookup before Next. */
   const doneCount = $derived(done.filter(Boolean).length)
   /** The first step not moved past. The sample step is moved past with Next, the others by doing them. */
@@ -46,16 +50,16 @@
     {/if}
   </SectionTitle>
   <div class="flex flex-col gap-3">
-    <p class="text-muted-foreground text-sm">Three steps. Each ticks itself off when you do it.</p>
+    <p class="text-muted-foreground text-sm">Four steps. Each ticks itself off when you do it.</p>
     <div
       class="bg-muted h-1 overflow-hidden rounded-full"
       role="progressbar"
       aria-valuenow={doneCount}
-      aria-valuemax={3}
+      aria-valuemax={total}
     >
       <div
         class="bg-primary h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.3,1.3,0.5,1)] motion-reduce:transition-none"
-        style:width="{(doneCount / 3) * 100}%"
+        style:width="{(doneCount / total) * 100}%"
       ></div>
     </div>
   </div>
@@ -93,6 +97,21 @@
       <p class="text-muted-foreground text-sm">
         Open any page in a language you added and do the same. This ticks itself off on your first lookup.
       </p>
+    </Step>
+    <Step title="Make the popover yours" done={done[3] === true} current={current === 3}>
+      <p class="text-muted-foreground text-sm">
+        Pick its theme, show or hide IPA and labels, and put your languages in the order you want. Hotkeys
+        lists the keys it answers to.
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button href="#appearance" onclick={() => void progress.customized()}>Open Appearance</Button>
+        <Button href="#hotkeys" variant="outline" onclick={() => void progress.customized()}
+          >Open Hotkeys</Button
+        >
+        <Button variant="ghost" class="text-muted-foreground" onclick={() => void progress.customized()}
+          >Keep as it is</Button
+        >
+      </div>
     </Step>
   </ol>
 
