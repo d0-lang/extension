@@ -3,7 +3,7 @@
  *  `cancel()` drops an in-flight attempt when the dialog closes. */
 import { handshake, normalizeServerUrl, type DictError, type HandshakeOk } from "$lib/dict"
 import { setServerIssue } from "$lib/storage"
-import { Countdown } from "./countdown.svelte"
+import { Countdown } from "../../controls/countdown.svelte"
 
 /** `details` is the technical message, shown only on request. */
 export type ConnectFailure = { text: string; details: string | undefined }

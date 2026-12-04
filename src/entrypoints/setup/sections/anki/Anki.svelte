@@ -25,6 +25,7 @@
     type AnkiDecks,
     type SourceLanguage,
   } from "$lib/storage"
+  import { Countdown } from "../../controls/countdown.svelte"
   import SectionTitle from "../../layout/SectionTitle.svelte"
   import { ankiErrorText, DEFAULT_ANKI_URL } from "$lib/anki/connect"
   import { ankiAddress, isPlainRemote } from "./address"
@@ -44,12 +45,20 @@
   let address = $state("")
   let savedAddress = $state<string>()
   let addressInvalid = $state(false)
-  /** Whether a key is stored for the saved address. */
-  let hasKey = $state(false)
-  /** A key set, or asked for, at an address it would reach unencrypted. */
+  /** The address asking for a key it would get unencrypted. The key box stays locked a moment, so this is read. */
   const keyInClear = $derived(
-    savedAddress !== undefined && isPlainRemote(savedAddress) && (hasKey || connection.status.kind === "key"),
+    connection.status.kind === "key" && isPlainRemote(connection.status.url)
+      ? connection.status.url
+      : undefined,
   )
+  const keyLock = new Countdown()
+
+  $effect(() => {
+    if (keyInClear !== undefined) {
+      keyLock.start()
+    }
+    return keyLock.stop
+  })
 
   const decks = $derived(connection.status.kind === "connected" ? connection.status.decks : [])
 
@@ -66,7 +75,6 @@
     keptCount = seeds.length
     chosen = picked
     languages = sourceLanguages(routesOf(serverByLang), order)
-    hasKey = target.key !== undefined
     if (target.url !== savedAddress) {
       // Leaves alone an address still being typed here.
       if (address === (savedAddress ?? "")) {
@@ -165,8 +173,6 @@
         <p id="anki-address-error" class="text-destructive text-sm">
           Not an address. Type one like {DEFAULT_ANKI_URL}.
         </p>
-      {:else if keyInClear}
-        <p class="text-muted-foreground text-sm">The API key goes to this address unencrypted.</p>
       {/if}
     </form>
     <div class="flex flex-col gap-3 p-4">
@@ -197,9 +203,21 @@
         {/if}
       </div>
       {#if connection.status.kind === "key"}
+        {#if keyInClear !== undefined}
+          <!-- In line with the text above it, past its icon. -->
+          <p class="text-muted-foreground pl-7 text-sm">The API key goes to this address unencrypted.</p>
+        {/if}
         <form class="flex gap-2" onsubmit={submitKey}>
-          <Input bind:value={key} type="password" placeholder="API key" aria-label="AnkiConnect API key" />
-          <Button type="submit" variant="outline" disabled={connection.busy}>Connect</Button>
+          <Input
+            bind:value={key}
+            type="password"
+            placeholder="API key"
+            aria-label="AnkiConnect API key"
+            disabled={keyLock.locked}
+          />
+          <Button type="submit" variant="outline" disabled={connection.busy || keyLock.locked}>
+            Connect{keyLock.locked ? ` (${keyLock.seconds})` : ""}
+          </Button>
         </form>
       {/if}
     </div>
