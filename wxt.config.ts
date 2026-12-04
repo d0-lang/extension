@@ -45,7 +45,9 @@ export default defineConfig({
     define: { "import.meta.env.BUILD_COMMIT": JSON.stringify(buildCommit()) },
   }),
   manifest: ({ browser }) => ({
-    name: "DaDict",
+    // Says what it does, as the stores show only the name in search. Chrome's listing title is this name.
+    name: "DaDict – Pop-up Dictionary & Subtitles",
+    short_name: "DaDict",
     description: "Look up words on any page using dictionary servers you choose.",
     permissions: ["storage", "contextMenus", "notifications", "alarms"],
     host_permissions: ["<all_urls>"],
