@@ -48,7 +48,8 @@ const KEY_ERROR = "valid api key must be provided"
 
 const post = ResultAsync.fromThrowable(
   (url: string, body: string, timeoutMs: number) =>
-    fetch(url, { method: "POST", body, signal: AbortSignal.timeout(timeoutMs) }),
+    // A redirect would carry the key and the card to an address the user never set.
+    fetch(url, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(timeoutMs) }),
   (cause) => ankiError("offline", cause instanceof Error ? cause.message : String(cause)),
 )
 
