@@ -56,7 +56,7 @@
             {...props}
             variant="outline"
             size="sm"
-            class="self-start"
+            class="w-48 justify-between self-start"
             aria-label="Languages for {title}"
           >
             {onCount === pairs.length ? "All languages" : `${onCount} of ${pairs.length} languages`}
