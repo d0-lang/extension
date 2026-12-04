@@ -3,6 +3,16 @@ import { DEFAULT_ANKI_URL } from "$lib/anki/connect"
 /** The add-on's default port, for an address typed without one. */
 const ANKI_PORT = "8765"
 
+/** Whether requests to `url` cross a network unencrypted: plain `http` to anywhere but this computer. */
+export const isPlainRemote = (url: string): boolean => {
+  const parsed = URL.parse(url)
+  if (parsed === null || parsed.protocol !== "http:") {
+    return false
+  }
+  const host = parsed.hostname
+  return !(host === "localhost" || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host))
+}
+
 /**
  * The AnkiConnect address a typed one means, or unset when it is not one. Empty is the default address.
  * Without a scheme it is `http`, which the add-on serves, and without a port too it gets the add-on's.

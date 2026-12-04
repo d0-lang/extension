@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_ANKI_URL } from "$lib/anki/connect"
-import { ankiAddress } from "./address"
+import { ankiAddress, isPlainRemote } from "./address"
 
 describe("ankiAddress", () => {
   it("is the default address for an empty one", () => {
@@ -24,5 +24,18 @@ describe("ankiAddress", () => {
     expect(ankiAddress("ftp://example.org")).toBeUndefined()
     expect(ankiAddress("http://user:pass@example.org")).toBeUndefined()
     expect(ankiAddress("not a host")).toBeUndefined()
+  })
+})
+
+describe("isPlainRemote", () => {
+  it("is true for http to another computer", () => {
+    expect(isPlainRemote("http://192.168.1.20:8765")).toBe(true)
+  })
+
+  it("is false for this computer or https", () => {
+    expect(isPlainRemote(DEFAULT_ANKI_URL)).toBe(false)
+    expect(isPlainRemote("http://localhost:8765")).toBe(false)
+    expect(isPlainRemote("http://[::1]:8765")).toBe(false)
+    expect(isPlainRemote("https://anki.example.org")).toBe(false)
   })
 })
