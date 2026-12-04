@@ -4,7 +4,7 @@
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical"
   import { Input } from "$lib/components/ui/input"
   import type { BoundRoute } from "$lib/dict"
-  import { chipNames, pairName } from "$lib/languages"
+  import { chipNames, languageName, pairName } from "$lib/languages"
   import { getChipNames, setChipName, setLanguageOrder, type ChipNames } from "$lib/storage"
   import { LANGUAGE_KEYS, orderedLanguages } from "./languages"
   import { dropIndex, moved } from "./reorder"
@@ -170,10 +170,14 @@
             <GripVerticalIcon class="size-4" />
           </button>
           {#if route !== undefined}
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
-              <span class="truncate">{pairName(route.lang)}</span>
+            {@const [from = route.lang, into = ""] = route.lang.split("_")}
+            <span class="flex min-w-0 flex-1 flex-col py-0.5">
+              <!-- Geist draws the arrow low, under the middle of the capitals beside it. -->
+              <span class="truncate"
+                >{languageName(from)} <span class="relative -top-[0.17em]">→</span> {languageName(into)}</span
+              >
               {#if shared.has(route.lang) || paused.includes(code)}
-                <span class="text-muted-foreground truncate text-xs">
+                <span class="text-muted-foreground truncate text-xs leading-tight">
                   {[
                     shared.has(route.lang) && route.serverName,
                     paused.includes(code) && "Paused until its server is fixed",
