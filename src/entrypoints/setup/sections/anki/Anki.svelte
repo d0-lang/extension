@@ -47,6 +47,8 @@
   let address = $state("")
   let savedAddress = $state<string>()
   let addressInvalid = $state(false)
+  /** An address typed but not yet saved. What Anki said is about the saved one, so it hides meanwhile. */
+  const editing = $derived(savedAddress !== undefined && address !== savedAddress)
   /** The address asking for a key it would get unencrypted. The key box stays locked a moment, so this is read. */
   const keyInClear = $derived(
     connection.status.kind === "key" && isPlainRemote(connection.status.url)
@@ -186,7 +188,9 @@
     </form>
     <div class="flex flex-col gap-3 p-4">
       <div class="flex items-center gap-3" role="status">
-        {#if connection.status.kind === "checking"}
+        {#if editing}
+          <p class="text-muted-foreground flex-1 text-sm">Connect to use this address.</p>
+        {:else if connection.status.kind === "checking"}
           <LoaderIcon class="text-muted-foreground size-4 shrink-0 animate-spin" />
           <p class="text-muted-foreground flex-1 text-sm">Looking for Anki…</p>
         {:else if connection.status.kind === "connected"}
@@ -200,7 +204,9 @@
               : ankiErrorText(connection.status.error)}
           </p>
         {/if}
-        {#if connection.status.kind !== "key"}
+        {#if editing}
+          <Button variant="outline" size="sm" onclick={() => void saveAddress()}>Connect</Button>
+        {:else if connection.status.kind !== "key"}
           <Button
             variant="outline"
             size="sm"
@@ -211,7 +217,7 @@
           </Button>
         {/if}
       </div>
-      {#if connection.status.kind === "key"}
+      {#if connection.status.kind === "key" && !editing}
         {#if keyInClear !== undefined}
           <Alert variant="warning">
             <LockOpenIcon />
