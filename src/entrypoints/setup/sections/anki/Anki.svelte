@@ -3,6 +3,8 @@
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert"
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check"
   import LoaderIcon from "@lucide/svelte/icons/loader-circle"
+  import LockOpenIcon from "@lucide/svelte/icons/lock-open"
+  import { Alert, AlertTitle } from "$lib/components/ui/alert"
   import { Button } from "$lib/components/ui/button"
   import { Input } from "$lib/components/ui/input"
   import { Label } from "$lib/components/ui/label"
@@ -187,7 +189,7 @@
           <CircleAlertIcon class="text-destructive size-4 shrink-0" />
           <p class="flex-1 text-sm">
             {connection.status.kind === "key"
-              ? "AnkiConnect asks for its API key. Find it under Tools → Add-ons → AnkiConnect → Config."
+              ? "AnkiConnect asks for its API key."
               : ankiErrorText(connection.status.error)}
           </p>
         {/if}
@@ -204,8 +206,10 @@
       </div>
       {#if connection.status.kind === "key"}
         {#if keyInClear !== undefined}
-          <!-- In line with the text above it, past its icon. -->
-          <p class="text-muted-foreground pl-7 text-sm">The API key goes to this address unencrypted.</p>
+          <Alert variant="warning">
+            <LockOpenIcon />
+            <AlertTitle>The API key goes to this address unencrypted.</AlertTitle>
+          </Alert>
         {/if}
         <form class="flex gap-2" onsubmit={submitKey}>
           <Input
