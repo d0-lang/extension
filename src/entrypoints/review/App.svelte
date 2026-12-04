@@ -3,7 +3,7 @@
   import { prefersReducedMotion } from "svelte/motion"
   import PageHeader from "$lib/components/PageHeader.svelte"
   import { playableAudio } from "$lib/dict/entries"
-  import { getShownIpa, isShownIn, type Shown } from "$lib/storage"
+  import { getShownIpa, isShownIn, SHOWN_KEYS, type Shown } from "$lib/storage"
   import CardPreview from "./CardPreview.svelte"
   import Editor from "./Editor.svelte"
   import { noteFields } from "./fields"
@@ -37,7 +37,15 @@
   })
 
   onMount(() => {
-    void getShownIpa().then((shown) => (ipa = shown))
+    const loadIpa = () => void getShownIpa().then((shown) => (ipa = shown))
+    loadIpa()
+    // Changed in Appearance while this page is open, so the preview matches the card Anki gets.
+    const onChanged = (changes: Record<string, unknown>, area: string) => {
+      if (area === "local" && SHOWN_KEYS.some((key) => key in changes)) {
+        loadIpa()
+      }
+    }
+    browser.storage.onChanged.addListener(onChanged)
     // `.dark` on the root is the extension's theme, which the preview follows.
     const root = document.documentElement
     dark = root.classList.contains("dark")
@@ -47,6 +55,7 @@
     return () => {
       observer.disconnect()
       stop()
+      browser.storage.onChanged.removeListener(onChanged)
     }
   })
 
