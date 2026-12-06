@@ -7,10 +7,15 @@
 
   /** The Alt + D guide, until it is marked done here or in Get started. */
   let shown = $state(false)
+  /** Counts the reads, so one that started earlier and lands later does not bring back a guide marked done. */
+  let reads = 0
 
   const load = async () => {
+    const read = ++reads
     const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
-    shown = needsFix && !zenAltD
+    if (read === reads) {
+      shown = needsFix && !zenAltD
+    }
   }
 
   onMount(() => {

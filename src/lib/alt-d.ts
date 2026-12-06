@@ -18,5 +18,5 @@ export const zenKeepsAltD = (version: string): boolean => {
  */
 export const needsAltDFix = async (): Promise<boolean> => {
   const firefox = await firefoxInfo().catch(() => undefined)
-  return firefox?.name === "Zen" && zenKeepsAltD(firefox.version)
+  return firefox?.zen !== undefined && zenKeepsAltD(firefox.zen)
 }
