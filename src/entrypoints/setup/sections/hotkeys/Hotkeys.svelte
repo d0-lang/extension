@@ -1,7 +1,8 @@
 <script lang="ts">
   import Keycap from "$lib/components/Keycap.svelte"
   import { KbdGroup } from "$lib/components/ui/kbd"
-  import SectionTitle from "../layout/SectionTitle.svelte"
+  import SectionTitle from "../../layout/SectionTitle.svelte"
+  import ZenAltD from "./ZenAltD.svelte"
 
   /**
    * Each of `keys` is one direction, like W for up and S for down.
@@ -47,6 +48,7 @@
 
 <section class="flex max-w-2xl flex-col gap-5">
   <SectionTitle title="Hotkeys" />
+  <ZenAltD />
   {#each groups as group (group.name)}
     <div class="flex flex-col gap-2">
       <h2 class="text-muted-foreground text-sm font-medium">{group.name}</h2>

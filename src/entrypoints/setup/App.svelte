@@ -6,7 +6,7 @@
   import Sidebar from "./layout/Sidebar.svelte"
   import Anki from "./sections/anki/Anki.svelte"
   import Appearance from "./sections/appearance/Appearance.svelte"
-  import Hotkeys from "./sections/Hotkeys.svelte"
+  import Hotkeys from "./sections/hotkeys/Hotkeys.svelte"
   import Integrations from "./sections/integrations/Integrations.svelte"
   import Servers from "./sections/servers"
   import GetStarted from "./sections/start/GetStarted.svelte"

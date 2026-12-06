@@ -14,8 +14,9 @@ export const action = browser.action ?? browser.browserAction
 
 const isUnbound = async () => Object.keys(await getServerByLang()).length === 0
 
-export const openSetup = async () => {
-  await browser.tabs.create({ url: browser.runtime.getURL("/setup.html") })
+/** Opens settings, at `hash` like `#hotkeys` when given. */
+export const openSetup = async (hash = "") => {
+  await browser.tabs.create({ url: browser.runtime.getURL(`/setup.html${hash}`) })
 }
 
 export const openSetupIfUnbound = async () => {

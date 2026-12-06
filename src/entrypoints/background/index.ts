@@ -6,6 +6,7 @@ import {
   isShownLookupMessage,
 } from "$lib/messages"
 import { clearLastLookup, closeOnboardingIfSetUp, getServers, isSeedKey, startOnboarding } from "$lib/storage"
+import { isAltDNotification, remindAltDFix } from "./alt-d"
 import { action, openSetup, openSetupIfUnbound, syncAction, syncBadge } from "./action"
 import { inAnki } from "./anki"
 import { fetchAudio } from "./audio"
@@ -35,7 +36,9 @@ export default defineBackground(() => {
     // An update restarts the client too, and a dev reload counts as one.
     if (reason === "update") {
       void check()
-      void getServers().then((servers) => closeOnboardingIfSetUp(Object.keys(servers).length > 0))
+      void getServers()
+        .then((servers) => closeOnboardingIfSetUp(Object.keys(servers).length > 0))
+        .then(remindAltDFix)
     }
   })
   // A persistent Firefox background page does not keep its menu items across restarts.
@@ -43,6 +46,7 @@ export default defineBackground(() => {
     setUp()
     void openSetupIfUnbound()
     void check()
+    void remindAltDFix()
   })
 
   // Not every browser keeps alarms across a restart, and the background starts for other reasons too.
@@ -57,6 +61,10 @@ export default defineBackground(() => {
     if (isServerNotification(notificationId)) {
       void browser.notifications.clear(notificationId)
       void openSetup()
+    }
+    if (isAltDNotification(notificationId)) {
+      void browser.notifications.clear(notificationId)
+      void openSetup("#hotkeys")
     }
   })
 
