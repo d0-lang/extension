@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte"
-  import type { Keeping, KeepState } from "$lib/anki/keep"
+  import { keepState, type Keeping, type Kept } from "$lib/anki/keep"
   import type { BoundRoute } from "$lib/dict/lookup"
   import type { LookupEntry } from "$lib/dict/types"
   import { sourceLinks, type SourceLink } from "$lib/dict/sources"
@@ -138,35 +138,50 @@
     }
     return highlight === undefined ? undefined : paint([highlight.range], markStyle, highlight.dark)
   })
-  /** Lemma → whether it is kept or in Anki, for the shown reply. */
-  let keepStates = $state.raw<Record<string, KeepState>>({})
+  /** Lemma → where it is kept, for the shown reply. */
+  let kept = $state.raw<Record<string, Kept>>({})
+  /** Lemmas of the shown reply that Anki has a card for. Read apart from `kept`, so a slow Anki does not hold it up. */
+  let inAnki = $state.raw<Array<string>>([])
 
-  const loadKeepStates = (result: LookupReply, target: string, followed: boolean) => {
-    if (keeping === undefined || !result.ok || result.lang === undefined) {
-      return Promise.resolve({})
-    }
-    const lemmas = [...new Set(shownEntries(result, target, followed).map((entry) => entry.lemma))]
-    return keeping.states(result.lang, lemmas, followed)
-  }
+  const shownLemmas = (result: LookupReply, target: string, followed: boolean) => [
+    ...new Set(shownEntries(result, target, followed).map((entry) => entry.lemma)),
+  ]
 
-  /** Counts the reads of `keepStates`, so an older one that lands late does not replace a newer one. */
-  let keepReads = 0
+  /** Counts the reads of `kept`, so an older one that lands late does not replace a newer one. */
+  let keptReads = 0
 
-  /** Reads the keep states for a view's reply. They show unless a newer read lands first. */
-  const readKeepStates = ({ reply, word: target, followed }: View) => {
-    const read = ++keepReads
+  /** Reads where a view's lemmas are kept. They show unless a newer read lands first. */
+  const readKept = ({ reply, word: target, followed }: View) => {
+    const read = ++keptReads
     void reply?.then(async (result) => {
-      const states = await loadKeepStates(result, target, followed)
-      if (read === keepReads) {
-        keepStates = states
+      if (keeping === undefined || !result.ok || result.lang === undefined) {
+        return
+      }
+      const states = await keeping.kept(result.lang, shownLemmas(result, target, followed), followed)
+      if (read === keptReads) {
+        kept = states
       }
     })
   }
 
   $effect(() => {
     const shown = view
-    keepStates = {}
-    untrack(() => readKeepStates(shown))
+    kept = {}
+    inAnki = []
+    untrack(() => readKept(shown))
+    let current = true
+    void shown.reply?.then(async (result) => {
+      if (keeping === undefined || !result.ok) {
+        return
+      }
+      const found = await keeping.inAnki(shownLemmas(result, shown.word, shown.followed))
+      if (current) {
+        inAnki = found
+      }
+    })
+    return () => {
+      current = false
+    }
   })
 
   const toggleKeep = async (result: LookupReply, entries: Array<LookupEntry>, entry: number) => {
@@ -183,7 +198,7 @@
       entry,
     })
     // Whatever is shown now, as Back may have brought the same word back while it was kept.
-    readKeepStates(view)
+    readKept(view)
   }
 
   let scroller: HTMLElement | undefined
@@ -525,8 +540,7 @@
                 keep={keeping === undefined
                   ? undefined
                   : {
-                      state: (entry) =>
-                        Object.hasOwn(keepStates, entry.lemma) ? keepStates[entry.lemma] : undefined,
+                      state: (entry) => keepState(kept, inAnki, entry.lemma),
                       toggle: (listed, index) => void toggleKeep(result, listed, index),
                     }}
               />
