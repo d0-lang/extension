@@ -6,6 +6,5 @@ import { firefoxInfo } from "./firefox"
  */
 export const needsAltDFix = async (): Promise<boolean> => {
   const firefox = await firefoxInfo().catch(() => undefined)
-  // TODO: Zen only, `firefox?.name === "Zen"`. Every Firefox for now, to try it out.
-  return firefox !== undefined
+  return firefox?.name === "Zen"
 }
