@@ -5,12 +5,12 @@ import { getOnboarding } from "$lib/storage"
 const NOTIFICATION_ID = "alt-d-fix"
 
 /**
- * Shows the reminder until it is marked done. Not while Get started is open, which has it as a step. The notification
- * opens Hotkeys, which has the guide.
+ * Shows the reminder until it is marked done, in Get started or in Hotkeys. Also while Get started is open, as a list
+ * finished before this step came is still open until its Close. The notification opens Hotkeys, which has the guide.
  */
 export const remindAltDFix = async (): Promise<void> => {
-  const [needsFix, { zenAltD, closed }] = await Promise.all([needsAltDFix(), getOnboarding()])
-  if (!needsFix || zenAltD || !closed) {
+  const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
+  if (!needsFix || zenAltD) {
     return
   }
   await browser.notifications.create(NOTIFICATION_ID, {
