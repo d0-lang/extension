@@ -3,11 +3,11 @@ import type { LookupEntry } from "../dict/types"
 import { askInAnki } from "../messages"
 import { addSeed, getSeeds, removeSeed, type CardSeed } from "../storage"
 
-/**
- * Where a lemma is kept. `here` is kept from this sentence, `elsewhere` from another sentence or page, and `anki` has a
- * card in Anki already. A word can be all three.
- */
-export type KeepState = { here: boolean; elsewhere: boolean; anki: boolean }
+/** Where a lemma is kept. `here` is kept from this sentence, `elsewhere` from another sentence or page. */
+export type Kept = { here: boolean; elsewhere: boolean }
+
+/** Where a lemma is kept, and whether Anki has a card for it already. A word can be all three. */
+export type KeepState = Kept & { anki: boolean }
 
 /** What the popover shows when a word is kept. `entries` are the ones on screen, `entry` the one kept. */
 export type Shown = {
@@ -20,8 +20,13 @@ export type Shown = {
 }
 
 export type Keeping = {
-  /** The state of each of `lemmas` in `lang` that is kept or in Anki. Others are missing. */
-  states: (lang: string, lemmas: Array<string>, followed: boolean) => Promise<Record<string, KeepState>>
+  /** Where each of `lemmas` in `lang` is kept. Those not kept are missing. */
+  kept: (lang: string, lemmas: Array<string>, followed: boolean) => Promise<Record<string, Kept>>
+  /**
+   * Which of `lemmas` Anki has a card for. Apart from `kept`, as it can take seconds: Windows retries a refused
+   * connection while Anki is closed.
+   */
+  inAnki: (lemmas: Array<string>) => Promise<Array<string>>
   /** Keeps the entry, or lets it go when it is kept from this sentence already. */
   toggle: (shown: Shown) => Promise<void>
 }
@@ -42,28 +47,40 @@ const keptSeeds = (
   }
 }
 
-/** The state of each of `lemmas` that is kept or in Anki, for a lookup in the sentence `text`. */
-export const keepStates = (
+/** Where each of `lemmas` that is kept is kept, for a lookup in the sentence `text`. */
+export const keptStates = (
   seeds: Array<CardSeed>,
-  inAnki: Array<string>,
   lang: string,
   lemmas: Array<string>,
   text: string | undefined,
-): Record<string, KeepState> =>
+): Record<string, Kept> =>
   Object.fromEntries(
-    lemmas.flatMap((lemma): Array<[string, KeepState]> => {
+    lemmas.flatMap((lemma): Array<[string, Kept]> => {
       const { here, elsewhere } = keptSeeds(seeds, lang, lemma, text)
-      const state = { here: here.length > 0, elsewhere: elsewhere.length > 0, anki: inAnki.includes(lemma) }
-      return state.here || state.elsewhere || state.anki ? [[lemma, state]] : []
+      const state = { here: here.length > 0, elsewhere: elsewhere.length > 0 }
+      return state.here || state.elsewhere ? [[lemma, state]] : []
     }),
   )
 
+/** The state of `lemma`, from `keptStates` and the lemmas in Anki. None when it is neither kept nor in Anki. */
+export const keepState = (
+  kept: Record<string, Kept>,
+  inAnki: Array<string>,
+  lemma: string,
+): KeepState | undefined => {
+  const where = Object.hasOwn(kept, lemma) ? kept[lemma] : undefined
+  const anki = inAnki.includes(lemma)
+  if (where === undefined && !anki) {
+    return undefined
+  }
+  return { here: where?.here ?? false, elsewhere: where?.elsewhere ?? false, anki }
+}
+
 /** For a lookup in `sentence`, which a followed link's card does not get. */
 export const createKeeping = (sentence: { text: string; at?: number } | undefined): Keeping => ({
-  states: async (lang, lemmas, followed) => {
-    const [seeds, inAnki] = await Promise.all([getSeeds(), askInAnki(lemmas)])
-    return keepStates(seeds, inAnki, lang, lemmas, followed ? undefined : sentence?.text)
-  },
+  kept: async (lang, lemmas, followed) =>
+    keptStates(await getSeeds(), lang, lemmas, followed ? undefined : sentence?.text),
+  inAnki: askInAnki,
   toggle: async ({ word, followed, lang, server, entries, entry }) => {
     const shownSentence = followed ? undefined : sentence
     const { here } = keptSeeds(await getSeeds(), lang, entries[entry]?.lemma, shownSentence?.text)
