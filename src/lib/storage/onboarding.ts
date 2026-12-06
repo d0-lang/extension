@@ -1,10 +1,17 @@
 /** How far the Get started list in settings has come. */
 
 /**
- * `tried` is the sample lookup on the list itself, `lookedUp` a first lookup on a real page. `customized` is the step
- * linking to Appearance and Subtitles, moved past with Done. `closed` hides the list, once it is done or skipped.
+ * `tried` is the sample lookup on the list itself, `lookedUp` a first lookup on a real page. `zenAltD` is set once the
+ * user has let pages take Alt + D in Zen, from the list or from Hotkeys. `customized` is the step linking to Appearance
+ * and Subtitles, moved past with Done. `closed` hides the list, once it is done or skipped.
  */
-export type Onboarding = { tried: boolean; lookedUp: boolean; customized: boolean; closed: boolean }
+export type Onboarding = {
+  tried: boolean
+  lookedUp: boolean
+  zenAltD: boolean
+  customized: boolean
+  closed: boolean
+}
 
 /**
  * A key for each flag, so a write changes only its own. The settings page and the background both write them, and
@@ -13,6 +20,7 @@ export type Onboarding = { tried: boolean; lookedUp: boolean; customized: boolea
 const KEYS = {
   tried: "onboardingTried",
   lookedUp: "onboardingLookedUp",
+  zenAltD: "onboardingZenAltD",
   customized: "onboardingCustomized",
   closed: "onboardingClosed",
 } satisfies Record<keyof Onboarding, string>
@@ -25,6 +33,7 @@ export const getOnboarding = async (): Promise<Onboarding> => {
   return {
     tried: flag("tried"),
     lookedUp: flag("lookedUp"),
+    zenAltD: flag("zenAltD"),
     customized: flag("customized"),
     closed: flag("closed"),
   }

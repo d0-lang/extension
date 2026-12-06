@@ -1,20 +1,34 @@
 <script lang="ts">
-  import KeyboardIcon from "@lucide/svelte/icons/keyboard"
-  import { Alert, AlertDescription, AlertTitle } from "$lib/components/ui/alert"
-  import { isZen } from "./zen"
+  import { onMount } from "svelte"
+  import { needsAltDFix } from "$lib/alt-d"
+  import { Button } from "$lib/components/ui/button"
+  import { getOnboarding, ONBOARDING_KEYS, setOnboarding } from "$lib/storage"
+  import AltDGuide from "./AltDGuide.svelte"
+
+  /** The Alt + D guide, until it is marked done here or in Get started. */
+  let shown = $state(false)
+
+  const load = async () => {
+    const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
+    shown = needsFix && !zenAltD
+  }
+
+  onMount(() => {
+    void load()
+    const onChanged = (changes: Record<string, unknown>, area: string) => {
+      if (area === "local" && ONBOARDING_KEYS.some((key) => key in changes)) {
+        void load()
+      }
+    }
+    browser.storage.onChanged.addListener(onChanged)
+    return () => browser.storage.onChanged.removeListener(onChanged)
+  })
 </script>
 
-<!-- TODO: drop once Zen lets pages take Alt + D again. -->
-{#await isZen() then zen}
-  {#if zen}
-    <Alert variant="warning">
-      <KeyboardIcon />
-      <AlertTitle>Zen keeps Alt + D for its address bar</AlertTitle>
-      <AlertDescription>
-        So Alt + D can't move to the next part of a word. To fix it, open Zen's Settings, go to Shortcuts,
-        search for Alt + D, and set "When a website uses the same shortcut" to Prefer Website. Alt + D still
-        opens the address bar on pages that don't use it.
-      </AlertDescription>
-    </Alert>
-  {/if}
-{/await}
+{#if shown}
+  <div class="border-warning/40 bg-warning/8 flex flex-col gap-2 rounded-lg border p-4">
+    <p class="text-sm font-medium">Free up Alt + D in Zen</p>
+    <AltDGuide />
+    <Button class="self-start" onclick={() => void setOnboarding({ zenAltD: true })}>Done</Button>
+  </div>
+{/if}

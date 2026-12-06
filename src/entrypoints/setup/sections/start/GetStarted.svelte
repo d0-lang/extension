@@ -5,18 +5,19 @@
   import { Button } from "$lib/components/ui/button"
   import Keycap from "$lib/components/Keycap.svelte"
   import SectionTitle from "../../layout/SectionTitle.svelte"
+  import AltDGuide from "../hotkeys/AltDGuide.svelte"
   import ServerDialog from "../servers/components/ServerDialog.svelte"
   import { ServerSetup } from "../servers/ServerSetup.svelte"
   import PopoverSketch from "./PopoverSketch.svelte"
-  import type { StartProgress } from "./progress.svelte"
+  import type { StartProgress, StepId } from "./progress.svelte"
   import SettingsTile from "./SettingsTile.svelte"
   import Step from "./Step.svelte"
   import SubtitleSketch from "./SubtitleSketch.svelte"
   import TryIt from "./TryIt.svelte"
 
   /**
-   * The first-run list: add a server, try a sample lookup here, look up a word on a real page, then see Appearance
-   * and Subtitles.
+   * The first-run list: add a server, try a sample lookup here, free up Alt + D where the browser keeps it, look up a
+   * word on a real page, then see Appearance and Subtitles.
    */
   let { progress }: { progress: StartProgress } = $props()
 
@@ -31,7 +32,7 @@
   /** Set by the first sample lookup. The step stays open until Next, so the sample can be tried for a while. */
   let triedHere = $state(false)
 
-  const done = $derived(progress.steps.map((step, index) => step || (index === 1 && triedHere)))
+  const done = $derived(progress.steps.map((step) => step.done || (step.id === "tried" && triedHere)))
   const total = $derived(progress.steps.length)
   /** What the bar shows and reads out, counting a sample lookup before Next. */
   const doneCount = $derived(done.filter(Boolean).length)
@@ -39,8 +40,14 @@
    * The first step not moved past. The sample step is moved past with Next and the popover's with Done, so both its
    * sections can be seen first. The others are moved past by doing them.
    */
-  const current = $derived(progress.steps.findIndex((step) => !step))
-  const finished = $derived(progress.steps.every(Boolean))
+  const current = $derived(progress.steps.findIndex((step) => !step.done))
+  const finished = $derived(progress.steps.every((step) => step.done))
+
+  const indexOf = (id: StepId) => progress.steps.findIndex((step) => step.id === id)
+  const isDone = (id: StepId) => done[indexOf(id)] === true
+  const isCurrent = (id: StepId) => current === indexOf(id)
+
+  const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six"]
 
   /** Out of the list, to the servers, which a phone shows as the list of sections. */
   const leave = async () => {
@@ -58,7 +65,9 @@
     {/if}
   </SectionTitle>
   <div class="flex flex-col gap-3">
-    <p class="text-muted-foreground text-sm">Four steps. Each ticks itself off when you do it.</p>
+    <p class="text-muted-foreground text-sm">
+      {COUNT_WORDS[total] ?? total} steps. Each ticks itself off when you do it.
+    </p>
     <div
       class="bg-muted h-1 overflow-hidden rounded-full"
       role="progressbar"
@@ -73,14 +82,14 @@
   </div>
 
   <ol class="flex flex-col gap-1">
-    <Step title="Add a dictionary server" done={done[0] === true} current={current === 0}>
+    <Step title="Add a dictionary server" done={isDone("server")} current={isCurrent("server")}>
       <p class="text-muted-foreground text-sm">
         Pick a server and the languages it should answer. DaDict public is there to start with, or use your
         own.
       </p>
       <Button class="self-start" onclick={servers.openAdd}>Add a server</Button>
     </Step>
-    <Step title="Try it here" done={done[1] === true} current={current === 1}>
+    <Step title="Try it here" done={isDone("tried")} current={isCurrent("tried")}>
       <p class="text-muted-foreground text-sm">
         {#if touch}
           Long-press a word, then tap <span class="text-foreground">Look up</span> under it.
@@ -101,12 +110,18 @@
         {/if}
       </div>
     </Step>
-    <Step title="Look up a word on a real page" done={done[2] === true} current={current === 2}>
+    {#if indexOf("altD") !== -1}
+      <Step title="Free up Alt + D in Zen" done={isDone("altD")} current={isCurrent("altD")}>
+        <AltDGuide />
+        <Button class="self-start" onclick={() => void progress.fixedAltD()}>Done</Button>
+      </Step>
+    {/if}
+    <Step title="Look up a word on a real page" done={isDone("lookedUp")} current={isCurrent("lookedUp")}>
       <p class="text-muted-foreground text-sm">
         Open any page in a language you added and do the same. This ticks itself off on your first lookup.
       </p>
     </Step>
-    <Step title="Customize" done={done[3] === true} current={current === 3}>
+    <Step title="Customize" done={isDone("customized")} current={isCurrent("customized")}>
       <div class="grid gap-2 @min-[28rem]:grid-cols-2">
         <SettingsTile href="#appearance" label="Appearance" icon={PaletteIcon}>
           <PopoverSketch />
