@@ -9,6 +9,7 @@ import { highlightRanges, type Paint } from "../popover/highlight"
 import { safeArea, shiftInto } from "./area"
 import { cutAtRanges } from "./cut"
 import { dragToMove } from "./drag"
+import { joint } from "./lines"
 import type { Host } from "./host"
 import css from "./overlay.css?inline"
 
@@ -62,6 +63,8 @@ export type Overlay = {
   hold: (held: boolean) => void
   /** Whether the word `hit` is under the mark now. */
   isMarked: (hit: WordHit) => boolean
+  /** The text under the mark, like a phrase the lookup matched, when the mark covers `part`. */
+  markedText: (part: Element) => string | undefined
   remove: () => void
 }
 
@@ -404,6 +407,14 @@ export const createOverlay = (
         hit.element ?? undefined,
         marked.filter((range) => root.contains(range.commonAncestorContainer)),
       ),
+    markedText: (part) => {
+      const ranges = marked.filter((range) => root.contains(range.commonAncestorContainer))
+      return isCovered(part, ranges)
+        ? ranges
+            .map((range) => range.toString().trim())
+            .reduce((text, piece) => (text === "" ? piece : text + joint(text, piece) + piece), "")
+        : undefined
+    },
     hold: (value) => {
       held = value
       root.toggleAttribute("data-held", value)

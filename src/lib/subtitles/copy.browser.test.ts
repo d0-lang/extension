@@ -38,8 +38,9 @@ const setUp = (
   document.body.append(player)
   const overlay = createOverlay(ctx(), player, HOST, () => {}, settings)
   overlay.show(cue, lang)
-  addCopyMenu(ctx(), overlay)
-  return { player, video, overlay }
+  const closeLookup = vi.fn()
+  addCopyMenu(ctx(), overlay, closeLookup)
+  return { player, video, overlay, closeLookup }
 }
 
 const word = (text: string): HTMLElement =>
@@ -124,6 +125,29 @@ describe("addCopyMenu", () => {
     rightClick(word("Sure"))
     pick("Copy “Sure”")
     await vi.waitFor(() => expect(write).toHaveBeenCalledWith("Sure"))
+  })
+
+  it("copies what the lookup marked when it is right-clicked, then closes the lookup", async () => {
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+    const { overlay, closeLookup } = setUp({ text: "Pass the salt." })
+    const range = document.createRange()
+    range.setStart(word("Pass").firstChild!, 0)
+    range.setEnd(word("the").firstChild!, 3)
+    overlay.mark([range], "tint", true)
+    rightClick(word("Pass"))
+    expect(closeLookup).toHaveBeenCalledOnce()
+    expect(items()).toEqual(["Copy “Pass the”", "Copy line", "Copy prompt to explain “Pass the”"])
+    pick("Copy “Pass the”")
+    await vi.waitFor(() => expect(write).toHaveBeenCalledWith("Pass the"))
+  })
+
+  it("copies the word right-clicked outside what the lookup marked", () => {
+    const { overlay } = setUp({ text: "Pass the salt." })
+    const range = document.createRange()
+    range.selectNodeContents(word("Pass").firstChild!)
+    overlay.mark([range], "tint", true)
+    rightClick(word("salt"))
+    expect(items()[0]).toBe("Copy “salt”")
   })
 
   it("copies the line clicked on one line, and notes the copy", async () => {

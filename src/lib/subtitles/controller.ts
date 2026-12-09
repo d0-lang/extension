@@ -173,7 +173,7 @@ export const showSubtitles = (
       removeOverlay()
       overlay = createOverlay(ctx, player, source.host, onWord, { ...settings, slide })
       overlay.hold(lookingUp)
-      copyMenu = addCopyMenu(ctx, overlay)
+      copyMenu = addCopyMenu(ctx, overlay, close)
       overlaySlides = slide
     }
     const ms = video.currentTime * 1000 - shiftMs
