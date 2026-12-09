@@ -28,12 +28,8 @@ export type SubtitlesOptions = {
   close: () => void
 }
 
-/**
- * A track's cues and their language. `fast` is whether they mostly change within a couple of seconds. `asr` is
- * whether they are auto captions the extension cut itself, already laid out for long lines, where a line break only
- * parts speakers.
- */
-export type Track = { lang: string; cues: ReadonlyArray<Cue>; fast: boolean; asr?: boolean }
+/** A track's cues and their language. `fast` is whether they mostly change within a couple of seconds. */
+export type Track = { lang: string; cues: ReadonlyArray<Cue>; fast: boolean }
 
 /**
  * What a site shows now: the video, the player it plays in, and the track it has on. `hidden` is whether no cue is to
@@ -184,14 +180,9 @@ export const showSubtitles = (
     const hint =
       hidden || translation === undefined
         ? undefined
-        : lined(
-            translationAt(translation.cues, ms, settings.styles),
-            settings.longLines && translation.asr !== true,
-          )
+        : lined(translationAt(translation.cues, ms, settings.styles), settings.longLines)
     overlay.show(
-      hidden
-        ? undefined
-        : lined(shownAt(track.cues, ms, settings.styles), settings.longLines && track.asr !== true),
+      hidden ? undefined : lined(shownAt(track.cues, ms, settings.styles), settings.longLines),
       track.lang,
       hint === undefined || translation === undefined ? undefined : { cue: hint, lang: translation.lang },
     )
