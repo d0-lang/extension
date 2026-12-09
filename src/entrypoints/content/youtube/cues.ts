@@ -1,6 +1,6 @@
 /** Cuts a caption track into cues of up to two lines, which show and go together. */
 import type { Cue } from "$lib/subtitles/cues"
-import { joinLines, joint, WIDE } from "$lib/subtitles/lines"
+import { joinLines, WIDE } from "$lib/subtitles/lines"
 import { SOUND, SOUND_ONLY, tidy } from "./clean"
 import { creatorCues } from "./creator"
 import type { Json3 } from "./json3"
@@ -27,9 +27,6 @@ const SEGMENTER = new Intl.Segmenter(undefined, { granularity: "word" })
 
 /** About 42 Latin letters. A wide character, like a kanji, counts as two. */
 export const LINE_WIDTH = 42
-
-/** A line with long lines on, which the overlay then wraps to the player's width. */
-export const LONG_LINE_WIDTH = 2 * LINE_WIDTH
 
 /**
  * A cue ends at a sentence or a pause only once it has most of a line, so short sentences share a cue rather than flash by.
@@ -148,7 +145,7 @@ const glued = (last: Spoken, next: Spoken): boolean => {
   return PARTICLE.test(after) || (ENDS_IN_KANJI.test(before) && STARTS_WITH_KANJI.test(after))
 }
 
-const breaksBefore = (cue: ReadonlyArray<Word>, word: Word, lineWidth: number): boolean => {
+const breaksBefore = (cue: ReadonlyArray<Word>, word: Word): boolean => {
   const last = cue.at(-1)
   if (last === undefined) {
     return false
@@ -158,7 +155,7 @@ const breaksBefore = (cue: ReadonlyArray<Word>, word: Word, lineWidth: number): 
     return true
   }
   return (
-    joinedWidth(cue) >= lineWidth * MIN_SHARE &&
+    joinedWidth(cue) >= LINE_WIDTH * MIN_SHARE &&
     !word.inSegment &&
     !glued(last, word) &&
     !isShortWord(last.text.trim()) &&
@@ -175,8 +172,8 @@ const cutScore = (last: Spoken, next: Spoken): number => {
 }
 
 /** The cue's words on up to two lines, cut where it reads best and the lines come out about even. */
-const linesOf = (words: ReadonlyArray<Word>, lineWidth: number): Array<ReadonlyArray<Word>> => {
-  if (joinedWidth(words) <= lineWidth) {
+const linesOf = (words: ReadonlyArray<Word>): Array<ReadonlyArray<Word>> => {
+  if (joinedWidth(words) <= LINE_WIDTH) {
     return [words]
   }
   type Cut = { index: number; fits: boolean; whole: boolean; score: number }
@@ -189,7 +186,7 @@ const linesOf = (words: ReadonlyArray<Word>, lineWidth: number): Array<ReadonlyA
     const tail = joinedWidth(words.slice(index))
     const cut = {
       index,
-      fits: head <= lineWidth && tail <= lineWidth,
+      fits: head <= LINE_WIDTH && tail <= LINE_WIDTH,
       whole: !words[index]!.inSegment,
       score: words[index]!.cutWorth - Math.abs(head - tail) * UNEVEN_MS,
     }
@@ -201,20 +198,16 @@ const linesOf = (words: ReadonlyArray<Word>, lineWidth: number): Array<ReadonlyA
 }
 
 /** Whether some cut puts the words on two lines that each fit, which a cue under twice a line's width can still miss. */
-const fitsTwoLines = (words: ReadonlyArray<Word>, lineWidth: number): boolean =>
-  linesOf(words, lineWidth).every((line) => joinedWidth(line) <= lineWidth)
+const fitsTwoLines = (words: ReadonlyArray<Word>): boolean =>
+  linesOf(words).every((line) => joinedWidth(line) <= LINE_WIDTH)
 
 /** Where to cut a cue that grew too wide: after a sentence or clause, or at the longest gap, keeping the head readable. */
-const cutIndex = (cue: ReadonlyArray<Word>, lineWidth: number): number => {
+const cutIndex = (cue: ReadonlyArray<Word>): number => {
   let best = cue.length - 1
   let bestScore = -Infinity
   for (let index = 1; index < cue.length; index++) {
     const head = cue.slice(0, index)
-    if (
-      cue[index]!.inSegment ||
-      joinedWidth(head) < lineWidth * MIN_SHARE ||
-      !fitsTwoLines(head, lineWidth)
-    ) {
+    if (cue[index]!.inSegment || joinedWidth(head) < LINE_WIDTH * MIN_SHARE || !fitsTwoLines(head)) {
       continue
     }
     const score = cue[index]!.cutWorth
@@ -227,17 +220,17 @@ const cutIndex = (cue: ReadonlyArray<Word>, lineWidth: number): number => {
   return best
 }
 
-const groupAsr = (words: ReadonlyArray<Word>, lineWidth: number): Array<Array<Word>> => {
+const groupAsr = (words: ReadonlyArray<Word>): Array<Array<Word>> => {
   const groups: Array<Array<Word>> = []
   let cue: Array<Word> = []
   for (const word of words) {
-    if (breaksBefore(cue, word, lineWidth)) {
+    if (breaksBefore(cue, word)) {
       groups.push(cue)
       cue = []
     }
     cue.push(word)
-    if (!fitsTwoLines(cue, lineWidth) && cue.length > 1) {
-      const at = cutIndex(cue, lineWidth)
+    if (!fitsTwoLines(cue) && cue.length > 1) {
+      const at = cutIndex(cue)
       groups.push(cue.slice(0, at))
       cue = cue.slice(at)
     }
@@ -245,114 +238,17 @@ const groupAsr = (words: ReadonlyArray<Word>, lineWidth: number): Array<Array<Wo
   return cue.length === 0 ? groups : [...groups, cue]
 }
 
-/** With `long`, the lines are twice as wide and the cue shows on one line, for the overlay to wrap. */
-const asrCues = (json3: Json3, long: boolean): Array<Cue> => {
-  const lineWidth = long ? LONG_LINE_WIDTH : LINE_WIDTH
-  const groups = groupAsr(asrWords(json3), lineWidth).filter((words) => joined(words) !== "")
+const asrCues = (json3: Json3): Array<Cue> => {
+  const groups = groupAsr(asrWords(json3)).filter((words) => joined(words) !== "")
   return groups.map((words, index) => {
     const lastStart = words.at(-1)!.startMs
     const next = groups[index + 1]?.[0]?.startMs ?? Infinity
     return {
       startMs: words[0]!.startMs,
       endMs: Math.min(next, lastStart + TAIL_MS),
-      text: long ? joined(words) : linesOf(words, lineWidth).map(joined).join("\n"),
+      text: linesOf(words).map(joined).join("\n"),
     }
   })
-}
-
-/** A cue and whether a new speaker starts it. */
-type Kept = Cue & { speaker: boolean }
-
-/** YouTube's own cues of auto captions, lines and all. */
-const keptCues = (json3: Json3): Array<Kept> => {
-  const cues = json3.events.flatMap(({ tStartMs, dDurationMs, segs = [] }) => {
-    const lines = segs
-      .map(({ utf8 }) => utf8)
-      .join("")
-      .replace(SOUND, "")
-      .split("\n")
-      .map((line) => ({ text: tidy(line.replace(SPEAKER, "$1")), speaker: SPEAKER.test(line) }))
-      .filter(({ text }) => text !== "")
-    return lines.length === 0 || SOUND_ONLY.test(lines.map(({ text }) => text).join(" "))
-      ? []
-      : [
-          {
-            startMs: tStartMs,
-            endMs: tStartMs + dDurationMs,
-            text: asrLines(lines),
-            speaker: lines[0]!.speaker,
-          },
-        ]
-  })
-  // Only one cue shows at a time, so an overlap ends at the next start.
-  return cues.map((cue, index) => ({
-    ...cue,
-    endMs: Math.min(cue.endMs, cues[index + 1]?.startMs ?? Infinity),
-  }))
-}
-
-/** Auto captions break their lines to fit YouTube's own box, so only a new speaker keeps a line of its own. */
-const asrLines = (lines: ReadonlyArray<{ text: string; speaker: boolean }>): string =>
-  lines.reduce(
-    (text, line, index) =>
-      index === 0 ? line.text : text + (line.speaker ? "\n" : joint(text, line.text)) + line.text,
-    "",
-  )
-
-/** How many short words at most leave the end of a cue for the next one. */
-const MAX_MOVED_WORDS = 2
-
-/** A cue of this many words or fewer joins the one before. */
-const MAX_LONE_WORDS = 3
-
-/** Cues further apart than this stay as they are, since joining them would show words long before they are said. */
-const JOIN_GAP_MS = 1000
-
-const wordCount = (text: string): number =>
-  Array.from(SEGMENTER.segment(text)).filter(({ isWordLike }) => isWordLike).length
-
-/** `text` without the short words it ends on, and those words. A word on a line of its own stays. */
-const shortTail = (text: string, moved: Array<string> = []): { kept: string; moved: Array<string> } => {
-  const last = / (\S+)$/u.exec(text)
-  return last === null || moved.length === MAX_MOVED_WORDS || !isShortWord(last[1]!)
-    ? { kept: text, moved }
-    : shortTail(text.slice(0, last.index), [last[1]!, ...moved])
-}
-
-/**
- * Auto captions YouTube cut itself, mended where it cut badly. Short words at a cue's end, like `vers la`, go
- * to the next cue, which starts with what they lead into. A cue left with only a few words joins the one before.
- * The words moved are said right where the cues meet, so they show at about the same time.
- */
-const mendAsr = (cues: ReadonlyArray<Kept>): Array<Cue> => {
-  const moved = cues.map((cue) => ({ ...cue }))
-  for (const [index, cue] of moved.entries()) {
-    const next = moved[index + 1]
-    if (next === undefined || next.speaker || next.startMs - cue.endMs > JOIN_GAP_MS) {
-      continue
-    }
-    const tail = shortTail(cue.text)
-    if (tail.moved.length > 0) {
-      const words = tail.moved.join(" ")
-      cue.text = tail.kept
-      next.text = words + joint(words, next.text) + next.text
-    }
-  }
-  return moved.reduce<Array<Cue>>((done, { startMs, endMs, text, speaker }) => {
-    const before = done.at(-1)
-    if (
-      before !== undefined &&
-      !speaker &&
-      wordCount(text) <= MAX_LONE_WORDS &&
-      startMs - before.endMs <= JOIN_GAP_MS
-    ) {
-      return [
-        ...done.slice(0, -1),
-        { startMs: before.startMs, endMs, text: before.text + joint(before.text, text) + text },
-      ]
-    }
-    return [...done, { startMs, endMs, text }]
-  }, [])
 }
 
 /** Whether any word has a time of its own. */
@@ -423,15 +319,7 @@ const withGuessedTimes = (json3: Json3): Json3 => {
 /**
  * Cues in the order they show, none overlapping. `asr` is whether the track is YouTube's auto captions, which are cut
  * here into cues of up to two lines. When their words are not timed, as in a translation or in YouTube's newer
- * format of one event per cue, each word's time is guessed. With `long`, timed ones are cut twice as wide, on one
- * line, and untimed ones keep YouTube's cues, mended on one line each, as those already fill the player.
- * A creator's cues stay as they are.
+ * format of one event per cue, each word's time is guessed. A creator's cues stay as they are.
  */
-export const cuesOf = (json3: Json3, asr: boolean, long: boolean): Array<Cue> =>
-  !asr
-    ? creatorCues(json3)
-    : timed(json3)
-      ? asrCues(json3, long)
-      : long
-        ? mendAsr(keptCues(json3))
-        : asrCues(withGuessedTimes(json3), false)
+export const cuesOf = (json3: Json3, asr: boolean): Array<Cue> =>
+  !asr ? creatorCues(json3) : asrCues(timed(json3) ? json3 : withGuessedTimes(json3))

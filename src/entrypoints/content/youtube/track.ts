@@ -4,7 +4,7 @@ import { fromThrowable } from "neverthrow"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { isFast, type Cue } from "$lib/subtitles/cues"
 import { cuesOf } from "./cues"
-import { parseJson3, type Json3 } from "./json3"
+import { parseJson3 } from "./json3"
 
 export type Track = {
   videoId: string
@@ -16,13 +16,9 @@ export type Track = {
   translatedFrom: string | undefined
   /** Whether the track is YouTube's auto captions, or a translation of them. */
   asr: boolean
-  /** Whether the cues were cut for long lines. Only auto captions are cut here, so it changes nothing on others. */
-  long: boolean
   cues: Array<Cue>
   /** Whether its cues mostly change within a couple of seconds, like quick back-and-forth dialogue. */
   fast: boolean
-  /** The captions as downloaded, to cut again when the line length changes. */
-  json3: Json3
 }
 
 const parseJson = fromThrowable((text: string): unknown => JSON.parse(text))
@@ -35,7 +31,7 @@ const isTimedtext = (value: unknown): value is Timedtext =>
   "body" in value &&
   typeof value.body === "string"
 
-/** The track in a timedtext answer, cut for short lines, or `undefined` when it is not one. */
+/** The track in a timedtext answer, or `undefined` when it is not one. */
 export const trackOf = ({ url, body }: Timedtext): Track | undefined => {
   const params = URL.parse(url)?.searchParams
   const videoId = params?.get("v")
@@ -46,36 +42,16 @@ export const trackOf = ({ url, body }: Timedtext): Track | undefined => {
   }
   const tlang = params?.get("tlang") ?? undefined
   const asr = params?.get("kind") === "asr"
-  const cues = cuesOf(json3, asr, false)
+  const cues = cuesOf(json3, asr)
   return {
     videoId,
     url,
     lang: tlang ?? lang,
     translatedFrom: tlang === undefined ? undefined : lang,
     asr,
-    long: false,
     cues,
     fast: isFast(cues),
-    json3,
   }
-}
-
-/** Each track cut the other way, since the subtitles ask for it every frame. */
-const recut = new WeakMap<Track, Track>()
-
-/** `track` cut for long lines or short ones. Auto captions are cut again, and other tracks stay as they are. */
-export const withLines = (track: Track, long: boolean): Track => {
-  if (track.long === long || !track.asr) {
-    return track
-  }
-  const cached = recut.get(track)
-  if (cached !== undefined) {
-    return cached
-  }
-  const cues = cuesOf(track.json3, track.asr, long)
-  const cut = { ...track, long, cues, fast: isFast(cues) }
-  recut.set(track, cut)
-  return cut
 }
 
 /** Calls `onTrack` with each caption track the player downloads, starting with the ones from before this was called. */

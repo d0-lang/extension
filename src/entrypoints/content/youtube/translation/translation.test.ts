@@ -15,8 +15,6 @@ const main: Track = {
   asr: false,
   cues: [],
   fast: false,
-  long: false,
-  json3: { events: [] },
 }
 
 const zh = { lang: "zh", name: "", label: "Chinese" }
