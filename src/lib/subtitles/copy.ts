@@ -56,8 +56,11 @@ const writeText = (text: string): Promise<boolean> =>
     () => copyCommand(text),
   )
 
-/** Opens a menu for copying the subtitles where they are right-clicked, and notes each copy in the player. */
-export const addCopyMenu = (ctx: ContentScriptContext, overlay: Overlay) => {
+/**
+ * Opens a menu for copying the subtitles where they are right-clicked, and notes each copy in the player.
+ * `closeLookup` closes an open lookup, whose popover would cover the menu.
+ */
+export const addCopyMenu = (ctx: ContentScriptContext, overlay: Overlay, closeLookup: () => void) => {
   const { element: root, player } = overlay
   let menu: HTMLElement | undefined
   let closing: AbortController | undefined
@@ -188,13 +191,19 @@ export const addCopyMenu = (ctx: ContentScriptContext, overlay: Overlay) => {
       event.stopPropagation()
       const target = event.target instanceof Element ? event.target : null
       const wordPart = target?.closest<HTMLElement>("[data-word]") ?? undefined
-      const word = wordPart?.textContent ?? undefined
+      // What the lookup marked, like a whole phrase, when the click is on it.
+      const word =
+        (wordPart === undefined ? undefined : overlay.markedText(wordPart)) ??
+        wordPart?.textContent ??
+        undefined
       const { cue, lang } = shown
       // The line clicked, which is the one before when it is the row above.
       const clicked =
         target?.closest("[data-previous]") != null && cue.previous !== undefined ? cue.previous : cue
       // YouTube breaks lines to fit its box, so the text goes on one line.
       const line = joinLines(clicked.text)
+      // After reading the mark, which goes with the lookup.
+      closeLookup()
       open(event.clientX, event.clientY, [
         ...(word === undefined ? [] : [{ label: `Copy “${word}”`, icon: CaseSensitiveIcon, text: word }]),
         { label: "Copy line", icon: QuoteIcon, text: line },
