@@ -74,6 +74,51 @@ describe("shownSplit", () => {
     expect(shown.opens).toBe(0)
     expect(lemmasOf(shown.parts)).toEqual([["Haupt"], []])
   })
+
+  describe("with the first entry matched as one string", () => {
+    const matched = (
+      match: string,
+      segments: Array<{ text: string; entries?: Array<number> }>,
+      word: string,
+    ) => {
+      const result = reply(["first", "second"], segments)
+      if (!result.ok) {
+        throw new Error("unreachable")
+      }
+      const [first, ...rest] = result.entries
+      return shownSplit(
+        { ...result, entries: [{ ...first!, match: [match] }, ...rest] },
+        word,
+        false,
+        undefined,
+      )!
+    }
+
+    it("marks the parts the clicked piece covers when the segments split the match", () => {
+      const shown = matched(
+        "l'après-midi",
+        [
+          { text: "l'", entries: [1] },
+          { text: "après-midi", entries: [0] },
+        ],
+        "midi",
+      )
+      expect(shown.clicked).toEqual([1])
+    })
+
+    it("marks nothing when the segments split the word inside a phrase", () => {
+      const shown = matched(
+        "pour qu'il",
+        [
+          { text: "qu'", entries: [1] },
+          { text: "il", entries: [0] },
+        ],
+        "qu'il",
+      )
+      expect(shown.parts.map((part) => part.text)).toEqual(["qu'", "il"])
+      expect(shown.clicked).toEqual([])
+    })
+  })
 })
 
 describe("wholeOnTop", () => {

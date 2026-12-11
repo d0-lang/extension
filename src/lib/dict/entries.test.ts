@@ -162,31 +162,48 @@ describe("isValidSplit", () => {
     ]
 
     it("accepts a split of the first entry's match", () => {
-      expect(splitWord(studying, "勉強")).toBe("勉強しています")
+      expect(splitWord(pieces, studying, "勉強")).toBe("勉強しています")
       expect(isValidSplit(pieces, "勉強", studying)).toBe(true)
     })
 
-    it("rejects a split of neither the match nor the word", () => {
-      expect(isValidSplit(pieces.slice(0, 3), "勉強", studying)).toBe(false)
-      expect(isValidSplit([{ text: "勉強", entries: [1] }], "勉強", studying)).toBe(false)
+    it("accepts a split of the piece as sent", () => {
+      expect(splitWord([{ text: "勉強", entries: [1] }], studying, "勉強")).toBe("勉強")
+      expect(isValidSplit([{ text: "勉強", entries: [1] }], "勉強", studying)).toBe(true)
     })
 
-    it("uses the word as sent when the match does not contain it", () => {
-      expect(splitWord(studying, "食")).toBe("食")
+    it("rejects a split of neither the match nor the word", () => {
+      expect(splitWord(pieces.slice(0, 3), studying, "勉強")).toBeUndefined()
+      expect(isValidSplit(pieces.slice(0, 3), "勉強", studying)).toBe(false)
+    })
+
+    it("does not take the match when it does not contain the word", () => {
       expect(isValidSplit(pieces, "食", studying)).toBe(false)
     })
 
-    it("uses the word as sent when the match is on a later entry", () => {
+    it("does not take a match on a later entry", () => {
       const later = [entry("勉強", []), ...studying]
-      expect(splitWord(later, "勉強")).toBe("勉強")
+      expect(isValidSplit(pieces, "勉強", later)).toBe(false)
     })
 
-    it("does not count a match of two strings, which is a phrase", () => {
+    it("does not take a match of two strings, which is a phrase", () => {
       const phrase = [{ ...studying[0]!, match: ["勉強しています", "毎日"] }, ...studying.slice(1)]
-      expect(splitWord(phrase, "勉強")).toBe("勉強")
       expect(isValidSplit(pieces, "勉強", phrase)).toBe(false)
       expect(isValidSplit([{ text: "勉", entries: [1] }, { text: "強" }], "勉強", phrase)).toBe(true)
     })
+  })
+
+  it("keeps a split of the word inside a phrase of one string", () => {
+    const phrase = [
+      { ...entry("pour que", [], "SCONJ"), match: ["pour qu'il"] },
+      entry("il", [], "PRON"),
+      entry("que", [], "SCONJ"),
+    ]
+    const pieces = [
+      { text: "qu'", entries: [2] },
+      { text: "il", entries: [1] },
+    ]
+    expect(splitWord(pieces, phrase, "qu'il")).toBe("qu'il")
+    expect(isValidSplit(pieces, "qu'il", phrase)).toBe(true)
   })
 })
 

@@ -101,7 +101,7 @@ export const shownSplit = (
     index === opens ? { ...part, entries: [...wholeEntries, ...part.entries] } : part,
   )
   const shown = { parts: merged, opens, whole: wholeEntries.length }
-  const whole = splitWord(result.entries, word)
+  const whole = splitWord(result.segments, result.entries, word) ?? word
   if (whole === word) {
     return { ...shown, clicked: [] }
   }
