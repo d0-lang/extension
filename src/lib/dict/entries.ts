@@ -72,17 +72,27 @@ export const linkSense = (
 }
 
 /**
- * The word `segments` split. It is the first entry's `match` when that is one string containing `word`,
- * because a tokenizer for a script without spaces can give only a piece of the word. Otherwise it is `word`.
+ * The word `segments` split: `word` when their texts join to it, else the first entry's `match` when that is one
+ * string containing `word` and the texts join to it, because the clicked piece may be only part of a word (`食` of
+ * `食べました`, `midi` of `l'après-midi`). A one-string match may also be a phrase around `word` (`pour qu'il`),
+ * whose segments split `word`. Undefined when the texts join to neither.
  */
-export const splitWord = (entries: ReadonlyArray<LookupEntry>, word: string): string => {
+export const splitWord = (
+  segments: ReadonlyArray<LookupSegment>,
+  entries: ReadonlyArray<LookupEntry>,
+  word: string,
+): string | undefined => {
+  const joined = segments.map(({ text }) => text).join("")
+  if (joined === word) {
+    return word
+  }
   const match = entries[0]?.match
-  return match?.length === 1 && match[0]!.includes(word) ? match[0]! : word
+  return match?.length === 1 && match[0]!.includes(word) && joined === match[0] ? joined : undefined
 }
 
 /**
- * True if `segments` follow the protocol for `word` and `entries`: their texts join exactly to the
- * `splitWord`, and every index points at an entry that no other segment claims.
+ * True if `segments` follow the protocol for `word` and `entries`: their texts join exactly to a `splitWord`, and
+ * every index points at an entry that no other segment claims.
  */
 export const isValidSplit = (
   segments: ReadonlyArray<LookupSegment>,
@@ -91,7 +101,7 @@ export const isValidSplit = (
 ): boolean => {
   const indexes = segments.flatMap(({ entries }) => entries ?? [])
   return (
-    segments.map(({ text }) => text).join("") === splitWord(entries, word) &&
+    splitWord(segments, entries, word) !== undefined &&
     new Set(indexes).size === indexes.length &&
     indexes.every((index) => index < entries.length)
   )
