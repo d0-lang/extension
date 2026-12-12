@@ -42,3 +42,21 @@ describe("with a segmenter that leaves isWordLike false", () => {
     expect(tokensAt("行く？", 0, "ja")).toEqual([])
   })
 })
+
+// The default locale: a test above caches a segmenter for `ja` that leaves `isWordLike` false.
+describe("numbers", () => {
+  it("counts a number right before a word as a word", () => {
+    expect(segmentsOf("３人で行った").slice(0, 2)).toEqual([
+      { text: "３", word: true },
+      { text: "人", word: true },
+    ])
+    expect(segmentsOf("1センチ")[0]).toEqual({ text: "1", word: true })
+    expect(tokensAt("10月10日に", 0)).toContainEqual({ start: 0, end: 2 })
+  })
+
+  it("leaves out a number by itself", () => {
+    expect(segmentsOf("2026 was", "en")[0]).toEqual({ text: "2026", word: false })
+    expect(segmentsOf("100%")[0]).toEqual({ text: "100", word: false })
+    expect(tokensAt("見た 3", 3)).toEqual([])
+  })
+})
