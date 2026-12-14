@@ -54,9 +54,16 @@ describe("numbers", () => {
     expect(tokensAt("10月10日に", 0)).toContainEqual({ start: 0, end: 2 })
   })
 
+  it("counts a number before a sign Japanese reads as a counter", () => {
+    expect(segmentsOf("5％増えた", "ja")[0]).toEqual({ text: "5", word: true })
+    expect(segmentsOf("5%増えた", "ja")[0]).toEqual({ text: "5", word: true })
+    expect(tokensAt("38℃です", 0, "ja")).toContainEqual({ start: 0, end: 2 })
+  })
+
   it("leaves out a number by itself", () => {
     expect(segmentsOf("2026 was", "en")[0]).toEqual({ text: "2026", word: false })
     expect(segmentsOf("100%")[0]).toEqual({ text: "100", word: false })
+    expect(segmentsOf("100%", "en")[0]).toEqual({ text: "100", word: false })
     expect(tokensAt("見た 3", 3)).toEqual([])
   })
 })

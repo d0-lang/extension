@@ -28,12 +28,23 @@ const hasLetters = (segment: Intl.SegmentData): boolean => {
   return /\p{L}/u.test(segment.segment)
 }
 
+/** Signs that count after a number in Japanese, where they are read as counters (`5％` ごパーセント, `38℃`). */
+const JA_COUNTER_SIGNS = /^[%％‰℃]$/u
+
 /**
  * Whether the piece is a word: one with letters, or a number right before one, which the server reads with the word
- * after it (`3人`, `10月`, `1センチ`). A number by itself is no word.
+ * after it (`3人`, `10月`, `1センチ`), or in Japanese before a sign read as a counter (`5％`). A number by itself is
+ * no word.
  */
-const isWord = (segment: Intl.SegmentData, next: Intl.SegmentData | undefined): boolean =>
-  hasLetters(segment) || (/^\p{N}+$/u.test(segment.segment) && next !== undefined && hasLetters(next))
+const isWord = (
+  segment: Intl.SegmentData,
+  next: Intl.SegmentData | undefined,
+  locale: string | undefined,
+): boolean =>
+  hasLetters(segment) ||
+  (/^\p{N}+$/u.test(segment.segment) &&
+    next !== undefined &&
+    (hasLetters(next) || (locale?.split("-")[0] === "ja" && JA_COUNTER_SIGNS.test(next.segment))))
 
 /** `text` cut into words and what lies between them, in order. `locale` is the language of the text, if known. */
 export const segmentsOf = (
@@ -43,7 +54,7 @@ export const segmentsOf = (
   const segments = Array.from(segmenterFor(locale).segment(text))
   return segments.map((segment, i) => ({
     text: segment.segment,
-    word: isWord(segment, segments[i + 1]),
+    word: isWord(segment, segments[i + 1], locale),
   }))
 }
 
@@ -61,7 +72,7 @@ export const tokensAt = (
   return [offset, offset - 1].flatMap((position) => {
     const segment = segments.containing(position)
     return segment !== undefined &&
-      isWord(segment, segments.containing(segment.index + segment.segment.length))
+      isWord(segment, segments.containing(segment.index + segment.segment.length), locale)
       ? [{ start: segment.index, end: segment.index + segment.segment.length }]
       : []
   })
