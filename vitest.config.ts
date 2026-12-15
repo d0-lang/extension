@@ -16,7 +16,16 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["src/**/*.test.ts"],
-          exclude: ["src/**/*.browser.test.ts"],
+          exclude: ["src/**/*.browser.test.ts", "src/**/*.speed.test.ts"],
+        },
+      },
+      {
+        // Tests that time code against a reference, run after the rest, as other files running beside them skew it.
+        extends: true,
+        test: {
+          name: "speed",
+          include: ["src/**/*.speed.test.ts"],
+          sequence: { groupOrder: 1 },
         },
       },
       {
