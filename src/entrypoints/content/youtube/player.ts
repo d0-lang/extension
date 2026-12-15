@@ -35,6 +35,8 @@ export const YOUTUBE_HOST: Host = {
     }
   },
   ownSubtitles: ".ytp-caption-window-container",
+  // The title in fullscreen, whose box reaches well below its line of text and takes clicks on the subtitles there.
+  inTheWay: ".ytp-fullscreen-metadata",
   ownMenu: ".ytp-contextmenu",
 }
 
