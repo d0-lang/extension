@@ -29,6 +29,11 @@ describe("rankRoutes", () => {
     ])
   })
 
+  it("tries no other route once a strictly pinned one is gone", () => {
+    expect(ranked({ pinned: `ja_en ${B}`, strict: true })).toEqual([`ja_en ${B}`])
+    expect(ranked({ pinned: "ja_en https://gone.example", strict: true })).toEqual([])
+  })
+
   it("tries each route of a pinned pair, in order", () => {
     expect(ranked({ pinned: "ja_en" })).toEqual([`ja_en ${A}`, `ja_en ${B}`])
   })

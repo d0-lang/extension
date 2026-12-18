@@ -1,12 +1,20 @@
 <script lang="ts">
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left"
+  import SparklesIcon from "@lucide/svelte/icons/sparkles"
   import { onMount } from "svelte"
   import { prefersReducedMotion } from "svelte/motion"
+  import Keycap from "$lib/components/Keycap.svelte"
   import PageHeader from "$lib/components/PageHeader.svelte"
+  import { Button } from "$lib/components/ui/button"
   import { playableAudio } from "$lib/dict/entries"
   import { getShownIpa, isShownIn, SHOWN_KEYS, type Shown } from "$lib/storage"
+  import AiPage from "./ai/AiPage.svelte"
+  import { aiAction } from "./ai/keys"
+  import ReportDialog from "./ai/ReportDialog.svelte"
+  import { AiSort } from "./ai/sort.svelte"
   import CardPreview from "./CardPreview.svelte"
   import Editor from "./Editor.svelte"
-  import { noteFields } from "./fields"
+  import { leadEntry, noteFields } from "./fields"
   import AllSent from "./finale/AllSent.svelte"
   import KeyLegend from "./KeyLegend.svelte"
   import { reviewAction } from "./keys"
@@ -17,6 +25,7 @@
   import WordList from "./WordList.svelte"
 
   const review = new Review()
+  const sort = new AiSort(review)
   /** Which cards get IPA, as the popover shows it. */
   let ipa = $state.raw<Shown>({ on: true, off: [] })
   let dark = $state(false)
@@ -35,6 +44,18 @@
     }
     return noteFields(current, draft, isShownIn(ipa, current.lang))
   })
+
+  /** Whether the card gets a recording, from the entry whose pronunciation it shows. */
+  const audio = $derived.by(() => {
+    const { current, draft } = review
+    const lead = current === undefined || draft === undefined ? undefined : leadEntry(current, draft)
+    return lead !== undefined && current !== undefined && playableAudio(lead, current.server) !== undefined
+  })
+
+  /** Kept words the AI has not picked for yet, which a prompt can take. */
+  const unsorted = $derived(review.seeds.filter((seed) => seed.draft === undefined).length)
+  /** An AI step shown in place of the review, which the editor still is once Edit is pressed on a card. */
+  const aiPage = $derived(sort.view !== undefined && !(sort.view === "cards" && sort.editing))
 
   onMount(() => {
     const loadIpa = () => void getShownIpa().then((shown) => (ipa = shown))
@@ -77,10 +98,72 @@
     tabbed = null
   }
 
+  /** Keys on an AI step. Whether the key was taken. */
+  const onAiKey = (event: KeyboardEvent): boolean => {
+    const action = aiAction(event)
+    if (action === undefined || event.repeat) {
+      return false
+    }
+    if (sort.view === "ready") {
+      if (action.kind === "go") {
+        sort.showCards()
+      } else if (action.kind === "all") {
+        void sort.sendAll()
+      } else {
+        return false
+      }
+    } else if (sort.view === "cards") {
+      if (action.kind === "go" || action.kind === "all") {
+        void review.send()
+      } else if (action.kind === "edit") {
+        sort.editing = true
+      } else if (action.kind === "word") {
+        review.step(action.step)
+      } else {
+        return false
+      }
+    } else if (sort.view === "skipped") {
+      if (action.kind === "go") {
+        void sort.removeSkipped()
+      } else if (action.kind === "back") {
+        sort.close()
+      } else if (action.kind === "move") {
+        sort.movePick(action.step)
+      } else if (action.kind === "keep") {
+        sort.toggleKeep()
+      } else {
+        return false
+      }
+    } else if (sort.view === "done" && !sort.allSent) {
+      if (action.kind === "go" || action.kind === "back") {
+        sort.close()
+      } else {
+        return false
+      }
+    } else {
+      return false
+    }
+    event.preventDefault()
+    return true
+  }
+
   const onKeyDown = (event: KeyboardEvent) => {
     pointing = false
     const target = event.target as HTMLElement | null
     if (target?.closest("input, textarea, [contenteditable]") !== null && target !== null) {
+      return
+    }
+    // The report dialog takes its own keys.
+    if (sort.ask !== undefined) {
+      return
+    }
+    if (aiPage) {
+      // A control reached with Tab takes Enter and Space itself, so Enter on Edit edits instead of sending.
+      const press = event.code === "Enter" || event.code === "NumpadEnter" || event.code === "Space"
+      // A checkbox the mouse left focused would flip its own Keep as well.
+      if (!(press && target === tabbed && target?.matches("button, a, [role]") === true) && onAiKey(event)) {
+        event.stopPropagation()
+      }
       return
     }
     const action = reviewAction(event)
@@ -108,6 +191,7 @@
     if (row !== undefined) {
       legend?.flash(row, pressedKeys(event))
     }
+    const dropWasArmed = review.dropArmed
     // Only a second drop in a row drops.
     if (action.kind !== "drop") {
       review.dropArmed = false
@@ -126,6 +210,10 @@
         review.edit()
         return
       case "cancel":
+        // Esc on the AI card's editor goes back to the card, unless it only undid an armed drop.
+        if (sort.view === "cards" && review.editing === undefined && !dropWasArmed) {
+          sort.editing = false
+        }
         return
       case "sense":
         review.toggleSense(action.index)
@@ -154,6 +242,8 @@
   >
     {#if !review.loaded}
       <!-- Nothing until storage answers, so the empty state does not flash. -->
+    {:else if aiPage}
+      <AiPage {review} {sort} {fields} {audio} {dark} />
     {:else if review.current === undefined || review.draft === undefined || fields === undefined}
       {#if sent > 0}
         <AllSent count={sent} />
@@ -166,33 +256,46 @@
         out:leavePage={() => (sent > 0 && !prefersReducedMotion.current ? review.left : undefined)}
         class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,24rem)]"
       >
+        <div class="col-span-full flex flex-wrap items-center gap-2">
+          {#if sort.view === "cards"}
+            <Button variant="ghost" size="sm" onclick={() => (sort.editing = false)}>
+              <ArrowLeftIcon />
+              Back to the card <Keycap>Esc</Keycap>
+            </Button>
+          {:else}
+            {#if unsorted > 0}
+              <Button variant="outline" size="sm" onclick={() => void sort.open()}>
+                <SparklesIcon />
+                Sort with AI
+              </Button>
+            {/if}
+            {#if sort.aiSeeds.length > 0}
+              <Button variant="outline" size="sm" onclick={sort.check}>
+                Check AI picks ({sort.aiSeeds.length})
+              </Button>
+            {/if}
+          {/if}
+        </div>
         <aside class="flex flex-col gap-2 max-md:order-last">
           <h1 class="text-muted-foreground px-3 text-sm font-medium">
-            {review.seeds.length} kept {review.seeds.length === 1 ? "word" : "words"}
+            {review.shown.length}
+            {sort.view === "cards" ? "AI" : "kept"}
+            {review.shown.length === 1 ? "word" : "words"}
           </h1>
-          <WordList seeds={review.seeds} current={review.current.id} show={review.show} left={review.left} />
+          <WordList seeds={review.shown} current={review.current.id} show={review.show} left={review.left} />
         </aside>
         <section class="flex min-w-0 flex-col gap-6">
           <Editor {review} seed={review.current} draft={review.draft} sentence={fields.Sentence} />
           <div class="xl:hidden">
-            <CardPreview
-              {fields}
-              audio={review.entry !== undefined &&
-                playableAudio(review.entry, review.current.server) !== undefined}
-              {dark}
-            />
+            <CardPreview {fields} {audio} {dark} />
           </div>
         </section>
         <section class="flex flex-col gap-4 max-xl:hidden">
-          <CardPreview
-            {fields}
-            audio={review.entry !== undefined &&
-              playableAudio(review.entry, review.current.server) !== undefined}
-            {dark}
-          />
+          <CardPreview {fields} {audio} {dark} />
           <KeyLegend bind:this={legend} />
         </section>
       </div>
     {/if}
   </main>
 </div>
+<ReportDialog {sort} />

@@ -10,14 +10,14 @@ import {
   type CardDraft,
   type CardSeed,
 } from "$lib/storage"
-import { firstDraft } from "./fields"
+import { firstDraft, hasMeaning } from "./fields"
 import { sendCard } from "./send"
 
-/** The sentence, a meaning by its index, or one of the buttons under them. */
-export type Focus = "sentence" | number | "send" | "drop"
+/** The sentence, a meaning by its index, the written meaning, or one of the buttons under them. */
+export type Focus = "sentence" | number | "own" | "send" | "drop"
 
-/** What can be edited: the sentence or a meaning. */
-export type Editable = "sentence" | number
+/** What can be edited: the sentence, a meaning, or the written meaning. */
+export type Editable = "sentence" | number | "own"
 
 /** How a word left the list: sent to Anki or dropped. */
 export type Leave = "send" | "drop"
@@ -43,12 +43,27 @@ export class Review {
   left = $state.raw<{ id: string; how: Leave }>()
   /** Lemmas Anki has a DaDict note for, among those asked. */
   inAnki = $state<Record<string, boolean>>({})
+  /** The ids of the words to go through, in order, when not all of them. The AI review sets it. */
+  queue = $state.raw<Array<string>>()
+  /** Runs before a card is sent, which goes if it resolves to true. The AI review asks about reports in it. */
+  beforeSend: ((seed: CardSeed, draft: CardDraft) => Promise<boolean>) | undefined
   /** The picks left on another entry, by word id and entry, to come back to. Gone with the page. */
   private leftEntries: Record<string, CardDraft> = {}
+  /** Set while `beforeSend` waits, so a second press does not ask twice. */
+  private approving = false
   /** Counts this page's writes, so a read that started before one does not undo it. */
   private writes = 0
 
-  current = $derived(this.seeds.find((seed) => seed.id === this.currentId) ?? this.seeds[0])
+  /** The words gone through: those in the queue, in its order, or all of them. */
+  shown = $derived.by(() => {
+    const queue = this.queue
+    if (queue === undefined) {
+      return this.seeds
+    }
+    const byId = new Map(this.seeds.map((seed) => [seed.id, seed]))
+    return queue.flatMap((id) => byId.get(id) ?? [])
+  })
+  current = $derived(this.shown.find((seed) => seed.id === this.currentId) ?? this.shown[0])
   draft = $derived(this.current === undefined ? undefined : (this.current.draft ?? firstDraft(this.current)))
   entry = $derived(
     this.current === undefined || this.draft === undefined
@@ -108,13 +123,27 @@ export class Review {
     })
   }
 
+  /** Keeps `seed` as given, which shows at once. */
+  keep = async (seed: CardSeed) => {
+    this.writes++
+    this.seeds = this.seeds.map((kept) => (kept.id === seed.id ? seed : kept))
+    await addSeed(seed)
+  }
+
+  /** Takes words already let go off the list at once, before storage tells the page. */
+  forget = (ids: ReadonlySet<string>) => {
+    this.writes++
+    this.seeds = this.seeds.filter(({ id }) => !ids.has(id))
+  }
+
   /** Whether `target` shows as selected: it has the keys, and is not being edited. */
   selected = (target: Focus): boolean => this.focus === target && this.editing !== target
 
-  /** From the top: the sentence, when the word has one, its meanings, then the buttons. */
+  /** From the top: the sentence, when the word has one, its meanings, the written one, then the buttons. */
   private focusOrder = (): Array<Focus> => [
     ...(this.current?.sentence === undefined ? [] : (["sentence"] as const)),
     ...(this.entry?.senses.map((_, index) => index) ?? []),
+    ...(this.draft?.own === undefined ? [] : (["own"] as const)),
     "send",
     "drop",
   ]
@@ -138,22 +167,61 @@ export class Review {
     this.save({ ...draft, senses })
   }
 
+  /** Picks or unpicks the written meaning. */
+  toggleOwn = () => {
+    const draft = this.draft
+    if (draft?.own === undefined) {
+      return
+    }
+    this.focus = "own"
+    this.save({ ...draft, own: { ...draft.own, picked: !draft.own.picked } })
+  }
+
+  /** Takes the meanings of another entry off the card. */
+  dropAlso = (entry: number) => {
+    const draft = this.draft
+    if (draft?.also === undefined) {
+      return
+    }
+    const { [String(entry)]: _, ...also } = draft.also
+    this.save({ ...draft, also: Object.keys(also).length === 0 ? undefined : also })
+  }
+
   /**
-   * Another entry gets the meanings picked for it before, or its own first ones. An edited sentence stays.
-   * The selection stays on the sentence or a button, and goes to the first meaning from a meaning.
+   * Another entry gets the meanings picked for it before, or its own first ones. What is not an entry's own stays:
+   * the sentence, the written meaning and the other entries on the card. An entry already on the card swaps places
+   * with the one shown, so both keep their meanings. The selection stays on the sentence or a button, and goes to
+   * the first meaning from a meaning.
    */
   pickEntry = (entry: number) => {
     const { current, draft } = this
     if (current === undefined || draft === undefined || entry === draft.entry || !current.entries[entry]) {
       return
     }
-    this.leftEntries[`${current.id}:${draft.entry}`] = draft
-    const left = this.leftEntries[`${current.id}:${entry}`]
+    const kept = { sentence: draft.sentence, own: draft.own, word: draft.word, ai: draft.ai }
+    const onCard = draft.also?.[String(entry)]
     if (typeof this.focus === "number") {
       this.focus = 0
     }
     this.editing = undefined
-    this.save({ ...(left ?? firstDraft(current, entry)), sentence: draft.sentence })
+    if (onCard !== undefined) {
+      const { [String(entry)]: _, ...rest } = draft.also ?? {}
+      const also = draft.senses.length === 0 ? rest : { ...rest, [String(draft.entry)]: draft.senses }
+      // Edited texts are an entry's own, so they leave with it and come back when it is shown again.
+      this.leftEntries[`${current.id}:${draft.entry}`] = draft
+      const { glosses } = this.leftEntries[`${current.id}:${entry}`] ?? {}
+      this.save({
+        ...draft,
+        entry,
+        senses: onCard,
+        glosses,
+        also: Object.keys(also).length === 0 ? undefined : also,
+      })
+    } else {
+      this.leftEntries[`${current.id}:${draft.entry}`] = draft
+      const left = this.leftEntries[`${current.id}:${entry}`]
+      this.save({ ...(left ?? firstDraft(current, entry)), ...kept, also: draft.also })
+    }
     void this.checkAnki()
   }
 
@@ -170,7 +238,8 @@ export class Review {
       this.sending ||
       target === "send" ||
       target === "drop" ||
-      (target === "sentence" && this.current?.sentence === undefined)
+      (target === "sentence" && this.current?.sentence === undefined) ||
+      (target === "own" && this.draft?.own === undefined)
     ) {
       return
     }
@@ -187,6 +256,8 @@ export class Review {
       void this.drop()
     } else if (focus === "sentence") {
       this.edit(focus)
+    } else if (focus === "own") {
+      this.toggleOwn()
     } else {
       this.toggleSense(focus)
     }
@@ -207,6 +278,10 @@ export class Review {
     }
     if (target === "sentence") {
       this.save({ ...draft, sentence: text })
+      return
+    }
+    if (target === "own") {
+      this.save({ ...draft, own: { text, picked: true } })
       return
     }
     const senses = draft.senses.includes(target)
@@ -230,8 +305,9 @@ export class Review {
 
   /** Wraps around. */
   step = (step: 1 | -1) => {
-    const index = this.seeds.findIndex((seed) => seed.id === this.current?.id)
-    const next = this.seeds[(index + step + this.seeds.length) % this.seeds.length]
+    const shown = this.shown
+    const index = shown.findIndex((seed) => seed.id === this.current?.id)
+    const next = shown[(index + step + shown.length) % shown.length]
     if (next !== undefined) {
       this.show(next.id)
     }
@@ -239,13 +315,34 @@ export class Review {
 
   /** The word after the current one, which is shown once the current one is gone. */
   private following = (): string | undefined => {
-    const index = this.seeds.findIndex((seed) => seed.id === this.current?.id)
-    return (this.seeds[index + 1] ?? this.seeds[index - 1])?.id
+    const shown = this.shown
+    const index = shown.findIndex((seed) => seed.id === this.current?.id)
+    return (shown[index + 1] ?? shown[index - 1])?.id
   }
 
   send = async () => {
     const { current, draft } = this
-    if (current === undefined || draft === undefined || draft.senses.length === 0 || this.sending) {
+    if (
+      current === undefined ||
+      draft === undefined ||
+      !hasMeaning(current, draft) ||
+      this.sending ||
+      this.approving
+    ) {
+      return
+    }
+    this.approving = true
+    let approved: boolean
+    try {
+      approved = this.beforeSend === undefined || (await this.beforeSend(current, draft))
+    } catch {
+      this.error = "Could not send the card. Try again."
+      return
+    } finally {
+      this.approving = false
+    }
+    // Another send, or Send all, may have started while that waited.
+    if (!approved || this.sending) {
       return
     }
     this.sending = true

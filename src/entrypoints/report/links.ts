@@ -2,29 +2,11 @@
  * The report page's links. Neither carries the sentence around the word or the page the user is on:
  * a link is built only from the fields named here.
  */
+import { wordReportLink } from "$lib/report-link"
 import type { LastLookup, Servers } from "$lib/storage"
-
-/** The client name in `client`, as the protocol spells it: `dadict/0.6.0`. */
-const CLIENT_NAME = "dadict"
 
 /** The report form for this repo, which opens the issue here without a GitHub account (d0-lang/report). */
 const PAGE_ISSUE_FORM = "https://report.dadict.com/extension/page"
-
-/** `reportUrl` with `word`, `lang` and `client` added to the query it already has. Unset unless it is `https`. */
-export const wordReportLink = (
-  reportUrl: string,
-  { word, lang }: Pick<LastLookup, "word" | "lang">,
-  version: string,
-): URL | undefined => {
-  const url = URL.parse(reportUrl)
-  if (url === null || url.protocol !== "https:") {
-    return undefined
-  }
-  url.searchParams.append("word", word)
-  url.searchParams.append("lang", lang)
-  url.searchParams.append("client", `${CLIENT_NAME}/${version}`)
-  return url
-}
 
 /** The "wrong or missing meaning" choice: what it opens, and the word and host it names. */
 export type WordReport = { href: string; word: string; host: string }

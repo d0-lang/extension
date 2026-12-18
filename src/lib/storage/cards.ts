@@ -15,6 +15,27 @@ export type CardDraft = {
   glosses?: Record<string, string>
   /** The sentence as edited, with `**` around the parts in bold. */
   sentence?: string
+  /** Senses picked from other entries too, by entry index, for a card on more than one headword, like a pun. */
+  also?: Record<string, Array<number>>
+  /** A meaning written in place of the dictionary's, and whether the card gets it. */
+  own?: { text: string; picked: boolean }
+  /** The card's word when it is no entry's lemma, like an idiom the AI named. */
+  word?: string
+  /** What the AI said about the word. The AI review shows the words that have it. */
+  ai?: AiNote
+}
+
+/**
+ * The AI's answer for a word. `unsure` and `own` carry its `note`. `from` is the lemma looked up when the AI named
+ * another word, and `found` whether the dictionary has that one too. `entry` is the entry the AI picked, which the
+ * user may change.
+ */
+export type AiNote = {
+  flag: "ok" | "unsure" | "own"
+  note?: string
+  from?: string
+  found?: boolean
+  entry?: number
 }
 
 /**
@@ -56,15 +77,36 @@ const isSeed = (value: unknown): value is CardSeed =>
   typeof (value as CardSeed).page.title === "string" &&
   ((value as CardSeed).sentence === undefined || typeof (value as CardSeed).sentence?.text === "string")
 
-const isDraft = (value: unknown): value is CardDraft =>
-  typeof (value as CardDraft | undefined)?.entry === "number" &&
-  Array.isArray((value as CardDraft).senses) &&
-  (value as CardDraft).senses.every((sense) => typeof sense === "number") &&
-  ["string", "undefined"].includes(typeof (value as CardDraft).sentence) &&
-  ((value as CardDraft).glosses === undefined ||
-    (typeof (value as CardDraft).glosses === "object" &&
-      (value as CardDraft).glosses !== null &&
-      Object.values((value as CardDraft).glosses!).every((gloss) => typeof gloss === "string")))
+const isRecordOf = (value: unknown, item: (value: unknown) => boolean): boolean =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && Object.values(value).every(item)
+
+const isNumbers = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((item) => typeof item === "number")
+
+const isAiNote = (value: unknown): value is AiNote =>
+  ["ok", "unsure", "own"].includes((value as AiNote | undefined)?.flag as string) &&
+  ["string", "undefined"].includes(typeof (value as AiNote).note) &&
+  ["string", "undefined"].includes(typeof (value as AiNote).from) &&
+  ["boolean", "undefined"].includes(typeof (value as AiNote).found) &&
+  ["number", "undefined"].includes(typeof (value as AiNote).entry)
+
+const isDraft = (value: unknown): value is CardDraft => {
+  const draft = value as CardDraft | undefined
+  return (
+    typeof draft?.entry === "number" &&
+    isNumbers(draft.senses) &&
+    ["string", "undefined"].includes(typeof draft.sentence) &&
+    ["string", "undefined"].includes(typeof draft.word) &&
+    (draft.glosses === undefined || isRecordOf(draft.glosses, (gloss) => typeof gloss === "string")) &&
+    (draft.also === undefined || isRecordOf(draft.also, isNumbers)) &&
+    (draft.own === undefined ||
+      (typeof draft.own === "object" &&
+        draft.own !== null &&
+        typeof draft.own.text === "string" &&
+        typeof draft.own.picked === "boolean")) &&
+    (draft.ai === undefined || isAiNote(draft.ai))
+  )
+}
 
 /** Every kept word, oldest first. A malformed draft is dropped, not the word. */
 export const getSeeds = async (): Promise<Array<CardSeed>> => {

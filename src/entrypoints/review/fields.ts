@@ -4,6 +4,7 @@ import type { Field } from "$lib/anki/note-type"
 import { excerptAround, placeMatch } from "$lib/dict/match"
 import type { LookupEntry } from "$lib/dict/types"
 import { posName } from "$lib/popover/labels"
+import { unstressed } from "$lib/popover/stress"
 import type { CardDraft, CardSeed } from "$lib/storage"
 
 /** A card's sentence is cut to the clauses around the word past this, which is about two lines on a phone. */
@@ -134,26 +135,110 @@ const sourceHtml = ({ url, title }: CardSeed["page"]): string => {
   return /^https?:\/\//.test(url) ? `<a href="${escapeHtml(url)}">${name}</a>` : name
 }
 
+/** An entry with senses picked, and their texts as the card gets them. */
+type Picked = { entry: LookupEntry; glosses: Array<string> }
+
+/** The entries with senses picked, the drafted one first. Senses edited to nothing are left out. */
+export const pickedEntries = (seed: CardSeed, draft: CardDraft): Array<Picked> => {
+  const main = seed.entries[draft.entry]
+  const picked: Array<Picked> = []
+  if (main !== undefined) {
+    picked.push({
+      entry: main,
+      glosses: draft.senses
+        .filter((index) => index < main.senses.length)
+        .map((index) => senseText(seed, draft, index).trim()),
+    })
+  }
+  for (const [key, senses] of Object.entries(draft.also ?? {})) {
+    const entry = seed.entries[Number(key)]
+    if (entry !== undefined && Number(key) !== draft.entry) {
+      picked.push({
+        entry,
+        glosses: senses
+          .filter((index) => index < entry.senses.length)
+          .map((index) => entry.senses[index]!.glosses.join("; ")),
+      })
+    }
+  }
+  return picked
+    .map(({ entry, glosses }) => ({ entry, glosses: glosses.filter((gloss) => gloss !== "") }))
+    .filter(({ glosses }) => glosses.length > 0)
+}
+
+/** The written meaning, when the card gets it. */
+const ownMeaning = (draft: CardDraft): string | undefined => {
+  const text = draft.own?.picked === true ? draft.own.text.trim() : ""
+  return text === "" ? undefined : text
+}
+
+/** Whether the card has a meaning to send. */
+export const hasMeaning = (seed: CardSeed, draft: CardDraft): boolean =>
+  pickedEntries(seed, draft).length > 0 || ownMeaning(draft) !== undefined
+
+/** Whether two words are the same, as typed. */
+export const sameWord = (a: string, b: string): boolean =>
+  unstressed(a).normalize("NFC").toLowerCase() === unstressed(b).normalize("NFC").toLowerCase()
+
+/**
+ * The entry whose reading, IPA, part of speech and recording the card gets: the first with senses picked. With only
+ * the written meaning, the drafted entry, unless the card is on another word than its lemma.
+ */
+export const leadEntry = (seed: CardSeed, draft: CardDraft): LookupEntry | undefined => {
+  const first = pickedEntries(seed, draft)[0]?.entry
+  if (first !== undefined) {
+    return first
+  }
+  const entry = seed.entries[draft.entry]
+  return entry !== undefined && (draft.word === undefined || sameWord(draft.word, entry.lemma))
+    ? entry
+    : undefined
+}
+
+/** The card's words: each picked entry's lemma once, or the word the written meaning is for. */
+export const cardWords = (seed: CardSeed, draft: CardDraft): Array<string> => {
+  const lemmas = [...new Set(pickedEntries(seed, draft).map(({ entry }) => entry.lemma))]
+  if (lemmas.length > 0) {
+    return lemmas
+  }
+  const word = draft.word ?? seed.entries[draft.entry]?.lemma
+  return word === undefined ? [] : [word]
+}
+
 /** Every field but `Audio`, which Anki fills when it stores the recording. Unset for an entry the seed lacks. */
 export const noteFields = (
   seed: CardSeed,
   draft: CardDraft,
   ipa: boolean,
 ): Record<Exclude<Field, "Audio">, string> | undefined => {
-  const entry = seed.entries[draft.entry]
-  if (entry === undefined) {
+  if (seed.entries[draft.entry] === undefined) {
     return undefined
   }
-  const reading = entry.pron?.reading
-  const glosses = draft.senses
-    .filter((index) => index < entry.senses.length)
-    .map((index) => senseText(seed, draft, index).trim())
-    .filter((gloss) => gloss !== "")
+  const picked = pickedEntries(seed, draft)
+  const words = cardWords(seed, draft)
+  // On a card with two words, like a pun, each meaning says which word it is for.
+  const glosses = picked.flatMap(({ entry, glosses }) =>
+    words.length > 1 ? glosses.map((gloss) => `${unstressed(entry.lemma)}: ${gloss}`) : glosses,
+  )
+  const own = ownMeaning(draft)
+  if (own !== undefined) {
+    glosses.push(own)
+  }
+  const lead = leadEntry(seed, draft)
+  const reading = lead?.pron?.reading
+  const parts = [
+    ...new Set(
+      (picked.length > 0 ? picked.map(({ entry }) => entry) : lead === undefined ? [] : [lead]).map(
+        ({ pos }) => posName(pos),
+      ),
+    ),
+  ]
   return {
-    Word: stressedHtml(entry.lemma),
-    Reading: reading === undefined || reading === entry.lemma ? "" : stressedHtml(reading),
-    Pronunciation: ipa ? escapeHtml(entry.pron?.ipa?.[0] ?? "") : "",
-    "Part of speech": escapeHtml(posName(entry.pos)),
+    Word: words.map(stressedHtml).join(" / "),
+    Reading:
+      lead === undefined || reading === undefined || reading === lead.lemma ? "" : stressedHtml(reading),
+    Pronunciation: ipa ? escapeHtml(lead?.pron?.ipa?.[0] ?? "") : "",
+    "Part of speech": escapeHtml(parts.filter((part) => part !== "").join(", ")),
     Meaning: glosses.length === 0 ? "" : meaningHtml(glosses),
     Sentence: markedHtml(draftSentence(seed, draft).trim()),
     Source: sourceHtml(seed.page),
