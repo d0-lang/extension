@@ -231,7 +231,7 @@
       >
         <div class="col-span-full flex flex-wrap items-center gap-2">
           {#if sort.view === "cards"}
-            <Button variant="ghost" size="sm" onclick={() => (sort.editing = false)}>
+            <Button variant="outline" size="sm" onclick={() => (sort.editing = false)}>
               Back to the card <Keycap>Esc</Keycap>
             </Button>
           {:else}
