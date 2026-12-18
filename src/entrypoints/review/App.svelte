@@ -127,8 +127,10 @@
         void sort.removeSkipped()
       } else if (action.kind === "back") {
         sort.close()
+      } else if (action.kind === "move") {
+        sort.movePick(action.step)
       } else if (action.kind === "keep") {
-        sort.toggleKeep(action.index)
+        sort.toggleKeep()
       } else {
         return false
       }
@@ -156,9 +158,9 @@
       return
     }
     if (aiPage) {
-      // A control reached with Tab takes Enter itself, so Enter on Edit edits instead of sending.
-      const enter = event.code === "Enter" || event.code === "NumpadEnter"
-      if (!(enter && target === tabbed && target?.matches("button, a, [role]") === true)) {
+      // A control reached with Tab takes Enter and Space itself, so Enter on Edit edits instead of sending.
+      const press = event.code === "Enter" || event.code === "NumpadEnter" || event.code === "Space"
+      if (!(press && target === tabbed && target?.matches("button, a, [role]") === true)) {
         onAiKey(event)
       }
       return

@@ -9,6 +9,12 @@
 
   const count = $derived(sort.skipped.length)
   const cards = $derived(sort.aiSeeds.length)
+  let rows = $state<Array<HTMLElement>>([])
+
+  // The keys should not move off the part of a long list in view.
+  $effect(() => {
+    rows[sort.picked]?.scrollIntoView({ block: "nearest" })
+  })
 </script>
 
 <div class="mx-auto flex w-full max-w-md flex-col gap-5 pt-[clamp(1.5rem,9vh,6rem)] text-center">
@@ -19,10 +25,18 @@
     </h1>
     <p class="text-muted-foreground">Remove them from the kept list, or keep one to sort it yourself.</p>
   </div>
-  <ul class="divide-y rounded-lg border text-start">
+  <!-- A long list scrolls on its own, so the buttons stay in view. -->
+  <ul class="max-h-[min(26rem,45svh)] divide-y overflow-y-auto rounded-lg border text-start">
     {#each sort.skipped as skipped, index (skipped.seed.id)}
       {@const id = `keep-${skipped.seed.id}`}
-      <li class="flex items-center gap-3 px-4 py-2.5">
+      <li
+        bind:this={rows[index]}
+        class={[
+          "flex items-center gap-3 px-4 py-2.5",
+          sort.picked === index ? "bg-accent" : "hover:bg-accent/50",
+        ]}
+        onpointerdown={() => (sort.picked = index)}
+      >
         <div class="flex min-w-0 flex-1 flex-col">
           <span class="text-base font-medium">
             {unstressed(skipped.seed.entries[skipped.seed.entry]?.lemma ?? skipped.seed.word)}
@@ -34,13 +48,13 @@
         <label for={id} class="text-muted-foreground flex cursor-pointer items-center gap-2 text-sm">
           <Checkbox {id} bind:checked={skipped.keep} />
           Keep
-          {#if index < 9}
-            <Keycap>{index + 1}</Keycap>
-          {/if}
         </label>
       </li>
     {/each}
   </ul>
+  <p class="text-muted-foreground -mt-2 flex items-center justify-center gap-1.5 text-sm">
+    <Keycap>↑</Keycap><Keycap>↓</Keycap> to move, <Keycap>Space</Keycap> to keep
+  </p>
   <div class="grid gap-2">
     <Button size="lg" class="h-11 text-base" onclick={() => void sort.removeSkipped()}>
       {#if sort.removing > 0}

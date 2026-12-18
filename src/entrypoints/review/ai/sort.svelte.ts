@@ -87,6 +87,8 @@ export class AiSort {
   waiting = $state(0)
   problems = $state.raw<Array<Problem>>([])
   skipped = $state<Array<Skipped>>([])
+  /** The skipped word the keys are on. */
+  picked = $state(0)
   /** How many skipped words Remove lets go of. */
   removing = $derived.by(() => this.skipped.filter(({ keep }) => !keep).length)
   error = $state<string>()
@@ -135,6 +137,7 @@ export class AiSort {
     this.session++
     this.problems = []
     this.skipped = []
+    this.picked = 0
     this.error = undefined
     this.sentAll = 0
     this.sentBefore = this.review.sent
@@ -313,9 +316,14 @@ export class AiSort {
     }
   }
 
-  /** Flips Keep on the skipped word at `index`. */
-  toggleKeep = (index: number) => {
-    const skipped = this.skipped[index]
+  /** Moves the keys to the next skipped word, or the one before. They stop at either end. */
+  movePick = (step: 1 | -1) => {
+    this.picked = Math.min(Math.max(this.picked + step, 0), this.skipped.length - 1)
+  }
+
+  /** Flips Keep on the skipped word the keys are on. */
+  toggleKeep = () => {
+    const skipped = this.skipped[this.picked]
     if (skipped !== undefined) {
       skipped.keep = !skipped.keep
     }

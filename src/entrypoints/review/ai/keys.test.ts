@@ -11,16 +11,16 @@ describe("aiAction", () => {
     expect(aiAction(key("KeyE"))).toEqual({ kind: "edit" })
   })
 
-  it("goes back with Esc, and flips Keep on a skipped word with its number", () => {
+  it("goes back with Esc, and moves through the skipped words to flip Keep with Space", () => {
     expect(aiAction(key("Escape"))).toEqual({ kind: "back" })
-    expect(aiAction(key("Digit1"))).toEqual({ kind: "keep", index: 0 })
-    expect(aiAction(key("Numpad9"))).toEqual({ kind: "keep", index: 8 })
-    expect(aiAction(key("Digit0"))).toBeUndefined()
+    expect(aiAction(key("ArrowDown"))).toEqual({ kind: "move", step: 1 })
+    expect(aiAction(key("KeyK"))).toEqual({ kind: "move", step: -1 })
+    expect(aiAction(key("Space"))).toEqual({ kind: "keep" })
+    expect(aiAction(key("Digit1"))).toBeUndefined()
   })
 
   it("steps through the cards with Shift, and leaves other keys to the browser", () => {
     expect(aiAction(key("KeyJ", { shiftKey: true }))).toEqual({ kind: "word", step: 1 })
-    expect(aiAction(key("KeyJ"))).toBeUndefined()
     expect(aiAction(key("KeyC", { ctrlKey: true }))).toBeUndefined()
   })
 })
