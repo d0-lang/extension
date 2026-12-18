@@ -1,9 +1,11 @@
 <script lang="ts">
+  import AllSent from "../finale/AllSent.svelte"
   import type { Review } from "../review.svelte"
   import AiCard from "./AiCard.svelte"
   import Done from "./Done.svelte"
   import Fix from "./Fix.svelte"
   import Ready from "./Ready.svelte"
+  import Skipped from "./Skipped.svelte"
   import type { AiSort } from "./sort.svelte"
   import Start from "./Start.svelte"
 
@@ -27,8 +29,12 @@
   <Start {sort} />
 {:else if sort.view === "fix"}
   <Fix {sort} />
+{:else if sort.view === "skipped"}
+  <Skipped {sort} />
 {:else if sort.view === "ready"}
   <Ready {sort} />
+{:else if sort.allSent}
+  <AllSent count={sort.sent} />
 {:else if sort.view === "done"}
   <Done {sort} />
 {:else if sort.view === "cards" && review.current !== undefined && review.draft !== undefined && fields !== undefined}

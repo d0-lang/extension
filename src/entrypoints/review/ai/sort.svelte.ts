@@ -23,8 +23,11 @@ import { readAnswer } from "./answer"
 import { judge } from "./judge"
 import { buildFixPrompt, buildPrompt, promptWords, type PromptWord } from "./prompt"
 
-/** Copying the prompt and pasting the answer, asking again for bad lines, then the cards, one at a time or all. */
-export type Step = "start" | "fix" | "ready" | "cards" | "done"
+/**
+ * Copying the prompt and pasting the answer, asking again for bad lines, removing the words the AI skipped, then the
+ * cards, one at a time or all.
+ */
+export type Step = "start" | "fix" | "skipped" | "ready" | "cards" | "done"
 
 export type Problem = { word: PromptWord; why: string; short: string }
 
@@ -125,6 +128,8 @@ export class AiSort {
       ? "done"
       : this.step,
   )
+  /** Whether the end has nothing left on the list, so the page plays the finale. */
+  allSent = $derived.by(() => this.view === "done" && this.sent > 0 && this.review.seeds.length === 0)
 
   private begin = (step: Step) => {
     this.session++
@@ -202,7 +207,7 @@ export class AiSort {
       return
     }
     this.problems = problems
-    this.step = problems.length > 0 ? "fix" : this.aiSeeds.length > 0 ? "ready" : "done"
+    this.step = problems.length > 0 ? "fix" : this.afterFixes()
   }
 
   /**
@@ -241,8 +246,12 @@ export class AiSort {
   /** Leaves the words the AI got wrong on the list, for another prompt or picking by hand. */
   leaveProblems = () => {
     this.problems = []
-    this.step = this.aiSeeds.length > 0 ? "ready" : "done"
+    this.step = this.afterFixes()
   }
+
+  // The skipped words come first, so the end of the cards is the end of the AI sort.
+  private afterFixes = (): Step =>
+    this.skipped.length > 0 ? "skipped" : this.aiSeeds.length > 0 ? "ready" : "done"
 
   /** The AI cards one at a time, from `ids` or all of them. */
   showCards = (ids: Array<string> = this.aiSeeds.map(({ id }) => id)) => {
@@ -312,7 +321,7 @@ export class AiSort {
     }
   }
 
-  /** Lets go of the skipped words not kept, then goes back to the list. */
+  /** Lets go of the skipped words not kept, then goes on to the cards, or back to the list without any. */
   removeSkipped = async () => {
     // Not a word picked by hand since the prompt, in this tab or another.
     const untouched = new Set(
@@ -331,7 +340,12 @@ export class AiSort {
     }
     // Gone from the list before it shows, or the editor shows them for a moment.
     this.review.forget(ids)
-    this.close()
+    this.skipped = []
+    if (this.aiSeeds.length > 0) {
+      this.step = "ready"
+    } else {
+      this.close()
+    }
   }
 
   /**

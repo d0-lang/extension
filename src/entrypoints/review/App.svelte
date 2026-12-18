@@ -122,13 +122,19 @@
       } else {
         return false
       }
-    } else if (sort.view === "done") {
+    } else if (sort.view === "skipped") {
       if (action.kind === "go") {
-        void (sort.removing > 0 ? sort.removeSkipped() : sort.close())
+        void sort.removeSkipped()
       } else if (action.kind === "back") {
         sort.close()
       } else if (action.kind === "keep") {
         sort.toggleKeep(action.index)
+      } else {
+        return false
+      }
+    } else if (sort.view === "done" && !sort.allSent) {
+      if (action.kind === "go" || action.kind === "back") {
+        sort.close()
       } else {
         return false
       }
