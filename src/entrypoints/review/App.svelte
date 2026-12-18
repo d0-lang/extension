@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left"
   import SparklesIcon from "@lucide/svelte/icons/sparkles"
   import { onMount } from "svelte"
   import { prefersReducedMotion } from "svelte/motion"
@@ -231,7 +232,8 @@
       >
         <div class="col-span-full flex flex-wrap items-center gap-2">
           {#if sort.view === "cards"}
-            <Button variant="outline" size="sm" onclick={() => (sort.editing = false)}>
+            <Button variant="ghost" size="sm" onclick={() => (sort.editing = false)}>
+              <ArrowLeftIcon />
               Back to the card <Keycap>Esc</Keycap>
             </Button>
           {:else}
