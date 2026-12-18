@@ -104,4 +104,31 @@ describe("noteFields", () => {
     const page = { url: "chrome-extension://x/player.html", title: "clip.mkv" }
     expect(noteFields(seed({ page }), { entry: 0, senses: [0] }, true)!.Source).toBe("clip.mkv")
   })
+
+  it("adds the written meaning, and puts each word on a card with two, like a pun", () => {
+    const pun = seed({
+      entries: [entry("anfangen"), entry("fangen", { pos: "NOUN", senses: [{ glosses: ["to catch"] }] })],
+    })
+    const fields = noteFields(
+      pun,
+      { entry: 0, senses: [1], also: { "1": [0] }, own: { text: " to kick off ", picked: true } },
+      false,
+    )!
+    expect(fields.Word).toBe("anfangen / fangen")
+    expect(fields.Meaning).toBe(
+      "<ol><li>anfangen: to start</li><li>fangen: to catch</li><li>to kick off</li></ol>",
+    )
+    expect(fields["Part of speech"]).toBe("verb, noun")
+  })
+
+  it("puts the AI's word on a card with only its written meaning, without the kept entry's IPA", () => {
+    const fields = noteFields(
+      seed(),
+      { entry: 0, senses: [], own: { text: "to begin", picked: true }, word: "anfängen" },
+      true,
+    )!
+    expect(fields.Word).toBe("anfängen")
+    expect(fields.Meaning).toBe("<p>to begin</p>")
+    expect(fields.Pronunciation).toBe("")
+  })
 })

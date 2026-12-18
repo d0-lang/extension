@@ -40,11 +40,12 @@ export const LEGEND: Array<LegendRow> = [
   { groups: [["X"]], action: "Drop the word", kinds: ["drop"] },
 ]
 
-/** What Space and Enter do on each selection: send, drop, edit the sentence, or pick the meaning. */
+/** What Space and Enter do on each selection: send, drop, edit the sentence, or pick the meaning or the written one. */
 const ACTIVATED: Record<Exclude<Focus, number>, ReviewAction["kind"]> = {
   send: "send",
   drop: "drop",
   sentence: "edit",
+  own: "activate",
 }
 
 /**

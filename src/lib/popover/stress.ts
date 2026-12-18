@@ -22,6 +22,12 @@ export const splitStress = (text: string): Array<{ text: string; stressed: boole
   return parts
 }
 
+/** `text` without its stress marks, as a word is typed. */
+export const unstressed = (text: string): string =>
+  splitStress(text)
+    .map((part) => part.text)
+    .join("")
+
 /** Letters whose dot the accent replaces, as in í. */
 const DOTLESS: Record<string, string> = { i: "ı", і: "ı" }
 

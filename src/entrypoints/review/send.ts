@@ -15,7 +15,7 @@ import {
   type CardDraft,
   type CardSeed,
 } from "$lib/storage"
-import { noteFields } from "./fields"
+import { leadEntry, noteFields } from "./fields"
 
 const AUDIO_EXTENSION = /\.(mp3|ogg|oga|opus|wav|m4a|webm|flac)$/i
 
@@ -52,8 +52,7 @@ export const sendCard = (
     ([target, decks, ipa]) => {
       const deck = deckFor(decks, seed.lang.split("_", 1)[0] ?? seed.lang)
       const fields = noteFields(seed, draft, isShownIn(ipa, seed.lang))
-      const entry = seed.entries[draft.entry]
-      if (fields === undefined || entry === undefined) {
+      if (fields === undefined) {
         return errAsync<{ noteId: number; removed: boolean }, AnkiError>({
           kind: "anki",
           message: "The kept word has no such entry",
@@ -61,7 +60,10 @@ export const sendCard = (
       }
       return ensureNoteType(target)
         .andThen(() => createDeck(target, deck))
-        .andThen(() => recording(seed, playableAudio(entry, seed.server)?.url))
+        .andThen(() => {
+          const lead = leadEntry(seed, draft)
+          return recording(seed, lead === undefined ? undefined : playableAudio(lead, seed.server)?.url)
+        })
         .andThen((audio) =>
           addNote(target, {
             deckName: deck,

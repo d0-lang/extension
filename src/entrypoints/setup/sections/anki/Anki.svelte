@@ -11,7 +11,14 @@
   import { Switch } from "$lib/components/ui/switch"
   import { languageName } from "$lib/languages"
   import {
+    AI_KEYS,
     ANKI_KEYS,
+    DEFAULT_PROMPT_WORDS,
+    MAX_PROMPT_WORDS,
+    getAiAskReport,
+    getAiPromptWords,
+    setAiAskReport,
+    setAiPromptWords,
     deckFor,
     isSeedKey,
     getAnkiDecks,
@@ -42,6 +49,9 @@
   let chosen = $state.raw<AnkiDecks>({})
   let languages = $state.raw<Array<SourceLanguage>>([])
   let keptCount = $state(0)
+  /** Words in one AI prompt, as typed. */
+  let promptWords = $state(String(DEFAULT_PROMPT_WORDS))
+  let askReport = $state(true)
   let key = $state("")
   /** The address as typed, and the one stored, which Anki is asked at. */
   let address = $state("")
@@ -74,15 +84,19 @@
   const decks = $derived(connection.status.kind === "connected" ? connection.status.decks : [])
 
   const load = async () => {
-    const [on, target, picked, serverByLang, order, seeds] = await Promise.all([
+    const [on, target, picked, serverByLang, order, seeds, words, ask] = await Promise.all([
       getAnkiEnabled(),
       getAnkiTarget(),
       getAnkiDecks(),
       getServerByLang(),
       getLanguageOrder(),
       getSeeds(),
+      getAiPromptWords(),
+      getAiAskReport(),
     ])
     enabled = on
+    promptWords = String(words)
+    askReport = ask
     keptCount = seeds.length
     chosen = picked
     languages = sourceLanguages(routesOf(serverByLang), order)
@@ -99,7 +113,7 @@
   onMount(() => {
     void load()
     // Another settings tab, or binding a server, changes what is listed.
-    const keys = [...ANKI_KEYS, "serverByLang", "languageOrder"]
+    const keys = [...ANKI_KEYS, ...AI_KEYS, "serverByLang", "languageOrder"]
     const onChanged = (changes: Record<string, unknown>, area: string) => {
       if (area === "local" && Object.keys(changes).some((name) => keys.includes(name) || isSeedKey(name))) {
         void load()
@@ -112,6 +126,14 @@
   const toggle = async (checked: boolean) => {
     enabled = checked
     await setAnkiEnabled(checked)
+  }
+
+  /** Out of range or not a number goes back to the default. */
+  const savePromptWords = async () => {
+    const words = Number(promptWords)
+    const valid = Number.isInteger(words) && words >= 1 && words <= MAX_PROMPT_WORDS
+    promptWords = String(valid ? words : DEFAULT_PROMPT_WORDS)
+    await setAiPromptWords(valid ? words : DEFAULT_PROMPT_WORDS)
   }
 
   const saveAddress = async () => {
@@ -263,6 +285,43 @@
           {/each}
         </ul>
       {/if}
+    </div>
+    <div class="flex flex-col gap-2">
+      <h2 class="text-muted-foreground text-sm font-medium">Sorting with AI</h2>
+      <div class="flex flex-col divide-y rounded-lg border">
+        <div class="flex items-center justify-between gap-4 p-4">
+          <div class="flex flex-col gap-0.5">
+            <Label for="ai-prompt-words">Words per prompt</Label>
+            <p class="text-muted-foreground text-sm">Fewer if the AI's answers get cut off.</p>
+          </div>
+          <Input
+            id="ai-prompt-words"
+            type="number"
+            min="1"
+            max={MAX_PROMPT_WORDS}
+            class="w-24"
+            bind:value={promptWords}
+            onchange={() => void savePromptWords()}
+          />
+        </div>
+        <div class="flex items-center justify-between gap-4 p-4">
+          <div class="flex flex-col gap-0.5">
+            <Label for="ai-ask-report">Ask to report the dictionary's mistakes</Label>
+            <p class="text-muted-foreground text-sm">
+              When you send a card on a word the AI found in place of the one the dictionary gave, offer to
+              tell the dictionary's server.
+            </p>
+          </div>
+          <Switch
+            id="ai-ask-report"
+            checked={askReport}
+            onCheckedChange={(checked) => {
+              askReport = checked
+              void setAiAskReport(checked)
+            }}
+          />
+        </div>
+      </div>
     </div>
   {/if}
 </section>

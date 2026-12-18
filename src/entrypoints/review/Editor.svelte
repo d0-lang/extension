@@ -9,6 +9,7 @@
   import { posName } from "$lib/popover/labels"
   import Stressed from "$lib/popover/Stressed.svelte"
   import type { CardDraft, CardSeed } from "$lib/storage"
+  import { hasMeaning } from "./fields"
   import Meanings from "./Meanings.svelte"
   import { arriveCard, leaveCard } from "./motion"
   import type { Focus, Leave, Review } from "./review.svelte"
@@ -127,7 +128,7 @@
         tossing !== undefined && "disabled:opacity-100",
         buttonRing("send"),
       ]}
-      disabled={draft.senses.length === 0 || review.sending}
+      disabled={!hasMeaning(seed, draft) || review.sending}
       onclick={() => {
         review.focus = "send"
         void review.send()
@@ -154,7 +155,7 @@
       <p class="text-muted-foreground text-sm">
         Press <Keycap>X</Keycap> again, or <Keycap>Esc</Keycap> to keep it.
       </p>
-    {:else if draft.senses.length === 0}
+    {:else if !hasMeaning(seed, draft)}
       <p class="text-muted-foreground text-sm">Pick at least one meaning.</p>
     {/if}
   </div>
