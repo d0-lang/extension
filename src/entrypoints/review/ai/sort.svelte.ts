@@ -84,6 +84,8 @@ export class AiSort {
   waiting = $state(0)
   problems = $state.raw<Array<Problem>>([])
   skipped = $state<Array<Skipped>>([])
+  /** How many skipped words Remove lets go of. */
+  removing = $derived.by(() => this.skipped.filter(({ keep }) => !keep).length)
   error = $state<string>()
   reading = $state(false)
   /** How far Send all is. */
@@ -299,6 +301,14 @@ export class AiSort {
       this.showCards(rest)
     } else {
       this.step = "done"
+    }
+  }
+
+  /** Flips Keep on the skipped word at `index`. */
+  toggleKeep = (index: number) => {
+    const skipped = this.skipped[index]
+    if (skipped !== undefined) {
+      skipped.keep = !skipped.keep
     }
   }
 

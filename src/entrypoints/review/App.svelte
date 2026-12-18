@@ -117,8 +117,20 @@
         void review.send()
       } else if (action.kind === "edit") {
         sort.editing = true
-      } else {
+      } else if (action.kind === "word") {
         review.step(action.step)
+      } else {
+        return false
+      }
+    } else if (sort.view === "done") {
+      if (action.kind === "go") {
+        void (sort.removing > 0 ? sort.removeSkipped() : sort.close())
+      } else if (action.kind === "back") {
+        sort.close()
+      } else if (action.kind === "keep") {
+        sort.toggleKeep(action.index)
+      } else {
+        return false
       }
     } else {
       return false
