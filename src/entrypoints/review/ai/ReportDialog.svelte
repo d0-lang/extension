@@ -88,7 +88,14 @@
 </script>
 
 <Dialog open={sort.ask !== undefined} {onOpenChange}>
-  <DialogContent bind:ref={content} showCloseButton={false} {onOpenAutoFocus} onkeydown={onKeyDown}>
+  <!-- Wide enough for the three buttons in a row. -->
+  <DialogContent
+    bind:ref={content}
+    class="sm:max-w-md"
+    showCloseButton={false}
+    {onOpenAutoFocus}
+    onkeydown={onKeyDown}
+  >
     {#if sort.ask !== undefined}
       {@const ask = sort.ask}
       {#if reporting}
