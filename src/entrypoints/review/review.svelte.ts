@@ -49,6 +49,8 @@ export class Review {
   beforeSend: ((seed: CardSeed, draft: CardDraft) => Promise<boolean>) | undefined
   /** The picks left on another entry, by word id and entry, to come back to. Gone with the page. */
   private leftEntries: Record<string, CardDraft> = {}
+  /** Set while `beforeSend` waits, so a second press does not ask twice. */
+  private approving = false
   /** Counts this page's writes, so a read that started before one does not undo it. */
   private writes = 0
 
@@ -199,7 +201,16 @@ export class Review {
     if (onCard !== undefined) {
       const { [String(entry)]: _, ...rest } = draft.also ?? {}
       const also = draft.senses.length === 0 ? rest : { ...rest, [String(draft.entry)]: draft.senses }
-      this.save({ ...draft, entry, senses: onCard, also: Object.keys(also).length === 0 ? undefined : also })
+      // Edited texts are an entry's own, so they leave with it and come back when it is shown again.
+      this.leftEntries[`${current.id}:${draft.entry}`] = draft
+      const { glosses } = this.leftEntries[`${current.id}:${entry}`] ?? {}
+      this.save({
+        ...draft,
+        entry,
+        senses: onCard,
+        glosses,
+        also: Object.keys(also).length === 0 ? undefined : also,
+      })
     } else {
       this.leftEntries[`${current.id}:${draft.entry}`] = draft
       const left = this.leftEntries[`${current.id}:${entry}`]
@@ -305,14 +316,27 @@ export class Review {
 
   send = async () => {
     const { current, draft } = this
-    if (current === undefined || draft === undefined || !hasMeaning(current, draft) || this.sending) {
+    if (
+      current === undefined ||
+      draft === undefined ||
+      !hasMeaning(current, draft) ||
+      this.sending ||
+      this.approving
+    ) {
       return
     }
-    if (this.beforeSend !== undefined && !(await this.beforeSend(current, draft))) {
+    this.approving = true
+    let approved: boolean
+    try {
+      approved = this.beforeSend === undefined || (await this.beforeSend(current, draft))
+    } catch {
+      this.error = "Could not send the card. Try again."
       return
+    } finally {
+      this.approving = false
     }
-    // Another send may have started while that waited.
-    if (this.sending) {
+    // Another send, or Send all, may have started while that waited.
+    if (!approved || this.sending) {
       return
     }
     this.sending = true

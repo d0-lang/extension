@@ -37,6 +37,16 @@ describe("sameWords", () => {
     expect(sameWords("Er **fing** … **an**.", "Er fing gestern wieder mit dem Training an.")).toBe(true)
   })
 
+  it("turns away a piece that cuts inside a word, except in a script written without spaces", () => {
+    expect(sameWords("**likes** it", "She dislikes it.")).toBe(false)
+    expect(sameWords("She **dislikes** it", "She dislikes it.")).toBe(true)
+    expect(sameWords("**本**を読んだ", "昨日本を読んだ。")).toBe(true)
+  })
+
+  it("takes a slash for the pipe the prompt showed as one", () => {
+    expect(sameWords("Die **Bank** / das Geld.", "Die Bank | das Geld.")).toBe(true)
+  })
+
   it("turns away a changed word or a changed order", () => {
     expect(sameWords("Er **fing** gestern mit Training an.", "Er fing gestern mit dem Training an.")).toBe(
       false,
@@ -53,7 +63,7 @@ describe("judge", () => {
         entry: 0,
         senses: [1],
         sentence: "Er **fing** gestern wieder mit dem Training **an**.",
-        ai: { flag: "ok" },
+        ai: { flag: "ok", entry: 0 },
       },
     })
   })

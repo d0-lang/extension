@@ -49,8 +49,9 @@
   let chosen = $state.raw<AnkiDecks>({})
   let languages = $state.raw<Array<SourceLanguage>>([])
   let keptCount = $state(0)
-  /** Words in one AI prompt, as typed. */
+  /** Words in one AI prompt, as typed, and as stored. */
   let promptWords = $state(String(DEFAULT_PROMPT_WORDS))
+  let savedPromptWords = String(DEFAULT_PROMPT_WORDS)
   let askReport = $state(true)
   let key = $state("")
   /** The address as typed, and the one stored, which Anki is asked at. */
@@ -95,7 +96,11 @@
       getAiAskReport(),
     ])
     enabled = on
-    promptWords = String(words)
+    // Leaves alone a number still being typed here.
+    if (String(promptWords) === savedPromptWords) {
+      promptWords = String(words)
+    }
+    savedPromptWords = String(words)
     askReport = ask
     keptCount = seeds.length
     chosen = picked
@@ -133,6 +138,7 @@
     const words = Number(promptWords)
     const valid = Number.isInteger(words) && words >= 1 && words <= MAX_PROMPT_WORDS
     promptWords = String(valid ? words : DEFAULT_PROMPT_WORDS)
+    savedPromptWords = promptWords
     await setAiPromptWords(valid ? words : DEFAULT_PROMPT_WORDS)
   }
 

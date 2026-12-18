@@ -59,6 +59,10 @@ export class AiSort {
   private sentBefore = $state(0)
   /** Words already asked about, so a send that failed does not ask again. */
   private asked = new Set<string>()
+  /** Words Anki took that could not leave the list. Send all leaves them, as it would add a second card. */
+  private stuck = $state.raw(new Set<string>())
+  /** Bumped as the AI sort opens or closes, so work started before does not change the page after. */
+  private session = 0
 
   constructor(private review: Review) {
     review.beforeSend = this.beforeSend
@@ -68,7 +72,9 @@ export class AiSort {
   aiSeeds = $derived.by(() => this.review.seeds.filter((seed) => seed.draft?.ai !== undefined))
   /** Those Send all sends. A meaning the AI wrote waits for the user, as nobody has read it yet. */
   sendable = $derived(
-    this.aiSeeds.filter((seed) => seed.draft!.ai!.flag !== "own" && hasMeaning(seed, seed.draft!)),
+    this.aiSeeds.filter(
+      (seed) => seed.draft!.ai!.flag !== "own" && !this.stuck.has(seed.id) && hasMeaning(seed, seed.draft!),
+    ),
   )
   /** Cards sent since the AI sort opened. */
   sent = $derived.by(() => this.sentAll + this.review.sent - this.sentBefore)
@@ -82,6 +88,7 @@ export class AiSort {
   )
 
   private begin = (step: Step) => {
+    this.session++
     this.problems = []
     this.skipped = []
     this.error = undefined
@@ -106,6 +113,7 @@ export class AiSort {
 
   /** Back to every kept word. */
   close = () => {
+    this.session++
     this.ask?.answer(false)
     this.step = undefined
     this.editing = false
@@ -129,6 +137,7 @@ export class AiSort {
     }
     this.error = undefined
     this.reading = true
+    const session = this.session
     const problems: Array<Problem> = []
     const made: Array<Promise<void>> = []
     for (const word of words) {
@@ -141,11 +150,14 @@ export class AiSort {
           { seed: word.seed, note: judged.note, keep: false },
         ]
       } else {
-        made.push(this.keepCard(word.seed, judged.draft, judged.headword))
+        made.push(this.keepCard(word.seed, judged.draft, judged.headword, session))
       }
     }
     const kept = await Promise.allSettled(made)
     this.reading = false
+    if (session !== this.session) {
+      return
+    }
     if (kept.some(({ status }) => status === "rejected")) {
       this.error = "Could not keep every card. Paste the answer again."
       return
@@ -154,28 +166,47 @@ export class AiSort {
     this.step = problems.length > 0 ? "fix" : this.aiSeeds.length > 0 ? "ready" : "done"
   }
 
-  /** Keeps the card's draft, and for a word the AI named, the dictionary's entry for it when there is one. */
-  private keepCard = async (seed: CardSeed, draft: CardDraft, headword: string | undefined) => {
-    if (headword === undefined) {
-      return this.review.keep({ ...seed, draft })
-    }
-    const reply = await requestLookup(
-      headword,
-      { pinned: seed.lang, detected: [], lastWorked: undefined },
-      undefined,
-    )
+  /**
+   * Keeps the card's draft, and for a word the AI named, the dictionary's entry for it when the seed's own server has
+   * one. Nothing is kept once the AI sort has closed, or for a word let go or picked by hand since the prompt.
+   */
+  private keepCard = async (
+    seed: CardSeed,
+    draft: CardDraft,
+    headword: string | undefined,
+    session: number,
+  ) => {
     const entry =
-      reply.ok && reply.lang === seed.lang
-        ? reply.entries.find(({ lemma }) => sameWord(lemma, headword))
-        : undefined
+      headword === undefined
+        ? undefined
+        : await requestLookup(
+            headword,
+            { pinned: seed.lang, detected: [], lastWorked: undefined },
+            undefined,
+          ).then((reply) =>
+            reply.ok && reply.lang === seed.lang && reply.server === seed.server
+              ? reply.entries.find(({ lemma }) => sameWord(lemma, headword))
+              : undefined,
+          )
+    const now = this.review.seeds.find(({ id }) => id === seed.id)
+    if (
+      session !== this.session ||
+      now === undefined ||
+      (now.draft !== undefined && now.draft.ai === undefined)
+    ) {
+      return
+    }
+    if (headword === undefined) {
+      return this.review.keep({ ...now, draft })
+    }
     const ai = { ...draft.ai!, found: entry !== undefined }
     if (entry === undefined) {
-      return this.review.keep({ ...seed, draft: { ...draft, ai } })
+      return this.review.keep({ ...now, draft: { ...draft, ai } })
     }
     return this.review.keep({
-      ...seed,
-      entries: [...seed.entries, entry],
-      draft: { ...draft, entry: seed.entries.length, ai },
+      ...now,
+      entries: [...now.entries, entry],
+      draft: { ...draft, entry: now.entries.length, ai },
     })
   }
 
@@ -195,37 +226,49 @@ export class AiSort {
     this.step = "cards"
   }
 
+  /** Sends the cards one after another. A single send cannot start meanwhile, as the review counts as sending. */
   sendAll = async () => {
     const cards = this.sendable
     if (cards.length === 0 || this.sendingAll !== undefined || this.review.sending) {
       return
     }
-    if (!(await getAnkiEnabled())) {
-      this.error = "Adding words to Anki is off in Settings."
-      return
-    }
-    this.error = undefined
+    const session = this.session
+    this.review.sending = true
     this.sendingAll = { done: 0, of: cards.length }
+    this.error = undefined
     const gone = new Set<string>()
-    for (const seed of cards) {
-      const sent = await sendCard(seed, seed.draft!)
-      if (sent.isErr()) {
-        this.error = ankiErrorText(sent.error)
-        break
+    try {
+      for (const seed of cards) {
+        // The switch may be turned off while earlier cards go.
+        if (!(await getAnkiEnabled())) {
+          this.error = "Adding words to Anki is off in Settings."
+          break
+        }
+        const sent = await sendCard(seed, seed.draft!)
+        if (sent.isErr()) {
+          this.error = ankiErrorText(sent.error)
+          break
+        }
+        this.sentAll++
+        gone.add(seed.id)
+        this.sendingAll = { done: gone.size, of: cards.length }
+        if (!sent.value.removed) {
+          this.stuck = new Set([...this.stuck, seed.id])
+          this.error = `${cardWords(seed, seed.draft!).join(" / ")} is in Anki, but could not be taken off the list. Drop it instead of sending it again.`
+          break
+        }
       }
-      this.sentAll++
-      gone.add(seed.id)
-      this.sendingAll = { done: gone.size, of: cards.length }
-      if (!sent.value.removed) {
-        this.error = `${cardWords(seed, seed.draft!).join(" / ")} is in Anki, but could not be taken off the list. Drop it instead of sending it again.`
-        break
-      }
+    } catch {
+      this.error = "Could not send every card. Try again."
+    } finally {
+      this.sendingAll = undefined
+      this.review.sending = false
     }
-    this.sendingAll = undefined
-    const rest = this.aiSeeds.filter(({ id }) => !gone.has(id)).map(({ id }) => id)
-    if (this.error !== undefined && this.step === "ready") {
+    // The user may have left the AI sort while the cards went.
+    if (session !== this.session || (this.error !== undefined && this.step === "ready")) {
       return
     }
+    const rest = this.aiSeeds.filter(({ id }) => !gone.has(id)).map(({ id }) => id)
     if (rest.length > 0) {
       this.showCards(rest)
     } else {
@@ -235,8 +278,14 @@ export class AiSort {
 
   /** Lets go of the skipped words not kept, then goes back to the list. */
   removeSkipped = async () => {
+    // Not a word picked by hand since the prompt, in this tab or another.
+    const untouched = new Set(
+      this.review.seeds.filter(({ draft }) => draft === undefined).map(({ id }) => id),
+    )
     const removed = await Promise.all(
-      this.skipped.filter(({ keep }) => !keep).map(({ seed }) => removeSeed(seed.id)),
+      this.skipped
+        .filter(({ keep, seed }) => !keep && untouched.has(seed.id))
+        .map(({ seed }) => removeSeed(seed.id)),
     ).then(
       () => true,
       () => false,

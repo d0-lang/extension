@@ -25,6 +25,11 @@ describe("readAnswer", () => {
     expect(table.get("k1")).toMatchObject({ meanings: "1", flag: "ok", sentence: "**a**", note: "" })
     const tabs = readAnswer("id\tmeanings\tflag\theadword\tsentence\tnote\nk1\t1\tunsure\t\t**a**\tmaybe")!
     expect(tabs.get("k1")).toMatchObject({ flag: "unsure", note: "maybe" })
+    // A table of tabs keeps a pipe in a cell as text.
+    const piped = readAnswer(
+      "id\tmeanings\tflag\theadword\tsentence\tnote\nk1\t1\tunsure\t\t**a**\tbench | seat",
+    )!
+    expect(piped.get("k1")).toMatchObject({ id: "k1", note: "bench | seat" })
   })
 
   it("goes by the header's names, and joins a pipe the AI put in the last column back into it", () => {

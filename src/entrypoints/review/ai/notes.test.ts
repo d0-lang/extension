@@ -48,9 +48,13 @@ describe("cardNotes", () => {
   })
 
   it("names the entry the AI picked over the one kept, and why it is unsure", () => {
-    expect(texts(seed(), { entry: 1, senses: [0], ai: { flag: "unsure", note: "could be a verb" } })).toEqual(
-      ["The AI is unsure: could be a verb", "You kept fangen (verb). The AI picked Fang (noun)."],
-    )
+    expect(
+      texts(seed(), { entry: 1, senses: [0], ai: { flag: "unsure", note: "could be a verb", entry: 1 } }),
+    ).toEqual(["The AI is unsure: could be a verb", "You kept fangen (verb). The AI picked Fang (noun)."])
+  })
+
+  it("does not name an entry the user moved to as the AI's pick", () => {
+    expect(texts(seed(), { entry: 1, senses: [0], ai: { flag: "ok", entry: 0 } })).toEqual([])
   })
 
   it("warns of the same word kept twice, and of one Anki has", () => {

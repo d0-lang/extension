@@ -52,7 +52,8 @@ export const cardNotes = (
   if (ai?.flag === "unsure") {
     notes.push({ text: ai.note === undefined ? "The AI is unsure." : `The AI is unsure: ${ai.note}` })
   }
-  if (ai !== undefined && ai.flag !== "own" && draft.entry !== seed.entry) {
+  // Only while the entry is still the one the AI picked, not one the user moved to.
+  if (ai?.entry !== undefined && ai.entry === draft.entry && draft.entry !== seed.entry) {
     notes.push({ text: `You kept ${named(seed, seed.entry)}. The AI picked ${named(seed, draft.entry)}.` })
   }
   const twin = others.some(

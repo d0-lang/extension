@@ -138,7 +138,11 @@
       return
     }
     if (aiPage) {
-      onAiKey(event)
+      // A control reached with Tab takes Enter itself, so Enter on Edit edits instead of sending.
+      const enter = event.code === "Enter" || event.code === "NumpadEnter"
+      if (!(enter && target === tabbed && target?.matches("button, a, [role]") === true)) {
+        onAiKey(event)
+      }
       return
     }
     const action = reviewAction(event)
@@ -166,6 +170,7 @@
     if (row !== undefined) {
       legend?.flash(row, pressedKeys(event))
     }
+    const dropWasArmed = review.dropArmed
     // Only a second drop in a row drops.
     if (action.kind !== "drop") {
       review.dropArmed = false
@@ -184,8 +189,8 @@
         review.edit()
         return
       case "cancel":
-        // Esc on the AI card's editor goes back to the card.
-        if (sort.view === "cards" && review.editing === undefined && !review.dropArmed) {
+        // Esc on the AI card's editor goes back to the card, unless it only undid an armed drop.
+        if (sort.view === "cards" && review.editing === undefined && !dropWasArmed) {
           sort.editing = false
         }
         return

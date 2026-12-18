@@ -27,13 +27,15 @@ export type CardDraft = {
 
 /**
  * The AI's answer for a word. `unsure` and `own` carry its `note`. `from` is the lemma looked up when the AI named
- * another word, and `found` whether the dictionary has that one too.
+ * another word, and `found` whether the dictionary has that one too. `entry` is the entry the AI picked, which the
+ * user may change.
  */
 export type AiNote = {
   flag: "ok" | "unsure" | "own"
   note?: string
   from?: string
   found?: boolean
+  entry?: number
 }
 
 /**
@@ -85,7 +87,8 @@ const isAiNote = (value: unknown): value is AiNote =>
   ["ok", "unsure", "own"].includes((value as AiNote | undefined)?.flag as string) &&
   ["string", "undefined"].includes(typeof (value as AiNote).note) &&
   ["string", "undefined"].includes(typeof (value as AiNote).from) &&
-  ["boolean", "undefined"].includes(typeof (value as AiNote).found)
+  ["boolean", "undefined"].includes(typeof (value as AiNote).found) &&
+  ["number", "undefined"].includes(typeof (value as AiNote).entry)
 
 const isDraft = (value: unknown): value is CardDraft => {
   const draft = value as CardDraft | undefined
@@ -97,7 +100,10 @@ const isDraft = (value: unknown): value is CardDraft => {
     (draft.glosses === undefined || isRecordOf(draft.glosses, (gloss) => typeof gloss === "string")) &&
     (draft.also === undefined || isRecordOf(draft.also, isNumbers)) &&
     (draft.own === undefined ||
-      (typeof draft.own.text === "string" && typeof draft.own.picked === "boolean")) &&
+      (typeof draft.own === "object" &&
+        draft.own !== null &&
+        typeof draft.own.text === "string" &&
+        typeof draft.own.picked === "boolean")) &&
     (draft.ai === undefined || isAiNote(draft.ai))
   )
 }

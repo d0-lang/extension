@@ -14,7 +14,23 @@ export type Judged =
   | { kind: "skip"; note: string }
   | { kind: "problem"; why: string; short: string }
 
-const normal = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase()
+// The prompt shows a pipe as a slash, so the AI copies it as one.
+const normal = (text: string): string => text.replaceAll("|", "/").replace(/\s+/g, " ").trim().toLowerCase()
+
+const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u
+
+/** Scripts written without spaces, where a cut between any two letters is fine. */
+const UNSPACED =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
+
+/** Whether a cut between `before` and `after` falls between words rather than inside one. */
+const cutsBetween = (before: string | undefined, after: string | undefined): boolean =>
+  before === undefined ||
+  after === undefined ||
+  !WORD_CHAR.test(before) ||
+  !WORD_CHAR.test(after) ||
+  UNSPACED.test(before) ||
+  UNSPACED.test(after)
 
 /** Whether `sentence` has a bold part, with each `**` paired. */
 const hasBold = (sentence: string): boolean =>
@@ -33,7 +49,14 @@ export const sameWords = (sentence: string, original: string): boolean => {
   const text = normal(original)
   let from = 0
   for (const piece of pieces) {
-    const at = text.indexOf(piece, from)
+    let at = text.indexOf(piece, from)
+    // A piece may cut only between words, so "likes" is not found in "dislikes".
+    while (
+      at >= 0 &&
+      !(cutsBetween(text[at - 1], piece[0]) && cutsBetween(piece.at(-1), text[at + piece.length]))
+    ) {
+      at = text.indexOf(piece, at + 1)
+    }
     if (at < 0) {
       return false
     }
@@ -146,7 +169,11 @@ export const judge = (seed: CardSeed, line: AnswerLine | undefined): Judged => {
     draft: {
       ...pickedDraft(seed, picks),
       ...sentence,
-      ai: flag === "unsure" ? { flag, ...(line.note === "" ? {} : { note: line.note }) } : { flag },
+      ai: {
+        flag,
+        ...(flag === "unsure" && line.note !== "" ? { note: line.note } : {}),
+        entry: picks[0]!.entry,
+      },
     },
   }
 }
