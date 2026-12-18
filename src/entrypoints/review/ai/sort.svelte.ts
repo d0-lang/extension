@@ -70,7 +70,13 @@ const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<LookupE
   }
   const reply = await requestLookup(
     headword,
-    { pinned: routeKey({ lang: seed.lang, url: server }), detected: [], lastWorked: undefined },
+    {
+      pinned: routeKey({ lang: seed.lang, url: server }),
+      detected: [],
+      lastWorked: undefined,
+      // The AI's word is for this server alone, even if it goes away meanwhile.
+      strict: true,
+    },
     undefined,
   )
   return reply.ok && reply.lang === seed.lang && reply.server === server
@@ -215,7 +221,7 @@ export class AiSort {
 
   /**
    * Keeps the card's draft, and for a word the AI named, the dictionary's entry for it. Nothing is kept once the AI sort
-   * has closed, or for a word let go or picked by hand since the prompt.
+   * has closed, or for a word let go or given a draft since the prompt, by hand or by another tab's answer.
    */
   private keepCard = async (
     seed: CardSeed,
@@ -225,11 +231,8 @@ export class AiSort {
   ) => {
     const entry = headword === undefined ? undefined : await lookUpHeadword(seed, headword)
     const now = this.review.seeds.find(({ id }) => id === seed.id)
-    if (
-      session !== this.session ||
-      now === undefined ||
-      (now.draft !== undefined && now.draft.ai === undefined)
-    ) {
+    // The prompt only asks about words without a draft.
+    if (session !== this.session || now === undefined || now.draft !== undefined) {
       return
     }
     if (headword === undefined) {
@@ -277,14 +280,26 @@ export class AiSort {
     this.sendingAll = { done: 0, of: cards.length }
     this.error = undefined
     const gone = new Set<string>()
+    // Once the user leaves the AI sort, the rest stay on the list, and a card already going does not count toward a new one.
+    const here = () => session === this.session
     try {
       for (const seed of cards) {
         // The switch may be turned off while earlier cards go.
-        if (!(await getAnkiEnabled())) {
+        const enabled = await getAnkiEnabled()
+        if (!here()) {
+          break
+        }
+        if (!enabled) {
           this.error = "Adding words to Anki is off in Settings."
           break
         }
         const sent = await sendCard(seed, seed.draft!)
+        if (sent.isOk() && !sent.value.removed) {
+          this.stuck = new Set([...this.stuck, seed.id])
+        }
+        if (!here()) {
+          break
+        }
         if (sent.isErr()) {
           this.error = ankiErrorText(sent.error)
           break
@@ -293,13 +308,14 @@ export class AiSort {
         gone.add(seed.id)
         this.sendingAll = { done: gone.size, of: cards.length }
         if (!sent.value.removed) {
-          this.stuck = new Set([...this.stuck, seed.id])
           this.error = `${cardWords(seed, seed.draft!).join(" / ")} is in Anki, but could not be taken off the list. Drop it instead of sending it again.`
           break
         }
       }
     } catch {
-      this.error = "Could not send every card. Try again."
+      if (here()) {
+        this.error = "Could not send every card. Try again."
+      }
     } finally {
       this.sendingAll = undefined
       this.review.sending = false
@@ -331,6 +347,7 @@ export class AiSort {
 
   /** Lets go of the skipped words not kept, then goes on to the cards, or back to the list without any. */
   removeSkipped = async () => {
+    const session = this.session
     // Not a word picked by hand since the prompt, in this tab or another.
     const untouched = new Set(
       this.review.seeds.filter(({ draft }) => draft === undefined).map(({ id }) => id),
@@ -343,11 +360,17 @@ export class AiSort {
       () => false,
     )
     if (!removed) {
-      this.error = "Could not remove them. Try again."
+      if (session === this.session) {
+        this.error = "Could not remove them. Try again."
+      }
       return
     }
     // Gone from the list before it shows, or the editor shows them for a moment.
     this.review.forget(ids)
+    // The user may have left the AI sort, or opened it again, meanwhile.
+    if (session !== this.session) {
+      return
+    }
     this.skipped = []
     if (this.aiSeeds.length > 0) {
       this.step = "ready"
@@ -374,7 +397,12 @@ export class AiSort {
     if (this.ask !== undefined) {
       return false
     }
+    const session = this.session
     const [askReport, servers] = await Promise.all([getAiAskReport(), getServers()])
+    // Closing the AI sort meanwhile cancels the send, as it would cancel the question.
+    if (session !== this.session) {
+      return false
+    }
     const reportUrl = servers[seed.server]?.reportUrl
     const url =
       askReport && reportUrl !== undefined

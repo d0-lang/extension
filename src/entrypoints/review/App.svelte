@@ -160,8 +160,9 @@
     if (aiPage) {
       // A control reached with Tab takes Enter and Space itself, so Enter on Edit edits instead of sending.
       const press = event.code === "Enter" || event.code === "NumpadEnter" || event.code === "Space"
-      if (!(press && target === tabbed && target?.matches("button, a, [role]") === true)) {
-        onAiKey(event)
+      // A checkbox the mouse left focused would flip its own Keep as well.
+      if (!(press && target === tabbed && target?.matches("button, a, [role]") === true) && onAiKey(event)) {
+        event.stopPropagation()
       }
       return
     }

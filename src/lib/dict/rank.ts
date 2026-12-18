@@ -8,6 +8,8 @@ export type LookupHints = {
   detected: Array<string>
   /** The pair that last returned entries on this page. */
   lastWorked: string | undefined
+  /** Whether only the pinned route may get the word, with no other server tried once it is gone. */
+  strict?: boolean
 }
 
 // `de_en` is German to English. A detected `zh-Hant` is matched as `zh`.
@@ -19,10 +21,13 @@ const baseLanguage = (code: string): string => code.toLowerCase().split(/[-_]/, 
  */
 export const rankRoutes = <T extends Route>(
   bound: ReadonlyArray<T>,
-  { pinned, detected, lastWorked }: LookupHints,
+  { pinned, detected, lastWorked, strict }: LookupHints,
 ): Array<T> => {
   const named = (key: string | undefined) =>
     key === undefined ? [] : bound.filter((route) => namesRoute(key, route))
+  if (strict === true) {
+    return named(pinned)
+  }
   // A pinned server that is gone, like one paused or removed, leaves the word to its pair's other servers.
   const chosen = named(pinned)
   const chosenPair = chosen.length > 0 ? chosen : named(parseRoute(pinned ?? "")?.lang)
