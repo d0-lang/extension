@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left"
   import InfoIcon from "@lucide/svelte/icons/info"
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert"
   import { prefersReducedMotion } from "svelte/motion"
@@ -7,7 +8,7 @@
   import type { CardDraft, CardSeed } from "$lib/storage"
   import CardPreview from "../CardPreview.svelte"
   import { hasMeaning } from "../fields"
-  import { arriveCard, leaveCard } from "../motion"
+  import { arriveInPlace, leaveCard } from "../motion"
   import type { Review } from "../review.svelte"
   import { cardNotes } from "./notes"
   import type { AiSort } from "./sort.svelte"
@@ -44,14 +45,21 @@
 
   const leave = (card: HTMLElement) => leaveCard(card, leaving(card))
 
-  const arrive = (card: HTMLElement) => {
-    const before = card.previousElementSibling
-    return before instanceof HTMLElement ? arriveCard(card, before, leaving(before)) : { duration: 0 }
-  }
+  const arrive = (card: HTMLElement) => arriveInPlace(card, leaving(card.previousElementSibling))
 </script>
 
-<div class="mx-auto flex w-full max-w-xl flex-col gap-4">
+<!-- Room under the card for the bar the buttons sit in. -->
+<div class="mx-auto flex w-full max-w-xl flex-col gap-4 pb-32">
   <div class="flex items-center gap-3">
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Back to kept words"
+      title="Back to kept words"
+      onclick={sort.close}
+    >
+      <ArrowLeftIcon />
+    </Button>
     <span class="text-muted-foreground text-sm tabular-nums">{position} of {total}</span>
     <span class="bg-muted h-1 flex-1 overflow-hidden rounded-full" aria-hidden="true">
       <span class="bg-link block h-full transition-[width]" style:width="{((position - 1) / total) * 100}%"
@@ -69,52 +77,56 @@
     </Button>
   </div>
 
+  <!-- The card leaving and the one coming in share the cell, with each card's notes going and coming with it. -->
   <div class="grid grid-cols-[minmax(0,1fr)] items-start">
     {#key seed.id}
-      <div class="col-start-1 row-start-1" data-seed={seed.id} in:arrive out:leave>
+      <div class="col-start-1 row-start-1 flex flex-col gap-4" data-seed={seed.id} in:arrive out:leave>
         <CardPreview {fields} {audio} {dark} />
+        {#if notes.length > 0}
+          <div class="flex flex-col gap-1.5">
+            {#each notes as note (note.text)}
+              <p
+                class={[
+                  "flex items-start gap-2 text-sm",
+                  note.warn ? "text-warning" : "text-muted-foreground",
+                ]}
+              >
+                {#if note.warn}
+                  <TriangleAlertIcon class="mt-0.5 size-4 shrink-0" />
+                {:else}
+                  <InfoIcon class="mt-0.5 size-4 shrink-0" />
+                {/if}
+                <span>{note.text}</span>
+              </p>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/key}
   </div>
+</div>
 
-  {#if notes.length > 0}
-    <div class="flex flex-col gap-1.5">
-      {#each notes as note (note.text)}
-        <p class={["flex items-start gap-2 text-sm", note.warn ? "text-warning" : "text-muted-foreground"]}>
-          {#if note.warn}
-            <TriangleAlertIcon class="mt-0.5 size-4 shrink-0" />
-          {:else}
-            <InfoIcon class="mt-0.5 size-4 shrink-0" />
-          {/if}
-          <span>{note.text}</span>
-        </p>
-      {/each}
+<!-- Pinned to the bottom, as in Anki, so a taller or shorter card never moves the buttons. -->
+<div class="bg-background/95 fixed inset-x-0 bottom-0 z-10 border-t backdrop-blur">
+  <div class="mx-auto flex max-w-xl flex-col gap-2 px-4 py-3">
+    {#if review.error !== undefined || sort.error !== undefined}
+      <p class="text-destructive text-sm" role="alert">{review.error ?? sort.error}</p>
+    {:else if !hasMeaning(seed, draft)}
+      <p class="text-muted-foreground text-sm">No meaning picked. Edit to pick one.</p>
+    {/if}
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
+      <Button variant="outline" size="lg" class="h-11" onclick={() => (sort.editing = true)}>
+        Edit <Keycap>E</Keycap>
+      </Button>
+      <Button
+        size="lg"
+        class="h-11"
+        disabled={!hasMeaning(seed, draft) || review.sending}
+        onclick={() => void review.send()}
+      >
+        {review.sending ? "Sending…" : "Send to Anki"}
+        <Keycap class="border-primary-foreground/40 text-primary-foreground">Enter</Keycap>
+      </Button>
     </div>
-  {/if}
-
-  <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
-    <Button variant="outline" size="lg" class="h-11" onclick={() => (sort.editing = true)}>
-      Edit <Keycap>E</Keycap>
-    </Button>
-    <Button
-      size="lg"
-      class="h-11"
-      disabled={!hasMeaning(seed, draft) || review.sending}
-      onclick={() => void review.send()}
-    >
-      {review.sending ? "Sending…" : "Send to Anki"}
-      <Keycap class="border-primary-foreground/40 text-primary-foreground">Enter</Keycap>
-    </Button>
-  </div>
-  {#if !hasMeaning(seed, draft)}
-    <p class="text-muted-foreground text-sm">No meaning picked. Edit to pick one.</p>
-  {/if}
-  {#if review.error !== undefined || sort.error !== undefined}
-    <p class="text-destructive text-sm" role="alert">{review.error ?? sort.error}</p>
-  {/if}
-  <div class="text-muted-foreground flex justify-center pt-2 text-sm">
-    <button type="button" class="cursor-pointer underline underline-offset-3" onclick={sort.close}>
-      Back to kept words
-    </button>
   </div>
 </div>

@@ -31,12 +31,17 @@ export type Problem = { word: PromptWord; why: string; short: string }
 /** A word the AI would not make a card of, and whether the user keeps it on the list anyway. */
 export type Skipped = { seed: CardSeed; note: string; keep: boolean }
 
-/** A report to offer before a card on the AI's word is sent. `answer` sends the card, or not. */
+/**
+ * A report to offer before a card on the AI's word is sent. The link carries only the word, so `sentence` and `meaning`
+ * are shown for the user to paste into the form. `answer` sends the card, or not.
+ */
 export type ReportAsk = {
   looked: string
   from: string
   word: string
   found: boolean
+  sentence?: string
+  meaning?: string
   href: string
   host: string
   answer: (send: boolean) => void
@@ -355,6 +360,10 @@ export class AiSort {
         from,
         word,
         found: draft.ai?.found === true,
+        ...(seed.sentence === undefined ? {} : { sentence: seed.sentence.text }),
+        ...(draft.own?.picked === true && draft.own.text.trim() !== ""
+          ? { meaning: draft.own.text.trim() }
+          : {}),
         href: url.href,
         host: url.host,
         answer: (send) => {

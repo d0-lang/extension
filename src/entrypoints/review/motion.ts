@@ -49,6 +49,23 @@ export const leaveCard = (card: HTMLElement, how: Leave | undefined) => {
 }
 
 /**
+ * A Svelte `in:` transition: `card` comes in once the card before it has left, with no glide of the box around them,
+ * for a page whose buttons do not sit under the card.
+ */
+export const arriveInPlace = (card: HTMLElement, how: Leave | undefined) => {
+  if (how === undefined) {
+    return { duration: 0 }
+  }
+  card.animate(ARRIVE[how], {
+    delay: LEAVE_MS,
+    duration: ARRIVE_MS,
+    easing: ARRIVE_EASING,
+    fill: "backwards",
+  })
+  return { duration: LEAVE_MS + ARRIVE_MS }
+}
+
+/**
  * A Svelte `in:` transition: `card` comes in once `before` has left. Their box keeps the height of `before` until then,
  * and then grows or shrinks to the new card, so the buttons under it glide instead of jumping. With no `how` it shows
  * at once.
