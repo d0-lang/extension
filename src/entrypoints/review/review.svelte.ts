@@ -130,6 +130,12 @@ export class Review {
     await addSeed(seed)
   }
 
+  /** Takes words already let go off the list at once, before storage tells the page. */
+  forget = (ids: ReadonlySet<string>) => {
+    this.writes++
+    this.seeds = this.seeds.filter(({ id }) => !ids.has(id))
+  }
+
   /** Whether `target` shows as selected: it has the keys, and is not being edited. */
   selected = (target: Focus): boolean => this.focus === target && this.editing !== target
 

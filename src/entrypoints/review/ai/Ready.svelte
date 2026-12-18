@@ -1,27 +1,17 @@
 <script lang="ts">
-  import { onMount } from "svelte"
   import Deck from "$lib/components/Deck.svelte"
-  import { playDeck } from "$lib/components/deck"
   import Keycap from "$lib/components/Keycap.svelte"
   import { Button } from "$lib/components/ui/button"
   import type { AiSort } from "./sort.svelte"
 
   let { sort }: { sort: AiSort } = $props()
 
-  let icon = $state<HTMLElement>()
   const count = $derived(sort.aiSeeds.length)
   const go = $derived(sort.sendable.length)
-
-  onMount(() => {
-    const timer = setTimeout(() => playDeck(icon, "keep"), 300)
-    return () => clearTimeout(timer)
-  })
 </script>
 
 <div class="mx-auto flex w-full max-w-md flex-col gap-5 pt-[clamp(1.5rem,9vh,6rem)] text-center">
-  <span bind:this={icon} class="mx-auto" role="presentation" onmouseenter={() => playDeck(icon, "keep")}>
-    <Deck class="text-muted-foreground size-20" />
-  </span>
+  <Deck class="text-muted-foreground mx-auto size-20" />
   <div class="flex flex-col gap-2">
     <h1 class="text-3xl font-semibold tracking-tight">{count} {count === 1 ? "card" : "cards"} ready</h1>
     {#if count > go}

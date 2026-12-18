@@ -308,11 +308,10 @@ export class AiSort {
     const untouched = new Set(
       this.review.seeds.filter(({ draft }) => draft === undefined).map(({ id }) => id),
     )
-    const removed = await Promise.all(
-      this.skipped
-        .filter(({ keep, seed }) => !keep && untouched.has(seed.id))
-        .map(({ seed }) => removeSeed(seed.id)),
-    ).then(
+    const ids = new Set(
+      this.skipped.filter(({ keep, seed }) => !keep && untouched.has(seed.id)).map(({ seed }) => seed.id),
+    )
+    const removed = await Promise.all([...ids].map(removeSeed)).then(
       () => true,
       () => false,
     )
@@ -320,6 +319,8 @@ export class AiSort {
       this.error = "Could not remove them. Try again."
       return
     }
+    // Gone from the list before it shows, or the editor shows them for a moment.
+    this.review.forget(ids)
     this.close()
   }
 

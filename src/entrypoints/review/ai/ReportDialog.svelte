@@ -1,5 +1,6 @@
 <script lang="ts">
-  import ClipboardCopyIcon from "@lucide/svelte/icons/clipboard-copy"
+  import CheckIcon from "@lucide/svelte/icons/check"
+  import CopyIcon from "@lucide/svelte/icons/copy"
   import { Button } from "$lib/components/ui/button"
   import {
     Dialog,
@@ -17,15 +18,16 @@
 
   /** Whether the report page has opened, and the dialog shows what to paste into it. */
   let reporting = $state(false)
-  let copied = $state(false)
+  /** The label of the piece copied last. */
+  let copied = $state<string>()
   let justSend = $state<HTMLElement | null>(null)
 
-  const details = $derived(sort.ask === undefined ? "" : reportDetails(sort.ask))
+  const details = $derived(sort.ask === undefined ? [] : reportDetails(sort.ask))
 
   $effect(() => {
     void sort.ask
     reporting = false
-    copied = false
+    copied = undefined
   })
 
   // On the quiet choice, so an Enter meant for the next card neither reports nor turns the question off.
@@ -34,9 +36,9 @@
     justSend?.focus()
   }
 
-  const copy = async () => {
-    await navigator.clipboard.writeText(details)
-    copied = true
+  const copy = async (label: string, value: string) => {
+    await navigator.clipboard.writeText(value)
+    copied = label
   }
 
   // Closed once the report page is open, the card goes. Closed before, it stays.
@@ -53,18 +55,36 @@
       {@const ask = sort.ask}
       {#if reporting}
         <DialogHeader>
-          <DialogTitle>Paste this into the report</DialogTitle>
+          <DialogTitle>Copy these into the report</DialogTitle>
           <DialogDescription>
-            The report page on {ask.host} only knows the word. The sentence and the AI's word are for you to add.
+            The report page on {ask.host} only knows the word. Copy the rest into its fields.
           </DialogDescription>
         </DialogHeader>
-        <pre
-          class="bg-muted max-h-60 overflow-auto rounded-md p-3 font-sans text-sm whitespace-pre-wrap select-all">{details}</pre>
+        <!-- A button for each piece, as each server's form asks for them in its own fields. -->
+        <ul class="flex flex-col divide-y rounded-md border">
+          {#each details as { label, value } (label)}
+            <li class="flex items-center gap-3 px-3 py-2">
+              <div class="flex min-w-0 flex-1 flex-col">
+                <span class="text-muted-foreground text-xs">{label}</span>
+                <span class="break-words">{value}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Copy {label.toLowerCase()}"
+                title="Copy"
+                onclick={() => void copy(label, value)}
+              >
+                {#if copied === label}
+                  <CheckIcon />
+                {:else}
+                  <CopyIcon />
+                {/if}
+              </Button>
+            </li>
+          {/each}
+        </ul>
         <DialogFooter>
-          <Button variant="outline" onclick={() => void copy()}>
-            <ClipboardCopyIcon />
-            {copied ? "Copied" : "Copy"}
-          </Button>
           <Button onclick={() => ask.answer(true)}>Close and send</Button>
         </DialogFooter>
       {:else}
