@@ -1,12 +1,16 @@
 /** Sorting kept words with an AI chat: the prompt, reading its answer back, and sending the cards it makes. */
 import { ankiErrorText } from "$lib/anki/connect"
+import type { LookupEntry } from "$lib/dict/types"
 import { requestLookup } from "$lib/messages"
 import { wordReportLink } from "$lib/report-link"
 import {
   getAiAskReport,
   getAiPromptWords,
   getAnkiEnabled,
+  getServerByLang,
+  getServerIssues,
   getServers,
+  routeKey,
   removeSeed,
   setAiAskReport,
   type CardDraft,
@@ -36,6 +40,34 @@ export type ReportAsk = {
   href: string
   host: string
   answer: (send: boolean) => void
+}
+
+/**
+ * The entry for `headword` from the language's default server, asked alone. Unset when that is not the server the
+ * word came from, or it cannot answer now, so the word goes to no other server.
+ */
+const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<LookupEntry | undefined> => {
+  const [serverByLang, servers, issues] = await Promise.all([
+    getServerByLang(),
+    getServers(),
+    getServerIssues(),
+  ])
+  const server = serverByLang[seed.lang]?.[0]
+  if (
+    server !== seed.server ||
+    issues[server] !== undefined ||
+    servers[server]?.languages.includes(seed.lang) !== true
+  ) {
+    return undefined
+  }
+  const reply = await requestLookup(
+    headword,
+    { pinned: routeKey({ lang: seed.lang, url: server }), detected: [], lastWorked: undefined },
+    undefined,
+  )
+  return reply.ok && reply.lang === seed.lang && reply.server === server
+    ? reply.entries.find(({ lemma }) => sameWord(lemma, headword))
+    : undefined
 }
 
 export class AiSort {
@@ -167,8 +199,8 @@ export class AiSort {
   }
 
   /**
-   * Keeps the card's draft, and for a word the AI named, the dictionary's entry for it when the seed's own server has
-   * one. Nothing is kept once the AI sort has closed, or for a word let go or picked by hand since the prompt.
+   * Keeps the card's draft, and for a word the AI named, the dictionary's entry for it. Nothing is kept once the AI sort
+   * has closed, or for a word let go or picked by hand since the prompt.
    */
   private keepCard = async (
     seed: CardSeed,
@@ -176,18 +208,7 @@ export class AiSort {
     headword: string | undefined,
     session: number,
   ) => {
-    const entry =
-      headword === undefined
-        ? undefined
-        : await requestLookup(
-            headword,
-            { pinned: seed.lang, detected: [], lastWorked: undefined },
-            undefined,
-          ).then((reply) =>
-            reply.ok && reply.lang === seed.lang && reply.server === seed.server
-              ? reply.entries.find(({ lemma }) => sameWord(lemma, headword))
-              : undefined,
-          )
+    const entry = headword === undefined ? undefined : await lookUpHeadword(seed, headword)
     const now = this.review.seeds.find(({ id }) => id === seed.id)
     if (
       session !== this.session ||
