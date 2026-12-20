@@ -398,15 +398,12 @@
     <Button
       class="order-3"
       onclick={() => void setup.save()}
-      disabled={setup.saving || !setup.canSave || !setup.privacyReady || setup.legalLock.locked}
+      pending={setup.saving}
+      disabled={!setup.canSave || !setup.privacyReady || setup.legalLock.locked}
     >
-      {#if setup.saving}
-        Saving…
-      {:else}
-        {setup.isNew ? (setup.testingOnly ? "Add for testing" : "Add server") : "Save"}{setup.legalLock.locked
-          ? ` (${setup.legalLock.seconds})`
-          : ""}
-      {/if}
+      {setup.isNew ? (setup.testingOnly ? "Add for testing" : "Add server") : "Save"}{setup.legalLock.locked
+        ? ` (${setup.legalLock.seconds})`
+        : ""}
     </Button>
     {#if !setup.isEditing}
       <Button variant="outline" class="order-2" disabled={setup.saving} onclick={setup.backToConnect}

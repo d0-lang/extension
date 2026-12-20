@@ -188,7 +188,6 @@ export class AiSort {
       this.error = "This answer is for other words. Paste the answer to the prompt copied here."
       return
     }
-    this.error = undefined
     this.reading = true
     const session = this.session
     const problems: Array<Problem> = []
@@ -208,6 +207,8 @@ export class AiSort {
     }
     const kept = await Promise.allSettled(made)
     this.reading = false
+    // The last error stays up while the answer is read.
+    this.error = undefined
     if (session !== this.session) {
       return
     }
@@ -278,7 +279,8 @@ export class AiSort {
     const session = this.session
     this.review.sending = true
     this.sendingAll = { done: 0, of: cards.length }
-    this.error = undefined
+    // The last error stays up while the cards go.
+    let error: string | undefined
     const gone = new Set<string>()
     // Once the user leaves the AI sort, the rest stay on the list, and a card already going does not count toward a new one.
     const here = () => session === this.session
@@ -290,7 +292,7 @@ export class AiSort {
           break
         }
         if (!enabled) {
-          this.error = "Adding words to Anki is off in Settings."
+          error = "Adding words to Anki is off in Settings."
           break
         }
         const sent = await sendCard(seed, seed.draft!)
@@ -301,27 +303,28 @@ export class AiSort {
           break
         }
         if (sent.isErr()) {
-          this.error = ankiErrorText(sent.error)
+          error = ankiErrorText(sent.error)
           break
         }
         this.sentAll++
         gone.add(seed.id)
         this.sendingAll = { done: gone.size, of: cards.length }
         if (!sent.value.removed) {
-          this.error = `${cardWords(seed, seed.draft!).join(" / ")} is in Anki, but could not be taken off the list. Drop it instead of sending it again.`
+          error = `${cardWords(seed, seed.draft!).join(" / ")} is in Anki, but could not be taken off the list. Drop it instead of sending it again.`
           break
         }
       }
     } catch {
-      if (here()) {
-        this.error = "Could not send every card. Try again."
-      }
+      error = "Could not send every card. Try again."
     } finally {
       this.sendingAll = undefined
       this.review.sending = false
+      if (here()) {
+        this.error = error
+      }
     }
     // The user may have left the AI sort while the cards went.
-    if (session !== this.session || (this.error !== undefined && this.step === "ready")) {
+    if (session !== this.session || (error !== undefined && this.step === "ready")) {
       return
     }
     const rest = this.aiSeeds.filter(({ id }) => !gone.has(id)).map(({ id }) => id)

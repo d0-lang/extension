@@ -45,8 +45,8 @@
       {/if}
       <DialogFooter>
         <Button variant="outline" disabled={setup.removing} onclick={setup.cancelRemove}>Cancel</Button>
-        <Button variant="destructive" disabled={setup.removing} onclick={() => void setup.confirmRemove()}>
-          {setup.removing ? "Removing…" : "Remove"}
+        <Button variant="destructive" pending={setup.removing} onclick={() => void setup.confirmRemove()}>
+          Remove
         </Button>
       </DialogFooter>
     </DialogContent>

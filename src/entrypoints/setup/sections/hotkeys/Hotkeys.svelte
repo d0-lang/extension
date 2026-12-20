@@ -4,6 +4,9 @@
   import SectionTitle from "../../layout/SectionTitle.svelte"
   import ZenAltD from "./ZenAltD.svelte"
 
+  /** Hidden until the guide above the list is known, so the list does not move down. */
+  let loaded = $state(false)
+
   /**
    * Each of `keys` is one direction, like W for up and S for down.
    * `hold` keys are held down, and `text` is said in words instead of keys.
@@ -46,9 +49,9 @@
   ]
 </script>
 
-<section class="flex max-w-2xl flex-col gap-5">
+<section class={["flex max-w-2xl flex-col gap-5", !loaded && "invisible"]}>
   <SectionTitle title="Hotkeys" />
-  <ZenAltD />
+  <ZenAltD bind:loaded />
   {#each groups as group (group.name)}
     <div class="flex flex-col gap-2">
       <h2 class="text-muted-foreground text-sm font-medium">{group.name}</h2>

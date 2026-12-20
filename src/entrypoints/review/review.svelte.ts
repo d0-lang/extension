@@ -347,7 +347,6 @@ export class Review {
     }
     this.sending = true
     this.sends++
-    this.error = undefined
     this.dropArmed = false
     // A storage read can still throw, and "Sending…" must not stay for good.
     try {
@@ -375,6 +374,8 @@ export class Review {
       this.error = ankiErrorText(sent.error)
       return false
     }
+    // The last error stays up while the card goes.
+    this.error = undefined
     // The user may have moved to another word while this one was sent.
     const lemma = current.entries[draft.entry]?.lemma ?? current.word
     // The same word kept from another sentence now shows the note too.

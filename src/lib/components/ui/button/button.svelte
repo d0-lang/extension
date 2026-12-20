@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
 	import { type VariantProps, tv } from "tailwind-variants";
 	import { cn, type WithElementRef } from "$lib/utils.js";
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from "svelte/elements";
@@ -38,6 +39,8 @@
 		WithElementRef<HTMLAnchorAttributes> & {
 			variant?: ButtonVariant;
 			size?: ButtonSize;
+			/** Disables the button and shows a spinner over its label, which keeps its width. */
+			pending?: boolean;
 		};
 </script>
 
@@ -50,6 +53,7 @@
 		href = undefined,
 		type = "button",
 		disabled,
+		pending = false,
 		children,
 		...restProps
 	}: ButtonProps = $props();
@@ -72,11 +76,18 @@
 	<button
 		bind:this={ref}
 		data-slot="button"
-		class={cn(buttonVariants({ variant, size }), className)}
+		class={cn(buttonVariants({ variant, size }), pending && "relative", className)}
 		{type}
-		{disabled}
+		disabled={disabled || pending}
+		aria-busy={pending || undefined}
 		{...restProps}
 	>
-		{@render children?.()}
+		<!-- Hidden but laid out while pending, so the button keeps the label's size. Always there, so the label never remounts. -->
+		<span class={cn("contents", pending && "invisible")}>{@render children?.()}</span>
+		{#if pending}
+			<span class="absolute inset-0 flex items-center justify-center">
+				<LoaderCircleIcon class="animate-spin" />
+			</span>
+		{/if}
 	</button>
 {/if}

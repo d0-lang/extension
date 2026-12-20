@@ -13,7 +13,7 @@
   import SleepyLogo from "./SleepyLogo.svelte"
 
   let lookupEnabled = $state(false)
-  /** Set once storage answers, so the logo does not doze off and wake up on every open. */
+  /** Set once storage answers. Until then the popup is hidden, so the switch and the buttons do not move in. */
   let loaded = $state(false)
   let issueCount = $state(0)
   /** Words kept for Anki, while Anki is on. */
@@ -63,8 +63,9 @@
   }
 </script>
 
-<main class="flex w-64 flex-col gap-4 p-4">
+<main class={["flex w-64 flex-col gap-4 p-4", !loaded && "invisible"]}>
   <div class="flex items-center gap-3">
+    <!-- Mounted once loaded, so the logo does not doze off and wake up on every open. -->
     {#if loaded}
       <SleepyLogo awake={lookupEnabled} />
     {:else}

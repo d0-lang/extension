@@ -174,13 +174,14 @@ export class ServerSetup {
       return
     }
     this.removing = true
-    this.removeError = ""
     const result = await removeServer(this.removeTarget.url).andThen(() =>
       ResultAsync.fromPromise(this.load(), (cause) =>
         cause instanceof Error ? cause : new Error(String(cause)),
       ),
     )
     this.removing = false
+    // The last error stays up while this try runs.
+    this.removeError = ""
     if (result.isErr()) {
       this.removeError = result.error.message
       return
@@ -260,7 +261,6 @@ export class ServerSetup {
       return
     }
     this.dialogState = "saving"
-    this.genericError = ""
     const result = await bindServer(
       {
         url: this.draft.url,
@@ -284,6 +284,8 @@ export class ServerSetup {
     if (this.dialogState !== "saving") {
       return
     }
+    // The last error stays up while this try runs.
+    this.genericError = ""
     if (result.isErr()) {
       this.dialogState = "review-open"
       this.genericError = result.error.message

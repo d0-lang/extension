@@ -137,7 +137,7 @@
       <span bind:this={sendIcon} class="inline-flex"
         ><Deck class="size-4" single={(tossing ?? review.seeds.length) === 1} /></span
       >
-      {review.sending ? "Sending…" : "Send to Anki"}
+      Send to Anki
       <Keycap>Ctrl</Keycap><Keycap>Enter</Keycap>
     </Button>
     <Button

@@ -32,6 +32,7 @@
   } = $props()
 
   const total = $derived(review.queue?.length ?? review.shown.length)
+  const sendOf = $derived(sort.sendingAll?.of ?? sort.sendable.length)
   const position = $derived(total - review.shown.length + review.shown.indexOf(seed) + 1)
   const notes = $derived(cardNotes(seed, draft, sort.aiSeeds, review.inAnki))
 
@@ -71,9 +72,15 @@
       disabled={sort.sendable.length === 0 || sort.sendingAll !== undefined || review.sending}
       onclick={() => void sort.sendAll()}
     >
-      {sort.sendingAll === undefined
-        ? `Send all ${sort.sendable.length}`
-        : `Sending ${sort.sendingAll.done + 1} of ${sort.sendingAll.of}…`}
+      <!-- The longest label holds the width, so the bar beside it stays put while the cards go. -->
+      <span class="grid justify-items-center tabular-nums *:col-start-1 *:row-start-1">
+        <span class="invisible" aria-hidden="true">Sending {sendOf} of {sendOf}…</span>
+        <span
+          >{sort.sendingAll === undefined
+            ? `Send all ${sort.sendable.length}`
+            : `Sending ${sort.sendingAll.done + 1} of ${sort.sendingAll.of}…`}</span
+        >
+      </span>
     </Button>
   </div>
 

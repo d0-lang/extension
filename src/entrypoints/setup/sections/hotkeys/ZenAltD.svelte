@@ -5,6 +5,9 @@
   import { getOnboarding, ONBOARDING_KEYS, setOnboarding } from "$lib/storage"
   import AltDGuide from "./AltDGuide.svelte"
 
+  /** Set once the first read lands. */
+  let { loaded = $bindable(false) }: { loaded?: boolean } = $props()
+
   /** The Alt + D guide, until it is marked done here or in Get started. */
   let shown = $state(false)
   /** Counts the reads, so one that started earlier and lands later does not bring back a guide marked done. */
@@ -15,6 +18,7 @@
     const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
     if (read === reads) {
       shown = needsFix && !zenAltD
+      loaded = true
     }
   }
 

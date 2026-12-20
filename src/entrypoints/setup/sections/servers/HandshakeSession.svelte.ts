@@ -68,16 +68,17 @@ export class HandshakeSession {
     const url = withScheme(input)
     this.connecting = true
     this.#attemptUrl = url
+    const result = await handshake(url, newKey)
+    if (!this.connecting) {
+      return
+    }
+    this.connecting = false
+    // The last warnings stay up while this attempt runs, so the dialog does not jump.
     this.failure = null
     this.identityUrls = null
     this.identityServer = null
     this.brokenUrls = null
-    const result = await handshake(url, newKey)
     if (result.isOk()) {
-      if (!this.connecting) {
-        return
-      }
-      this.connecting = false
       return result.value
     }
     this.#fail(result.error)
@@ -87,10 +88,6 @@ export class HandshakeSession {
     this.#pending === undefined ? undefined : this.run(this.#pending.url, this.#pending.key)
 
   #fail = (cause: DictError) => {
-    if (!this.connecting) {
-      return
-    }
-    this.connecting = false
     if (cause.kind === "identity") {
       // Only a bound server has a key to change. Its lookups pause here too, not only at the next check.
       const bound = normalizeServerUrl(this.#attemptUrl)
