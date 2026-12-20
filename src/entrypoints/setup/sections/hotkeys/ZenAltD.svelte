@@ -22,7 +22,10 @@
         shown = needsFix && !zenAltD
       }
     } finally {
-      loaded = true
+      // Only the latest read, so one it overtook does not show the list before the guide.
+      if (read === reads) {
+        loaded = true
+      }
     }
   }
 
