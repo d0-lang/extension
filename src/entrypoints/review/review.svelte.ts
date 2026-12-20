@@ -348,10 +348,11 @@ export class Review {
     this.sending = true
     this.sends++
     this.dropArmed = false
+    const shown = this.error
     // A storage read can still throw, and "Sending…" must not stay for good.
     try {
       // Counted with the end of "Sending…", so the two never show as one card too many.
-      if (await this.sendWord(current, draft)) {
+      if (await this.sendWord(current, draft, shown)) {
         this.sent++
       }
     } catch {
@@ -362,7 +363,11 @@ export class Review {
   }
 
   /** Whether the card went to Anki, even if the word could not be taken off the list. */
-  private sendWord = async (current: CardSeed, draft: CardDraft): Promise<boolean> => {
+  private sendWord = async (
+    current: CardSeed,
+    draft: CardDraft,
+    shown: string | undefined,
+  ): Promise<boolean> => {
     // The switch may have been turned off since this page opened.
     if (!(await getAnkiEnabled())) {
       this.error = "Adding words to Anki is off in Settings."
@@ -374,8 +379,10 @@ export class Review {
       this.error = ankiErrorText(sent.error)
       return false
     }
-    // The last error stays up while the card goes.
-    this.error = undefined
+    // The last error stays up while the card goes. An error another action set meanwhile, like a failed Drop, stays.
+    if (this.error === shown) {
+      this.error = undefined
+    }
     // The user may have moved to another word while this one was sent.
     const lemma = current.entries[draft.entry]?.lemma ?? current.word
     // The same word kept from another sentence now shows the note too.

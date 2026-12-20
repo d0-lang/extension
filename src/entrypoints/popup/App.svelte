@@ -20,16 +20,20 @@
   let keptCount = $state(0)
 
   onMount(async () => {
-    const [enabled, issues, ankiEnabled, seeds] = await Promise.all([
-      getLookupEnabled(),
-      getServerIssues(),
-      getAnkiEnabled(),
-      getSeeds(),
-    ])
-    lookupEnabled = enabled
-    loaded = true
-    issueCount = Object.keys(issues).length
-    keptCount = ankiEnabled ? seeds.length : 0
+    // A failed read still shows the popup, so Settings and the rest stay reachable.
+    try {
+      const [enabled, issues, ankiEnabled, seeds] = await Promise.all([
+        getLookupEnabled(),
+        getServerIssues(),
+        getAnkiEnabled(),
+        getSeeds(),
+      ])
+      lookupEnabled = enabled
+      issueCount = Object.keys(issues).length
+      keptCount = ankiEnabled ? seeds.length : 0
+    } finally {
+      loaded = true
+    }
   })
 
   const onToggle = async (checked: boolean) => {

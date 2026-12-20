@@ -207,11 +207,11 @@ export class AiSort {
     }
     const kept = await Promise.allSettled(made)
     this.reading = false
-    // The last error stays up while the answer is read.
-    this.error = undefined
     if (session !== this.session) {
       return
     }
+    // The last error stays up while the answer is read.
+    this.error = undefined
     if (kept.some(({ status }) => status === "rejected")) {
       this.error = "Could not keep every card. Paste the answer again."
       return
@@ -280,6 +280,7 @@ export class AiSort {
     this.review.sending = true
     this.sendingAll = { done: 0, of: cards.length }
     // The last error stays up while the cards go.
+    const shown = this.error
     let error: string | undefined
     const gone = new Set<string>()
     // Once the user leaves the AI sort, the rest stay on the list, and a card already going does not count toward a new one.
@@ -319,7 +320,8 @@ export class AiSort {
     } finally {
       this.sendingAll = undefined
       this.review.sending = false
-      if (here()) {
+      // Success clears only the error it kept up, not a newer one.
+      if (here() && (error !== undefined || this.error === shown)) {
         this.error = error
       }
     }

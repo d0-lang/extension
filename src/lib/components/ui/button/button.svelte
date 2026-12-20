@@ -82,10 +82,11 @@
 		aria-busy={pending || undefined}
 		{...restProps}
 	>
-		<!-- Hidden but laid out while pending, so the button keeps the label's size. Always there, so the label never remounts. -->
-		<span class={cn("contents", pending && "invisible")}>{@render children?.()}</span>
+		<!-- Hidden but laid out while pending, so the button keeps the label's size. Always there, so the label never remounts.
+		     Transparent, not invisible, so the label still names the button. -->
+		<span class={cn("contents", pending && "text-transparent *:opacity-0")}>{@render children?.()}</span>
 		{#if pending}
-			<span class="absolute inset-0 flex items-center justify-center">
+			<span class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
 				<LoaderCircleIcon class="animate-spin" />
 			</span>
 		{/if}

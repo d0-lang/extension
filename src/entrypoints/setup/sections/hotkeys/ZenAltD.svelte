@@ -15,9 +15,13 @@
 
   const load = async () => {
     const read = ++reads
-    const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
-    if (read === reads) {
-      shown = needsFix && !zenAltD
+    // A failed read still shows the list below, without the guide.
+    try {
+      const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
+      if (read === reads) {
+        shown = needsFix && !zenAltD
+      }
+    } finally {
       loaded = true
     }
   }
