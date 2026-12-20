@@ -108,9 +108,7 @@
     </div>
     {@render failure()}
     <DialogFooter>
-      <Button type="submit" disabled={session.connecting || url.trim() === ""}>
-        {session.connecting ? "Connecting…" : "Connect"}
-      </Button>
+      <Button type="submit" pending={session.connecting} disabled={url.trim() === ""}>Connect</Button>
     </DialogFooter>
   </form>
 {:else}
@@ -118,7 +116,8 @@
     <DialogTitle>Edit server</DialogTitle>
     <DialogDescription>{editName ?? setup.editUrl}</DialogDescription>
   </DialogHeader>
-  {#if session.connecting}
+  <!-- A retry keeps the last failure up until it ends. -->
+  {#if session.connecting && session.failure === null && session.brokenUrls === null}
     <p class="text-muted-foreground flex items-center gap-2" role="status">
       <LoaderCircleIcon class="size-4 animate-spin" />
       Getting the languages this server offers…
@@ -126,7 +125,7 @@
   {:else}
     {@render failure()}
     <DialogFooter>
-      <Button onclick={onConnect}>Try again</Button>
+      <Button pending={session.connecting} onclick={onConnect}>Try again</Button>
     </DialogFooter>
   {/if}
 {/if}

@@ -38,7 +38,16 @@ export class Review {
   sent = $state(0)
   /** How many sends this page has started, which the Send button plays as they start. */
   sends = $state(0)
-  error = $state<string>()
+  #error = $state<string>()
+  /** Counts each time `error` is set, so an action that ends clears only the error it kept up, not a newer one. */
+  errorSets = 0
+  get error(): string | undefined {
+    return this.#error
+  }
+  set error(error: string | undefined) {
+    this.#error = error
+    this.errorSets++
+  }
   /** The word this page last sent or dropped, so it can leave the page the way it went. */
   left = $state.raw<{ id: string; how: Leave }>()
   /** Lemmas Anki has a DaDict note for, among those asked. */
@@ -347,12 +356,12 @@ export class Review {
     }
     this.sending = true
     this.sends++
-    this.error = undefined
     this.dropArmed = false
+    const sets = this.errorSets
     // A storage read can still throw, and "Sending…" must not stay for good.
     try {
       // Counted with the end of "Sending…", so the two never show as one card too many.
-      if (await this.sendWord(current, draft)) {
+      if (await this.sendWord(current, draft, sets)) {
         this.sent++
       }
     } catch {
@@ -363,7 +372,7 @@ export class Review {
   }
 
   /** Whether the card went to Anki, even if the word could not be taken off the list. */
-  private sendWord = async (current: CardSeed, draft: CardDraft): Promise<boolean> => {
+  private sendWord = async (current: CardSeed, draft: CardDraft, sets: number): Promise<boolean> => {
     // The switch may have been turned off since this page opened.
     if (!(await getAnkiEnabled())) {
       this.error = "Adding words to Anki is off in Settings."
@@ -374,6 +383,10 @@ export class Review {
     if (sent.isErr()) {
       this.error = ankiErrorText(sent.error)
       return false
+    }
+    // The last error stays up while the card goes. An error another action set meanwhile, like a failed Drop, stays.
+    if (this.errorSets === sets) {
+      this.error = undefined
     }
     // The user may have moved to another word while this one was sent.
     const lemma = current.entries[draft.entry]?.lemma ?? current.word

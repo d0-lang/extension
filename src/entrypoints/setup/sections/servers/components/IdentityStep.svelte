@@ -87,14 +87,11 @@
   <Button
     variant="outline"
     class="border-destructive/40 text-destructive hover:text-destructive dark:border-destructive/40"
-    disabled={session.identityLock.locked || session.connecting}
+    disabled={session.identityLock.locked}
+    pending={session.connecting}
     onclick={onTrust}
   >
-    {#if session.identityLock.locked}
-      Trust new key ({session.identityLock.seconds})
-    {:else}
-      {session.connecting ? "Connecting…" : "Trust new key"}
-    {/if}
+    Trust new key{session.identityLock.locked ? ` (${session.identityLock.seconds})` : ""}
   </Button>
   <Button bind:ref={keep} onclick={onCancel}>Keep paused</Button>
 </DialogFooter>

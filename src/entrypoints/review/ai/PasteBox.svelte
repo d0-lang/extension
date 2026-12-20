@@ -44,7 +44,10 @@
   {:else if sort.error !== undefined}
     <p class="text-warning text-sm" role="alert">{sort.error}</p>
   {/if}
-  {#if text.trim() !== "" && !sort.reading && sort.error !== undefined}
-    <Button variant="outline" onclick={() => void sort.read(text)}>Read it again</Button>
+  <!-- Kept while reading, as the error stays until the answer is read. -->
+  {#if text.trim() !== "" && sort.error !== undefined}
+    <Button variant="outline" pending={sort.reading} onclick={() => void sort.read(text)}
+      >Read it again</Button
+    >
   {/if}
 </div>

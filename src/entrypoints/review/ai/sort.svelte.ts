@@ -97,7 +97,16 @@ export class AiSort {
   picked = $state(0)
   /** How many skipped words Remove lets go of. */
   removing = $derived.by(() => this.skipped.filter(({ keep }) => !keep).length)
-  error = $state<string>()
+  #error = $state<string>()
+  /** Counts each time `error` is set, so an action that ends clears only the error it kept up, not a newer one. */
+  errorSets = 0
+  get error(): string | undefined {
+    return this.#error
+  }
+  set error(error: string | undefined) {
+    this.#error = error
+    this.errorSets++
+  }
   reading = $state(false)
   /** How far Send all is. */
   sendingAll = $state<{ done: number; of: number }>()
@@ -188,9 +197,9 @@ export class AiSort {
       this.error = "This answer is for other words. Paste the answer to the prompt copied here."
       return
     }
-    this.error = undefined
     this.reading = true
     const session = this.session
+    const sets = this.errorSets
     const problems: Array<Problem> = []
     const made: Array<Promise<void>> = []
     for (const word of words) {
@@ -210,6 +219,10 @@ export class AiSort {
     this.reading = false
     if (session !== this.session) {
       return
+    }
+    // The last error stays up while the answer is read.
+    if (this.errorSets === sets) {
+      this.error = undefined
     }
     if (kept.some(({ status }) => status === "rejected")) {
       this.error = "Could not keep every card. Paste the answer again."
@@ -278,7 +291,9 @@ export class AiSort {
     const session = this.session
     this.review.sending = true
     this.sendingAll = { done: 0, of: cards.length }
-    this.error = undefined
+    // The last error stays up while the cards go.
+    const sets = this.errorSets
+    let error: string | undefined
     const gone = new Set<string>()
     // Once the user leaves the AI sort, the rest stay on the list, and a card already going does not count toward a new one.
     const here = () => session === this.session
@@ -290,7 +305,7 @@ export class AiSort {
           break
         }
         if (!enabled) {
-          this.error = "Adding words to Anki is off in Settings."
+          error = "Adding words to Anki is off in Settings."
           break
         }
         const sent = await sendCard(seed, seed.draft!)
@@ -301,27 +316,29 @@ export class AiSort {
           break
         }
         if (sent.isErr()) {
-          this.error = ankiErrorText(sent.error)
+          error = ankiErrorText(sent.error)
           break
         }
         this.sentAll++
         gone.add(seed.id)
         this.sendingAll = { done: gone.size, of: cards.length }
         if (!sent.value.removed) {
-          this.error = `${cardWords(seed, seed.draft!).join(" / ")} is in Anki, but could not be taken off the list. Drop it instead of sending it again.`
+          error = `${cardWords(seed, seed.draft!).join(" / ")} is in Anki, but could not be taken off the list. Drop it instead of sending it again.`
           break
         }
       }
     } catch {
-      if (here()) {
-        this.error = "Could not send every card. Try again."
-      }
+      error = "Could not send every card. Try again."
     } finally {
       this.sendingAll = undefined
       this.review.sending = false
+      // Success clears only the error it kept up, not a newer one.
+      if (here() && (error !== undefined || this.errorSets === sets)) {
+        this.error = error
+      }
     }
     // The user may have left the AI sort while the cards went.
-    if (session !== this.session || (this.error !== undefined && this.step === "ready")) {
+    if (session !== this.session || (error !== undefined && this.step === "ready")) {
       return
     }
     const rest = this.aiSeeds.filter(({ id }) => !gone.has(id)).map(({ id }) => id)

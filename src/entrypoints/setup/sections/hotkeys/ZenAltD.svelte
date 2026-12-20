@@ -5,6 +5,9 @@
   import { getOnboarding, ONBOARDING_KEYS, setOnboarding } from "$lib/storage"
   import AltDGuide from "./AltDGuide.svelte"
 
+  /** Set once the first read lands. */
+  let { loaded = $bindable(false) }: { loaded?: boolean } = $props()
+
   /** The Alt + D guide, until it is marked done here or in Get started. */
   let shown = $state(false)
   /** Counts the reads, so one that started earlier and lands later does not bring back a guide marked done. */
@@ -12,9 +15,17 @@
 
   const load = async () => {
     const read = ++reads
-    const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
-    if (read === reads) {
-      shown = needsFix && !zenAltD
+    // A failed read still shows the list below, without the guide.
+    try {
+      const [needsFix, { zenAltD }] = await Promise.all([needsAltDFix(), getOnboarding()])
+      if (read === reads) {
+        shown = needsFix && !zenAltD
+      }
+    } finally {
+      // Only the latest read, so one it overtook does not show the list before the guide.
+      if (read === reads) {
+        loaded = true
+      }
     }
   }
 
