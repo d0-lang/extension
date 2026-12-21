@@ -18,12 +18,22 @@ const splitWords = (text: string): Array<string> => text.split(/([^\p{L}\p{M}\p{
 const wordsOf = (text: string): Array<string> =>
   splitWords(lemmaKey(text)).filter((word, index) => index % 2 === 0 && word !== "")
 
+// Brackets hold what is learned with a word but not written with it in text, like a Latvian verb's key forms.
+const withoutBrackets = (lemma: string): string => lemma.replace(/\([^()]*\)/gu, " ")
+
+/** A target's words outside brackets, when those are some but not all of its words. */
+const bareRunOf = (target: string): Array<string> | undefined => {
+  const bare = wordsOf(withoutBrackets(target))
+  return bare.length > 0 && bare.length < wordsOf(target).length ? bare : undefined
+}
+
 /** True if `run` matches the words of `parts` from `start` on. Separators in between are not compared. */
 const isRunAt = (parts: ReadonlyArray<string>, run: ReadonlyArray<string>, start: number): boolean =>
   run.every((word, offset) => lemmaKey(parts[start + offset * 2] ?? "") === word)
 
 /**
  * Split `text` around whole-word, case-insensitive matches of the `see` words.
+ * A target also matches without its bracketed parts, like `nogrimt` for `nogrimt (nogrimstu, nogrimu)`.
  * A single target that is not in the text links the whole text.
  * `unfound` keeps the other targets that matched nowhere, so they can be shown some other way.
  */
@@ -35,10 +45,14 @@ export const linkSense = (
   const distinct = named.filter(
     (word, index) => named.findIndex((other) => lemmaKey(other) === lemmaKey(word)) === index,
   )
-  // A target can start another one, like `mimo` and `mimo to`.
-  const targets = distinct
-    .map((target) => ({ target, run: wordsOf(target) }))
-    .toSorted((a, b) => b.run.length - a.run.length)
+  // A target can start another one, like `mimo` and `mimo to`. Whole targets go before bare runs of the same length.
+  const targets = [
+    ...distinct.map((target) => ({ target, run: wordsOf(target) })),
+    ...distinct.flatMap((target) => {
+      const run = bareRunOf(target)
+      return run === undefined ? [] : [{ target, run }]
+    }),
+  ].toSorted((a, b) => b.run.length - a.run.length)
 
   const words = splitWords(text)
   const parts: Array<SensePart> = []

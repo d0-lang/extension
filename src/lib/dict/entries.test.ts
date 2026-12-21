@@ -115,6 +115,50 @@ describe("linkSense", () => {
     expect(links("see a.b and axb", ["a.b"])).toEqual(["a.b"])
   })
 
+  it("matches a target without its bracketed part", () => {
+    expect(linkSense("divdabis (-is) → nogrimt: pilnīgi iegrimt", ["nogrimt (nogrimstu, nogrimu)"])).toEqual({
+      parts: [
+        { text: "divdabis (-is) → ", target: undefined },
+        { text: "nogrimt", target: "nogrimt (nogrimstu, nogrimu)" },
+        { text: ": pilnīgi iegrimt", target: undefined },
+      ],
+      unfound: [],
+    })
+    expect(linkSense("synonym of Hund", ["(der) Hund"]).parts).toEqual([
+      { text: "synonym of ", target: undefined },
+      { text: "Hund", target: "(der) Hund" },
+    ])
+  })
+
+  it("prefers the whole target when the text has its bracketed part", () => {
+    expect(linkSense("see likt (lieku, liku) and likt", ["likt (lieku, liku)"]).parts).toEqual([
+      { text: "see ", target: undefined },
+      { text: "likt (lieku, liku", target: "likt (lieku, liku)" },
+      { text: ") and ", target: undefined },
+      { text: "likt", target: "likt (lieku, liku)" },
+    ])
+  })
+
+  it("prefers a whole target over another one's bare run of the same length", () => {
+    expect(linkSense("likt", ["likt (lieku, liku)", "likt"])).toEqual({
+      parts: [{ text: "likt", target: "likt" }],
+      unfound: ["likt (lieku, liku)"],
+    })
+  })
+
+  it("counts a target found without its bracketed part as found", () => {
+    expect(
+      linkSense("nogrimt; likt", ["nogrimt (nogrimstu, nogrimu)", "likt (lieku, liku)", "kāpt"]),
+    ).toEqual({
+      parts: [
+        { text: "nogrimt", target: "nogrimt (nogrimstu, nogrimu)" },
+        { text: "; ", target: undefined },
+        { text: "likt", target: "likt (lieku, liku)" },
+      ],
+      unfound: ["kāpt"],
+    })
+  })
+
   it("ignores blank and repeated targets", () => {
     expect(linkSense("text", ["", " ", "-", "x", "X"]).parts).toEqual([{ text: "text", target: "x" }])
   })
