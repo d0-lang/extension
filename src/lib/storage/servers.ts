@@ -46,6 +46,9 @@ export type CreditSource = {
 /** Links and hashes of a server's privacy policy and terms of service, as the user accepted them. */
 export type AcceptedLegal = { privacyLink: string; privacyHash: string; tosLink: string; tosHash: string }
 
+/** Policies a server changed to, waiting for the user, with the server's own summaries of the change. */
+export type PendingLegal = AcceptedLegal & { privacyChange?: string; tosChange?: string }
+
 /** Which sites a server gets the sentence around the word from. `unblocked` is every site but the blocked ones. */
 export type ContextSending = "all" | "unblocked" | "none"
 
@@ -60,8 +63,9 @@ export type Servers = Record<string, BoundServer>
 /**
  * A check that needs the user: the key changed, the signature failed, or the policies changed.
  * The old key and data stay until then, and lookups to the server pause.
+ * `pending` are the changed policies, unset when the server dropped them or the issue predates it.
  */
-export type ServerIssue = { kind: "identity" | "broken" | "legal" }
+export type ServerIssue = { kind: "identity" | "broken" } | { kind: "legal"; pending?: PendingLegal }
 /** Server URL → its unresolved issue. */
 export type ServerIssues = Record<string, ServerIssue>
 
@@ -109,6 +113,34 @@ export const setServerIssue = (url: string, issue: ServerIssue): ResultAsync<voi
     updateServers(async () => {
       const serverIssues = await getServerIssues()
       await browser.storage.local.set({ serverIssues: { ...serverIssues, [url]: issue } })
+    }),
+    toError,
+  )
+
+/**
+ * Record `pending` as the server's accepted policies and clear its issue, if the issue still waits on those policies.
+ * Resolves to whether it did.
+ */
+export const acceptServerLegal = (url: string, pending: PendingLegal): ResultAsync<boolean, Error> =>
+  ResultAsync.fromPromise(
+    updateServers(async () => {
+      const [servers, serverIssues] = await Promise.all([getServers(), getServerIssues()])
+      const server = servers[url]
+      const issue = serverIssues[url]
+      if (
+        server === undefined ||
+        issue?.kind !== "legal" ||
+        issue.pending?.privacyHash !== pending.privacyHash ||
+        issue.pending.tosHash !== pending.tosHash
+      ) {
+        return false
+      }
+      const { privacyLink, privacyHash, tosLink, tosHash } = pending
+      await browser.storage.local.set({
+        servers: { ...servers, [url]: { ...server, legal: { privacyLink, privacyHash, tosLink, tosHash } } },
+        serverIssues: withoutUrls(serverIssues, [url]),
+      })
+      return true
     }),
     toError,
   )

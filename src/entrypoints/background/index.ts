@@ -1,8 +1,10 @@
 import {
+  isAcceptLegalMessage,
   isAudioRequestMessage,
   isInAnkiMessage,
   isLookupRequestMessage,
   isOpenReportMessage,
+  isOpenServersMessage,
   isShownLookupMessage,
 } from "$lib/messages"
 import { clearLastLookup, closeOnboardingIfSetUp, getServers, isSeedKey, startOnboarding } from "$lib/storage"
@@ -10,6 +12,7 @@ import { isAltDNotification, remindAltDFix } from "./alt-d"
 import { action, openSetup, openSetupIfUnbound, syncAction, syncBadge } from "./action"
 import { inAnki } from "./anki"
 import { fetchAudio } from "./audio"
+import { acceptFromPopover } from "./legal"
 import { checkServers, isDailyCheck, scheduleDailyCheck } from "./check"
 import { answer, senderHost } from "./lookup"
 import { createMenuItem, listenToMenu, showMenuItem } from "./menu"
@@ -106,6 +109,14 @@ export default defineBackground(() => {
       rememberShown(message, sender.tab?.id).catch((error) =>
         console.warn("Could not keep the last lookup", error),
       )
+      return
+    }
+    if (isAcceptLegalMessage(message)) {
+      void acceptFromPopover(message).then(sendResponse)
+      return true
+    }
+    if (isOpenServersMessage(message)) {
+      openSetup("#servers").catch((error: unknown) => console.warn("Could not open settings", error))
       return
     }
     if (isOpenReportMessage(message)) {

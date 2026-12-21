@@ -1,11 +1,12 @@
 /** Server check: the protocol fetches metadata again whenever the client starts, and at least once a day while it runs. */
 import { ResultAsync, ok, safeTry } from "neverthrow"
-import { acceptedLegal, creditSources, handshake, legalChanged, refreshLabels } from "$lib/dict"
+import { acceptedLegal, creditSources, handshake, legalChanged, pendingLegal, refreshLabels } from "$lib/dict"
 import { toError } from "$lib/errors"
 import {
   bindServer,
   getServerByLang,
   getServers,
+  getStoredServer,
   pairsOn,
   setServerIssue,
   type BoundServer,
@@ -66,7 +67,8 @@ const checkServer = (server: BoundServer, mapped: Array<string>): ResultAsync<Ch
       movedFrom,
     )
     if (changed) {
-      yield* setServerIssue(url, { kind: "legal" })
+      const pending = pendingLegal(meta.legal)
+      yield* setServerIssue(url, pending === undefined ? { kind: "legal" } : { kind: "legal", pending })
       return ok<CheckResult>({ kind: "legal", name: meta.name, url })
     }
     // Explanations are a display extra, so a failed fetch keeps the last copy and the check goes on.
@@ -99,4 +101,17 @@ export const checkServers = (
     const serverByLang = yield* ResultAsync.fromPromise(getServerByLang(), toError)
     const result = yield* checkServer(server, pairsOn(serverByLang, server.url))
     return ok(yield* checkServers(rest, [...results, result]))
+  })
+
+/** Handshake with the server at `url` alone, as `checkServers` does. Unset when it is not bound. */
+export const checkOneServer = (url: string): ResultAsync<CheckResult | undefined, Error> =>
+  safeTry(async function* () {
+    const [server, serverByLang] = yield* ResultAsync.fromPromise(
+      Promise.all([getStoredServer(url), getServerByLang()]),
+      toError,
+    )
+    if (server === undefined) {
+      return ok(undefined)
+    }
+    return ok(yield* checkServer(server, pairsOn(serverByLang, url)))
   })

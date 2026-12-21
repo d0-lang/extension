@@ -1,5 +1,5 @@
 /** Which of a server's policies the user has to accept again. */
-import type { AcceptedLegal } from "../storage"
+import type { AcceptedLegal, PendingLegal } from "../storage"
 import type { ServerLegal } from "./types"
 
 export type LegalDocument = "privacy" | "tos"
@@ -14,6 +14,18 @@ export const acceptedLegal = (legal: ServerLegal | undefined): AcceptedLegal | n
         tosLink: legal.tos_link,
         tosHash: legal.tos_hash,
       }
+
+/** What the user is asked to accept, with the server's summaries of the change. */
+export const pendingLegal = (legal: ServerLegal | undefined): PendingLegal | undefined => {
+  const accepted = acceptedLegal(legal)
+  return accepted === null || legal === undefined
+    ? undefined
+    : {
+        ...accepted,
+        ...(legal.privacy_change === undefined ? {} : { privacyChange: legal.privacy_change }),
+        ...(legal.tos_change === undefined ? {} : { tosChange: legal.tos_change }),
+      }
+}
 
 /** Policies whose hash differs from the accepted one. Empty unless both sides have policies. */
 export const changedDocuments = (
@@ -46,3 +58,14 @@ export const legalChanged = (
   }
   return changedDocuments(accepted, legal).length > 0
 }
+
+/**
+ * The `X-Legal` header naming the policies the user accepted, `none` for a server added without any.
+ * Unset for records stored before policies were read, which a server answers as before.
+ */
+export const legalHeader = (accepted: AcceptedLegal | null | undefined): string | undefined =>
+  accepted === undefined
+    ? undefined
+    : accepted === null
+      ? "none"
+      : `${accepted.privacyHash} ${accepted.tosHash}`

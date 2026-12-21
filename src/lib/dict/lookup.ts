@@ -18,6 +18,7 @@ import {
 } from "../storage"
 import { lookup, type LookupContext } from "./api"
 import { fromUnknown, noServerError, pausedError, type DictError } from "./errors"
+import { legalHeader } from "./legal"
 import { rankRoutes, type LookupHints } from "./rank"
 import type { LookupResult } from "./schemas"
 
@@ -27,9 +28,10 @@ const FALLBACK_TIMEOUT_MS = 2_000
 /** A route as the popover's footer shows it. `name` is what the footer calls it, `serverName` the server's own name. */
 export type BoundRoute = Route & { key: string; name: string; serverName: string }
 
-/** `context` is `none` when the server does not list the `context` feature. */
+/** `context` is `none` when the server does not list the `context` feature. `legal` is its `X-Legal` header. */
 type Target = BoundRoute & {
   context: ContextSending
+  legal: string | undefined
   sources: Array<CreditSource>
   labels: PairLabels
 }
@@ -83,6 +85,7 @@ const loadTargets = (): ResultAsync<Targets, DictError> =>
           return {
             ...route,
             context: server?.features?.includes("context") === true ? contextSending(server) : "none",
+            legal: legalHeader(server?.legal),
             sources: server?.sources ?? [],
             labels: serverLabels[route.url]?.[route.lang] ?? {},
           }
@@ -96,6 +99,7 @@ const sendsContext = (sending: ContextSending, siteBlocked: boolean): boolean =>
 
 /**
  * First target with entries. A failure only surfaces if no target answered at all.
+ * A server whose policies changed stops the walk there, since the user is asked about them before any other answer.
  * `firstFailure` and `sawMiss` are used for recursion only.
  */
 const tryTargets = (
@@ -118,8 +122,12 @@ const tryTargets = (
       word,
       target.lang,
       sendsContext(target.context, siteBlocked) ? context : undefined,
+      target.legal,
       ...(rest.length > 0 ? [FALLBACK_TIMEOUT_MS] : []),
     )
+    if (result.isErr() && result.error.kind === "legal-changed") {
+      return err(result.error)
+    }
     if (result.isOk() && result.value.entries.length > 0) {
       return ok({
         lang: target.lang,

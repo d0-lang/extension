@@ -128,6 +128,8 @@ export const errorText = (error: DictError): string => {
       return "The dictionary server rejected this request."
     case "unsupported-lang":
       return "The dictionary server does not support this language."
+    case "legal-changed":
+      return "The dictionary server refused the lookup. Try again in a few minutes."
     default:
       return "The dictionary server sent an unexpected response."
   }

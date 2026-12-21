@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { acceptedLegal, changedDocuments, legalChanged } from "./legal"
+import { acceptedLegal, changedDocuments, legalChanged, legalHeader } from "./legal"
 
 const hash = (char: string) => char.repeat(64)
 
@@ -50,5 +50,16 @@ describe("changedDocuments", () => {
     expect(changedDocuments(null, legal)).toEqual([])
     expect(changedDocuments(undefined, legal)).toEqual([])
     expect(changedDocuments(accepted, undefined)).toEqual([])
+  })
+})
+
+describe("legalHeader", () => {
+  it("names the accepted hashes, privacy first", () => {
+    expect(legalHeader(accepted)).toBe(`${hash("a")} ${hash("b")}`)
+  })
+
+  it("is none for a server added without policies, and unset for an old record", () => {
+    expect(legalHeader(null)).toBe("none")
+    expect(legalHeader(undefined)).toBeUndefined()
   })
 })
