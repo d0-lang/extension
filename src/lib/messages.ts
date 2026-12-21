@@ -156,15 +156,19 @@ export const acceptLegal = async ({ url, pending }: LegalReview): Promise<boolea
   return accepted === true
 }
 
-/** Content to background: open settings on the servers. */
-export type OpenServersMessage = { type: "servers:open" }
+/** Content to background: open settings on the servers, with the review of the server at `review` open if set. */
+export type OpenServersMessage = { type: "servers:open"; review?: string }
 
 export const isOpenServersMessage = (message: unknown): message is OpenServersMessage =>
-  (message as OpenServersMessage | undefined)?.type === "servers:open"
+  (message as OpenServersMessage | undefined)?.type === "servers:open" &&
+  ["string", "undefined"].includes(typeof (message as OpenServersMessage).review)
 
-export const openServers = (): void => {
+export const openServers = (review?: string): void => {
   browser.runtime
-    .sendMessage({ type: "servers:open" } satisfies OpenServersMessage)
+    .sendMessage({
+      type: "servers:open",
+      ...(review === undefined ? {} : { review }),
+    } satisfies OpenServersMessage)
     .catch((error: unknown) => console.warn("Could not open settings", error))
 }
 

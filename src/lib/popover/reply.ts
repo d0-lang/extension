@@ -110,9 +110,20 @@ export const shownSplit = (
   return { ...shown, clicked: partsCovering(texts, start, start + word.length) }
 }
 
-/** Why a miss may not be one: the routes it skipped because their server is paused. */
-export const pausedText = (paused: Array<BoundRoute>): string =>
-  `Not checked in ${paused.map(({ name }) => name).join(", ")}, paused until you review ${paused.length === 1 ? "its server" : "their servers"} in DaDict settings.`
+/**
+ * Why a miss may not be one: the routes it skipped because their server is paused. `review` is that server, when they
+ * share one, for the link to its review.
+ */
+export const pausedNote = (
+  paused: Array<BoundRoute>,
+): { languages: string; servers: string; review: string | undefined } => {
+  const urls = [...new Set(paused.map(({ url }) => url))]
+  return {
+    languages: paused.map(({ name }) => name).join(", "),
+    servers: urls.length === 1 ? "its server" : "their servers",
+    review: urls.length === 1 ? urls[0] : undefined,
+  }
+}
 
 export const errorText = (error: DictError): string => {
   switch (error.kind) {

@@ -106,7 +106,18 @@
   }
 
   onMount(() => {
-    void servers.load()
+    void servers.load().then(() => {
+      // A popover's link names the server to review in the address. It opens once, not on every reload.
+      const review = new URLSearchParams(location.search).get("review")
+      if (review === null) {
+        return
+      }
+      history.replaceState(null, "", location.pathname + location.hash)
+      const row = servers.rows.find(({ url }) => url === review)
+      if (row !== undefined) {
+        servers.openEdit(row)
+      }
+    })
     return servers.watch()
   })
 </script>

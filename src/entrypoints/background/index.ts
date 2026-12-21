@@ -116,7 +116,9 @@ export default defineBackground(() => {
       return true
     }
     if (isOpenServersMessage(message)) {
-      openSetup("#servers").catch((error: unknown) => console.warn("Could not open settings", error))
+      openSetup("#servers", message.review).catch((error: unknown) =>
+        console.warn("Could not open settings", error),
+      )
       return
     }
     if (isOpenReportMessage(message)) {

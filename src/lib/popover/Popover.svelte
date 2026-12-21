@@ -4,7 +4,7 @@
   import type { BoundRoute } from "$lib/dict/lookup"
   import type { LookupEntry } from "$lib/dict/types"
   import { sourceLinks, type SourceLink } from "$lib/dict/sources"
-  import type { LookupReply } from "$lib/messages"
+  import { openServers, type LookupReply } from "$lib/messages"
   import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
   import type { AnchorRect } from "../page/pick"
   import { AudioPlayer } from "$lib/popover/audio.svelte"
@@ -16,7 +16,7 @@
   import { highlightRanges, type Paint } from "./highlight"
   import {
     errorText,
-    pausedText,
+    pausedNote,
     shownEntries,
     shownLanguage,
     shownSplit,
@@ -526,8 +526,14 @@
             No entries for {view.word}{shown === undefined ? "" : ` in ${shown.name}`}.
           </p>
           {#if result.paused.length > 0}
+            {@const note = pausedNote(result.paused)}
             <p class="text-muted-foreground px-2.5 pb-2 wrap-anywhere">
-              {pausedText(result.paused)}
+              Not checked in {note.languages}, paused until you
+              <button
+                type="button"
+                class="hover:text-foreground cursor-pointer underline underline-offset-2"
+                onclick={() => openServers(note.review)}>review {note.servers}</button
+              > in DaDict settings.
             </p>
           {/if}
         {:else}

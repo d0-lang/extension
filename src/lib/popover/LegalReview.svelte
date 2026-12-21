@@ -98,7 +98,7 @@
       <button
         type="button"
         class="bg-primary text-primary-foreground inline-flex h-7 cursor-pointer items-center rounded-md px-2.5 text-xs font-medium hover:opacity-90"
-        onclick={openServers}
+        onclick={() => openServers(review.url)}
       >
         Open settings
       </button>
