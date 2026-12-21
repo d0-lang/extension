@@ -18,12 +18,23 @@ const splitWords = (text: string): Array<string> => text.split(/([^\p{L}\p{M}\p{
 const wordsOf = (text: string): Array<string> =>
   splitWords(lemmaKey(text)).filter((word, index) => index % 2 === 0 && word !== "")
 
+// Brackets hold what is learned with a word but not written with it in text, like a Latvian verb's key forms.
+const withoutBrackets = (lemma: string): string => lemma.replace(/\([^()]*\)/gu, " ")
+
+/** The word runs a target matches: its words, then its words outside brackets when those differ. */
+const runsOf = (target: string): Array<Array<string>> => {
+  const run = wordsOf(target)
+  const bare = wordsOf(withoutBrackets(target))
+  return bare.length > 0 && bare.join(" ") !== run.join(" ") ? [run, bare] : [run]
+}
+
 /** True if `run` matches the words of `parts` from `start` on. Separators in between are not compared. */
 const isRunAt = (parts: ReadonlyArray<string>, run: ReadonlyArray<string>, start: number): boolean =>
   run.every((word, offset) => lemmaKey(parts[start + offset * 2] ?? "") === word)
 
 /**
  * Split `text` around whole-word, case-insensitive matches of the `see` words.
+ * A target also matches without its bracketed parts, like `nogrimt` for `nogrimt (nogrimstu, nogrimu)`.
  * A single target that is not in the text links the whole text.
  * `unfound` keeps the other targets that matched nowhere, so they can be shown some other way.
  */
@@ -37,7 +48,7 @@ export const linkSense = (
   )
   // A target can start another one, like `mimo` and `mimo to`.
   const targets = distinct
-    .map((target) => ({ target, run: wordsOf(target) }))
+    .flatMap((target) => runsOf(target).map((run) => ({ target, run })))
     .toSorted((a, b) => b.run.length - a.run.length)
 
   const words = splitWords(text)
