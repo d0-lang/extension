@@ -527,14 +527,18 @@
           </p>
           {#if result.paused.length > 0}
             {@const note = pausedNote(result.paused)}
-            <p class="text-muted-foreground px-2.5 pb-2 wrap-anywhere">
-              Not checked in {note.languages}, paused until you
+            <div class="flex items-center gap-3 px-2.5 pb-2">
+              <p class="text-muted-foreground min-w-0 flex-1 wrap-anywhere">
+                Not checked in {note.languages}, paused until you review {note.servers}.
+              </p>
               <button
                 type="button"
-                class="hover:text-foreground cursor-pointer underline underline-offset-2"
-                onclick={() => openServers(note.review)}>review {note.servers}</button
-              > in DaDict settings.
-            </p>
+                class="hover:bg-accent inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium"
+                onclick={() => openServers(note.review)}
+              >
+                Review
+              </button>
+            </div>
           {/if}
         {:else}
           {@const tabEntries =
