@@ -10,11 +10,12 @@
   let { review, again }: { review: LegalReview; again: () => void } = $props()
 
   const documentName: Record<LegalDocument, string> = {
-    privacy: "privacy policy",
-    tos: "terms of service",
+    privacy: "Privacy policy",
+    tos: "Terms of service",
   }
 
-  const changed = $derived(review.documents.map((document) => documentName[document]).join(" and "))
+  const inPopover = $derived(review.pending !== undefined && review.documents.length > 0)
+  const summarized = $derived(review.documents.some((document) => change(document) !== undefined))
   let accepting = $state(false)
   /** Set when the policies were no longer the ones waiting, as when settings took care of them first. */
   let failed = $state(false)
@@ -32,40 +33,60 @@
 
   const link = (document: LegalDocument) =>
     document === "privacy" ? review.pending?.privacyLink : review.pending?.tosLink
-  const change = (document: LegalDocument) =>
-    document === "privacy" ? review.pending?.privacyChange : review.pending?.tosChange
+  function change(document: LegalDocument) {
+    return document === "privacy" ? review.pending?.privacyChange : review.pending?.tosChange
+  }
 </script>
 
-<div class="flex flex-col gap-2 px-2.5 py-2 wrap-anywhere" role="alert">
-  {#if review.pending === undefined || review.documents.length === 0}
-    <p class="font-medium">{review.serverName} changed its policies</p>
-    <p class="text-muted-foreground">Review them in DaDict settings. Lookups to it wait until then.</p>
-  {:else}
-    <p class="font-medium">{review.serverName} updated its {changed}</p>
-    <ul class="flex flex-col gap-1.5">
+<div class="flex min-h-0 flex-col" role="alert">
+  <div
+    class="flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain px-2.5 pt-2 pb-1 wrap-anywhere"
+  >
+    <div class="flex flex-col gap-0.5">
+      <p class="font-medium">
+        {review.serverName}
+        {inPopover && review.documents.length === 1
+          ? `updated its ${documentName[review.documents[0]!].toLowerCase()}`
+          : "updated its policies"}
+      </p>
+      <p class="text-muted-foreground text-xs">
+        {inPopover
+          ? "Lookups to it wait until you accept."
+          : "Review them in DaDict settings. Lookups to it wait until then."}
+      </p>
+    </div>
+    {#if inPopover}
       {#each review.documents as document (document)}
         {@const text = change(document)}
         {@const href = link(document)}
-        <li class="flex flex-col gap-0.5">
+        <section class="flex flex-col gap-0.5">
+          <div class="flex items-baseline justify-between gap-3">
+            <h3 class="text-muted-foreground text-xs font-medium">{documentName[document]}</h3>
+            {#if href !== undefined}
+              <!-- No referrer, so the server does not learn which page the word was looked up on. -->
+              <a class="flex items-baseline text-xs" {href} target="_blank" rel="noreferrer"
+                ><span class="underline underline-offset-2">Read</span><ArrowUpRight
+                  class="ml-px size-2.5 shrink-0 self-start opacity-60"
+                  aria-hidden="true"
+                /></a
+              >
+            {/if}
+          </div>
           {#if text !== undefined}
-            <p><span class="text-muted-foreground">The server says:</span> {text}</p>
+            <p class="text-xs leading-snug">{text}</p>
           {/if}
-          {#if href !== undefined}
-            <!-- No referrer, so the server does not learn which page the word was looked up on. -->
-            <a class="flex items-baseline self-start text-xs" {href} target="_blank" rel="noreferrer"
-              ><span class="underline underline-offset-2">Read the {documentName[document]}</span
-              ><ArrowUpRight class="ml-px size-2.5 shrink-0 self-start opacity-60" aria-hidden="true" /></a
-            >
-          {/if}
-        </li>
+        </section>
       {/each}
-    </ul>
-    <p class="text-muted-foreground">Lookups to it wait until you accept.</p>
-    {#if failed}
-      <p class="text-destructive">Could not accept them here. Review them in DaDict settings.</p>
+      {#if summarized}
+        <!-- The protocol has the client mark these as the server's own words. -->
+        <p class="text-muted-foreground text-xs">Summaries written by {review.serverName}.</p>
+      {/if}
+      {#if failed}
+        <p class="text-destructive text-xs">Could not accept them here. Review them in DaDict settings.</p>
+      {/if}
     {/if}
-  {/if}
-  <div class="flex justify-end gap-1.5 pt-0.5">
+  </div>
+  <div class="flex justify-end gap-1.5 px-2.5 pt-1 pb-2">
     <button
       type="button"
       class="hover:bg-accent inline-flex h-7 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium"
@@ -73,7 +94,7 @@
     >
       Not now
     </button>
-    {#if review.pending === undefined || review.documents.length === 0 || failed}
+    {#if !inPopover || failed}
       <button
         type="button"
         class="bg-primary text-primary-foreground inline-flex h-7 cursor-pointer items-center rounded-md px-2.5 text-xs font-medium hover:opacity-90"
