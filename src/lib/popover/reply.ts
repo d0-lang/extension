@@ -118,8 +118,6 @@ export const errorText = (error: DictError): string => {
   switch (error.kind) {
     case "no-server":
       return "No dictionary server is set up. Click the extension icon to add one."
-    case "paused":
-      return "Lookups are paused until you review the dictionary server in DaDict settings."
     case "network":
       return "Could not reach the dictionary server."
     case "http":

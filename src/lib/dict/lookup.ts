@@ -17,7 +17,7 @@ import {
   type Route,
 } from "../storage"
 import { lookup, type LookupContext } from "./api"
-import { fromUnknown, noServerError, pausedError, type DictError } from "./errors"
+import { fromUnknown, noServerError, type DictError } from "./errors"
 import { legalHeader } from "./legal"
 import { rankRoutes, type LookupHints } from "./rank"
 import type { LookupResult } from "./schemas"
@@ -160,7 +160,8 @@ export const boundLanguages = (): ResultAsync<
 /**
  * Look `word` up in the bound routes `hints` rank first, stopping at the first hit.
  * `context` only goes to servers that list the `context` feature and are set to take it from this site.
- * Servers with an issue are skipped until the user resolves it.
+ * Servers with an issue are skipped until the user resolves it. With only those bound, the word is a miss, which the
+ * reply's `paused` explains.
  */
 export const lookupWord = (
   word: string,
@@ -170,8 +171,8 @@ export const lookupWord = (
 ): ResultAsync<LookupOutcome, DictError> =>
   safeTry(async function* () {
     const { targets, paused } = yield* loadTargets()
-    if (targets.length === 0) {
-      return err(paused.length > 0 ? pausedError() : noServerError())
+    if (targets.length === 0 && paused.length === 0) {
+      return err(noServerError())
     }
     return ok(yield* tryTargets(word, context, siteBlocked, rankRoutes(targets, hints)))
   })

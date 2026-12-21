@@ -206,7 +206,7 @@ const scenarios: Record<string, Scenario> = {
       "Look up a Finnish word. Press Update policy again, then reload the extension, which runs the startup check, and look one up again.",
     ],
     expect:
-      'Right after the update, the Finnish lookup asks in the popover: "Changing Policy updated its privacy policy" with the server\'s summary and a link. Accept shows the answer; Not now says Finnish is paused. After the reload instead: a notification, a ! badge, and a card marked Paused with a blue strip, and Review in settings shows "Updated privacy policy". Saving clears the warning and lookups work again.',
+      'Right after the update, the Finnish lookup asks in the popover: "Changing Policy updated its privacy policy" with the server\'s summary and a link. Accept shows the answer; Not now shows no entries and a line that Finnish was not checked, paused until you review its server. After the reload instead: a notification, a ! badge, and a card marked Paused with a blue strip, and Review in settings shows "Updated privacy policy". Saving clears the warning and lookups work again.',
   },
   rotate: {
     name: "Rotating Key",
