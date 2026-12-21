@@ -124,7 +124,10 @@ describe("linkSense", () => {
       ],
       unfound: [],
     })
-    expect(links("synonym of Hund", ["(der) Hund"])).toEqual(["(der) Hund"])
+    expect(linkSense("synonym of Hund", ["(der) Hund"]).parts).toEqual([
+      { text: "synonym of ", target: undefined },
+      { text: "Hund", target: "(der) Hund" },
+    ])
   })
 
   it("prefers the whole target when the text has its bracketed part", () => {
@@ -134,6 +137,13 @@ describe("linkSense", () => {
       { text: ") and ", target: undefined },
       { text: "likt", target: "likt (lieku, liku)" },
     ])
+  })
+
+  it("prefers a whole target over another one's bare run of the same length", () => {
+    expect(linkSense("likt", ["likt (lieku, liku)", "likt"])).toEqual({
+      parts: [{ text: "likt", target: "likt" }],
+      unfound: ["likt (lieku, liku)"],
+    })
   })
 
   it("counts a target found without its bracketed part as found", () => {

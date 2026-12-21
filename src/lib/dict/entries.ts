@@ -21,11 +21,10 @@ const wordsOf = (text: string): Array<string> =>
 // Brackets hold what is learned with a word but not written with it in text, like a Latvian verb's key forms.
 const withoutBrackets = (lemma: string): string => lemma.replace(/\([^()]*\)/gu, " ")
 
-/** The word runs a target matches: its words, then its words outside brackets when those differ. */
-const runsOf = (target: string): Array<Array<string>> => {
-  const run = wordsOf(target)
+/** A target's words outside brackets, when those are some but not all of its words. */
+const bareRunOf = (target: string): Array<string> | undefined => {
   const bare = wordsOf(withoutBrackets(target))
-  return bare.length > 0 && bare.join(" ") !== run.join(" ") ? [run, bare] : [run]
+  return bare.length > 0 && bare.length < wordsOf(target).length ? bare : undefined
 }
 
 /** True if `run` matches the words of `parts` from `start` on. Separators in between are not compared. */
@@ -46,10 +45,14 @@ export const linkSense = (
   const distinct = named.filter(
     (word, index) => named.findIndex((other) => lemmaKey(other) === lemmaKey(word)) === index,
   )
-  // A target can start another one, like `mimo` and `mimo to`.
-  const targets = distinct
-    .flatMap((target) => runsOf(target).map((run) => ({ target, run })))
-    .toSorted((a, b) => b.run.length - a.run.length)
+  // A target can start another one, like `mimo` and `mimo to`. Whole targets go before bare runs of the same length.
+  const targets = [
+    ...distinct.map((target) => ({ target, run: wordsOf(target) })),
+    ...distinct.flatMap((target) => {
+      const run = bareRunOf(target)
+      return run === undefined ? [] : [{ target, run }]
+    }),
+  ].toSorted((a, b) => b.run.length - a.run.length)
 
   const words = splitWords(text)
   const parts: Array<SensePart> = []
