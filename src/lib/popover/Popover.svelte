@@ -244,6 +244,9 @@
     right: anchor.right + shift.x,
   })
 
+  /** The height as laid out, before any transform. `offsetHeight` rounds it, and a lock on that grows the popover by a hair. */
+  const heightOf = (popover: HTMLElement): number => parseFloat(getComputedStyle(popover).height)
+
   const reposition = () => {
     if (element === undefined) {
       return
@@ -270,8 +273,8 @@
       wide = true
     }
     // Back can shrink the content, and Back sits where the cursor is.
-    if (lock !== undefined && element.offsetHeight > lock.minHeight) {
-      lock = { ...lock, minHeight: element.offsetHeight }
+    if (lock !== undefined && heightOf(element) > lock.minHeight) {
+      lock = { ...lock, minHeight: heightOf(element) }
     }
   }
 
@@ -318,7 +321,7 @@
 
   /** Stops the popover moving away from the cursor once the content starts changing under it. */
   const lockPlace = () => {
-    lock ??= { side: place.side, minHeight: element?.offsetHeight ?? 0 }
+    lock ??= { side: place.side, minHeight: element === undefined ? 0 : heightOf(element) }
   }
 
   const followLink = (target: string, language: string | undefined) => {

@@ -50,6 +50,23 @@ describe("slideIn", () => {
     expect(new DOMMatrix(transform).e).toBe(14)
     expect(clipPath).toBe("inset(0px 14px 0px 0px)")
   })
+
+  it("stands on whole screen pixels all the way, where text is sharp", () => {
+    const content = document.body.appendChild(document.createElement("div"))
+    slideIn(content, "right")
+    const [slide] = content.getAnimations()
+    slide!.pause()
+    const places = Array.from({ length: 30 }, (_, step) => {
+      slide!.currentTime = step * 5
+      return new DOMMatrix(getComputedStyle(content).transform).e * devicePixelRatio
+    })
+    for (const [index, place] of places.entries()) {
+      expect(place).toBeCloseTo(Math.round(place))
+      expect(place).toBeLessThanOrEqual(places[index - 1] ?? Infinity)
+    }
+    expect(places[0]).toBeGreaterThan(0)
+    expect(places.at(-1)).toBe(0)
+  })
 })
 
 describe("glider", () => {

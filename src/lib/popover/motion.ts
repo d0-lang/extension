@@ -5,7 +5,7 @@ const EASING = "cubic-bezier(0.2, 0.8, 0.3, 1)"
 const SLIDE_MS = 150
 const SLIDE_PX = 14
 const GLIDE_MS = 180
-const DIP_MS = 200
+const DIP_MS = 80
 
 const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
@@ -20,18 +20,31 @@ export const slideIn = (content: Element, side: Side | undefined) => {
   if (side === undefined || still()) {
     return
   }
-  content.animate(
-    [
-      {
-        transform: `translateX(${side === "right" ? SLIDE_PX : -SLIDE_PX}px)`,
-        // Cut at the popover's edge, which it would stick out over. The popover cannot clip, for its tooltips.
-        clipPath: side === "right" ? `inset(0 ${SLIDE_PX}px 0 0)` : `inset(0 0 0 ${SLIDE_PX}px)`,
-        opacity: 0.15,
-      },
-      { transform: "none", clipPath: "inset(0)", opacity: 1 },
-    ],
-    { duration: SLIDE_MS, easing: EASING },
-  )
+  content.animate(slideFrames(side, devicePixelRatio), SLIDE_MS)
+  content.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: SLIDE_MS, easing: EASING })
+}
+
+/**
+ * Slows to a stop over whole screen pixels. Text between two pixels is blurry, and a slide spends half its time on its
+ * last one, so it would come into focus only as it ends.
+ */
+const slideFrames = (side: Side, pixelRatio: number): Array<Keyframe> => {
+  const pixels = Math.max(1, Math.round(SLIDE_PX * pixelRatio))
+  const at = (left: number): Keyframe => {
+    const x = left / pixelRatio
+    return {
+      transform: `translateX(${side === "right" ? x : -x}px)`,
+      // Cut at the popover's edge, which it would stick out over. The popover cannot clip, for its tooltips.
+      clipPath: side === "right" ? `inset(0 ${x}px 0 0)` : `inset(0 0 0 ${x}px)`,
+    }
+  }
+  const steps = Array.from({ length: pixels + 1 }, (_, moved) => {
+    const left = pixels - moved
+    // When a cubic ease-out is nearer to this pixel than to the one before.
+    const offset = moved === 0 ? 0 : 1 - Math.cbrt((left + 0.5) / pixels)
+    return { ...at(left), offset, easing: "step-end" }
+  })
+  return [...steps, { ...at(0), offset: 1 }]
 }
 
 type Box = { x: number; y: number; width: number }
@@ -86,7 +99,10 @@ export const dip = (keycap: Element | null | undefined) => {
   if (keycap === null || keycap === undefined || still()) {
     return
   }
-  const down = { translate: "0 1px", borderBottomWidth: "1px", color: "var(--foreground)" }
-  // The end is left out, so it comes back up to how it looks, which is still down under the pointer.
-  keycap.animate([down, { ...down, offset: 0.4, easing: "ease-out" }, {}], { duration: DIP_MS })
+  // Down and up in one step each, as a pixel cannot be shown in parts: the edge would snap back at the very end.
+  const down = { translate: "0 1px", borderBottomWidth: "1px" }
+  keycap.animate([down, down], DIP_MS)
+  // The end is left out, so it fades to the colour it has.
+  const lit = { color: "var(--foreground)" }
+  keycap.animate([lit, { ...lit, offset: 0.4 }, {}], SLIDE_MS)
 }
