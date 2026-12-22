@@ -44,3 +44,16 @@ export const rankRoutes = <T extends Route>(
   const worked = named(lastWorked)
   return [...worked, ...bound.filter((route) => !worked.includes(route))]
 }
+
+/**
+ * `open` routes to try, in order. The hints pick the languages with the `paused` routes counted in, so a word whose own
+ * servers are all paused goes to none, rather than to another language's server.
+ */
+export const rankOpenRoutes = <T extends Route>(
+  open: ReadonlyArray<T>,
+  paused: ReadonlyArray<Route>,
+  hints: LookupHints,
+): Array<T> => {
+  const pairs = new Set(rankRoutes<Route>([...open, ...paused], hints).map(({ lang }) => lang))
+  return rankRoutes(open, hints).filter(({ lang }) => pairs.has(lang))
+}

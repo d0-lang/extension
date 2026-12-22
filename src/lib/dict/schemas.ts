@@ -203,6 +203,8 @@ export const lookupErrorSchema = z.object({
   error: z.enum(["bad_request", "unsupported_lang"]),
 })
 
+export const legalChangedSchema = z.object({ error: z.literal("legal_changed") })
+
 export type ServerMeta = z.infer<typeof serverMetaSchema>
 export type ServerLegal = z.infer<typeof legalSchema>
 export type ServerSource = z.infer<typeof sourceSchema>

@@ -14,9 +14,10 @@ export const action = browser.action ?? browser.browserAction
 
 const isUnbound = async () => Object.keys(await getServerByLang()).length === 0
 
-/** Opens settings, at `hash` like `#hotkeys` when given. */
-export const openSetup = async (hash = "") => {
-  await browser.tabs.create({ url: browser.runtime.getURL(`/setup.html${hash}`) })
+/** Opens settings, at `hash` like `#hotkeys` when given, with the review of the server at `review` open if set. */
+export const openSetup = async (hash = "", review: string | undefined = undefined) => {
+  const search = review === undefined ? "" : `?${new URLSearchParams({ review })}`
+  await browser.tabs.create({ url: browser.runtime.getURL(`/setup.html${search}${hash}`) })
 }
 
 export const openSetupIfUnbound = async () => {

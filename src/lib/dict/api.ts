@@ -6,6 +6,7 @@ import {
   bodyError,
   fromUnknown,
   httpError,
+  legalChangedError,
   missingSignatureError,
   nonceError,
   signatureError,
@@ -14,6 +15,7 @@ import {
 } from "./errors"
 import {
   labelsResultSchema,
+  legalChangedSchema,
   lookupErrorSchema,
   lookupResultSchema,
   newSourceSchema,
@@ -124,6 +126,7 @@ export type LookupContext = { text: string; at: number | undefined }
 /**
  * Post `/v1/lookup`. A word the server does not know is `ok` with no entries.
  * `context` is the sentence around `word`; pass it only to servers that list the `context` feature.
+ * `legal` is the `X-Legal` header, from `legalHeader`.
  * Segments that do not split `word`, or the whole word the first entry's `match` names, are dropped.
  */
 export const lookup = (
@@ -131,6 +134,7 @@ export const lookup = (
   word: string,
   lang: string,
   context: LookupContext | undefined,
+  legal: string | undefined,
   timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): ResultAsync<LookupResult, DictError> =>
   safeTry(async function* () {
@@ -139,7 +143,7 @@ export const lookup = (
       `${baseUrl}/v1/lookup`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(legal === undefined ? {} : { "X-Legal": legal }) },
         body: JSON.stringify({
           word,
           lang,
@@ -152,7 +156,11 @@ export const lookup = (
     const text = yield* ResultAsync.fromPromise(response.text(), fromUnknown)
 
     if (!response.ok) {
-      const rejection = lookupErrorSchema.safeParse(parseJson(text, "lookup").unwrapOr(undefined))
+      const body = parseJson(text, "lookup").unwrapOr(undefined)
+      if (response.status === 412 && legalChangedSchema.safeParse(body).success) {
+        return err(legalChangedError(baseUrl))
+      }
+      const rejection = lookupErrorSchema.safeParse(body)
       if (response.status !== 400 || !rejection.success) {
         return err(httpError("lookup", response.status))
       }

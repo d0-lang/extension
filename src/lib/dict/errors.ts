@@ -16,9 +16,17 @@ export type HandshakeError = {
   readonly newKey: string | undefined
 }
 
+/** The server at `url` answered a lookup with `legal_changed`: its policies are not the ones the user accepted. */
+export type LegalChangedError = {
+  readonly kind: "legal-changed"
+  readonly message: string
+  readonly url: string
+}
+
 export type DictError =
   | SignatureError
   | HandshakeError
+  | LegalChangedError
   | {
       readonly kind:
         | "http"
@@ -28,7 +36,6 @@ export type DictError =
         | "nonce"
         | "invalid-url"
         | "no-server"
-        | "paused"
         | "bad-request"
         | "unsupported-lang"
         | "audio-host"
@@ -86,11 +93,6 @@ export const noServerError = (): DictError => ({
   message: "No dictionary server is bound",
 })
 
-export const pausedError = (): DictError => ({
-  kind: "paused",
-  message: "Every bound server has an issue the user has not resolved",
-})
-
 export const badRequestError = (): DictError => ({
   kind: "bad-request",
   message: "lookup rejected as a bad request",
@@ -99,6 +101,12 @@ export const badRequestError = (): DictError => ({
 export const unsupportedLangError = (): DictError => ({
   kind: "unsupported-lang",
   message: "lookup language is not supported",
+})
+
+export const legalChangedError = (url: string): LegalChangedError => ({
+  kind: "legal-changed",
+  message: "lookup refused: the server's policies changed",
+  url,
 })
 
 export const audioHostError = (): DictError => ({

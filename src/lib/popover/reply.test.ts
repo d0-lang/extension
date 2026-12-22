@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { LookupReply } from "$lib/messages"
-import { shownLanguage, shownSplit, steppedLanguage, steppedTab, wholeOnTop } from "./reply"
+import { pausedNote, shownLanguage, shownSplit, steppedLanguage, steppedTab, wholeOnTop } from "./reply"
 
 const entry = (lemma: string) => ({ lemma, pos: "X", senses: [{ glosses: [lemma] }] })
 
@@ -222,5 +222,31 @@ describe("steppedLanguage", () => {
   it("starts from an end when none is shown", () => {
     expect(steppedLanguage(languages, undefined, 1)?.key).toBe("ja1")
     expect(steppedLanguage(languages, undefined, -1)?.key).toBe("de")
+  })
+})
+
+describe("pausedNote", () => {
+  const route = (lang: string, url: string) => ({
+    lang,
+    url,
+    key: `${lang} ${url}`,
+    name: lang,
+    serverName: url,
+  })
+
+  it("links the server the paused languages share", () => {
+    expect(pausedNote([route("fr_en", "https://a.example"), route("de_en", "https://a.example")])).toEqual({
+      languages: "fr_en, de_en",
+      servers: "its server",
+      review: "https://a.example",
+    })
+  })
+
+  it("links no one server when they are on several", () => {
+    expect(pausedNote([route("fr_en", "https://a.example"), route("de_en", "https://b.example")])).toEqual({
+      languages: "fr_en, de_en",
+      servers: "their servers",
+      review: undefined,
+    })
   })
 })

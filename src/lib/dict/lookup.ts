@@ -1,4 +1,4 @@
-import { ResultAsync, err, ok, safeTry } from "neverthrow"
+import { ResultAsync, err, errAsync, ok, safeTry } from "neverthrow"
 import { chipNames } from "../languages"
 import {
   contextSending,
@@ -17,8 +17,9 @@ import {
   type Route,
 } from "../storage"
 import { lookup, type LookupContext } from "./api"
-import { fromUnknown, noServerError, pausedError, type DictError } from "./errors"
-import { rankRoutes, type LookupHints } from "./rank"
+import { fromUnknown, noServerError, type DictError } from "./errors"
+import { legalHeader } from "./legal"
+import { rankOpenRoutes, type LookupHints } from "./rank"
 import type { LookupResult } from "./schemas"
 
 /** A dead server must not hold up the languages after it. */
@@ -27,9 +28,10 @@ const FALLBACK_TIMEOUT_MS = 2_000
 /** A route as the popover's footer shows it. `name` is what the footer calls it, `serverName` the server's own name. */
 export type BoundRoute = Route & { key: string; name: string; serverName: string }
 
-/** `context` is `none` when the server does not list the `context` feature. */
+/** `context` is `none` when the server does not list the `context` feature. `legal` is its `X-Legal` header. */
 type Target = BoundRoute & {
   context: ContextSending
+  legal: string | undefined
   sources: Array<CreditSource>
   labels: PairLabels
 }
@@ -45,6 +47,9 @@ export type LookupOutcome = {
   sources: Array<CreditSource>
   labels: PairLabels
 } & LookupResult
+
+/** Whether the user has changed policies to review for the server at a URL, asked when it refuses a lookup over them. */
+type HasReview = (url: string) => Promise<boolean>
 
 /** `paused` are bound routes whose server has an issue the user has not resolved. */
 type Targets = { targets: Array<Target>; paused: Array<BoundRoute> }
@@ -83,6 +88,7 @@ const loadTargets = (): ResultAsync<Targets, DictError> =>
           return {
             ...route,
             context: server?.features?.includes("context") === true ? contextSending(server) : "none",
+            legal: legalHeader(server?.legal),
             sources: server?.sources ?? [],
             labels: serverLabels[route.url]?.[route.lang] ?? {},
           }
@@ -96,12 +102,15 @@ const sendsContext = (sending: ContextSending, siteBlocked: boolean): boolean =>
 
 /**
  * First target with entries. A failure only surfaces if no target answered at all.
+ * A server that refused over changed policies stops the walk there when `hasReview`, since the user is asked about them
+ * before any other answer. Without anything to ask, it is a failure like any other.
  * `firstFailure` and `sawMiss` are used for recursion only.
  */
 const tryTargets = (
   word: string,
   context: LookupContext | undefined,
   siteBlocked: boolean,
+  hasReview: HasReview,
   targets: ReadonlyArray<Target>,
   firstFailure: DictError | undefined = undefined,
   sawMiss: boolean = false,
@@ -118,8 +127,12 @@ const tryTargets = (
       word,
       target.lang,
       sendsContext(target.context, siteBlocked) ? context : undefined,
+      target.legal,
       ...(rest.length > 0 ? [FALLBACK_TIMEOUT_MS] : []),
     )
+    if (result.isErr() && result.error.kind === "legal-changed" && (await hasReview(target.url))) {
+      return err(result.error)
+    }
     if (result.isOk() && result.value.entries.length > 0) {
       return ok({
         lang: target.lang,
@@ -131,10 +144,19 @@ const tryTargets = (
     }
     return ok(
       yield* result.isOk()
-        ? tryTargets(word, context, siteBlocked, rest, firstFailure, true)
-        : tryTargets(word, context, siteBlocked, rest, firstFailure ?? result.error, sawMiss),
+        ? tryTargets(word, context, siteBlocked, hasReview, rest, firstFailure, true)
+        : tryTargets(word, context, siteBlocked, hasReview, rest, firstFailure ?? result.error, sawMiss),
     )
   })
+
+/** A target without what only the lookup needs, as replies carry it. */
+const boundRoute = ({ lang, url, key, name, serverName }: Target): BoundRoute => ({
+  lang,
+  url,
+  key,
+  name,
+  serverName,
+})
 
 /**
  * Routes a lookup can ask now as `languages`, and the `paused` ones it skips until the user resolves their server's
@@ -143,27 +165,36 @@ const tryTargets = (
 export const boundLanguages = (): ResultAsync<
   { languages: Array<BoundRoute>; paused: Array<BoundRoute> },
   DictError
-> =>
+> => loadTargets().map(({ targets, paused }) => ({ languages: targets.map(boundRoute), paused }))
+
+/** The routes of one lookup, read once, so what a reply says of them is what the lookup went by. */
+export type LookupPlan = {
+  languages: Array<BoundRoute>
+  paused: Array<BoundRoute>
+  /** The ones to ask, in order. */
+  targets: Array<Target>
+}
+
+/** Ranks the bound routes by `hints`, without the ones whose server has an issue the user has not resolved. */
+export const planLookup = (hints: LookupHints): ResultAsync<LookupPlan, DictError> =>
   loadTargets().map(({ targets, paused }) => ({
-    languages: targets.map(({ lang, url, key, name, serverName }) => ({ lang, url, key, name, serverName })),
+    languages: targets.map(boundRoute),
     paused,
+    targets: rankOpenRoutes(targets, paused, hints),
   }))
 
 /**
- * Look `word` up in the bound routes `hints` rank first, stopping at the first hit.
+ * Look `word` up in the plan's targets, stopping at the first hit.
  * `context` only goes to servers that list the `context` feature and are set to take it from this site.
- * Servers with an issue are skipped until the user resolves it.
+ * With only paused routes for it, the word is a miss, which the plan's `paused` explains.
  */
 export const lookupWord = (
   word: string,
-  hints: LookupHints,
+  { languages, paused, targets }: LookupPlan,
   context: LookupContext | undefined,
   siteBlocked: boolean,
+  hasReview: HasReview,
 ): ResultAsync<LookupOutcome, DictError> =>
-  safeTry(async function* () {
-    const { targets, paused } = yield* loadTargets()
-    if (targets.length === 0) {
-      return err(paused.length > 0 ? pausedError() : noServerError())
-    }
-    return ok(yield* tryTargets(word, context, siteBlocked, rankRoutes(targets, hints)))
-  })
+  languages.length === 0 && paused.length === 0
+    ? errAsync(noServerError())
+    : tryTargets(word, context, siteBlocked, hasReview, targets)

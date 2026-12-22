@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right"
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down"
   import FlaskConicalIcon from "@lucide/svelte/icons/flask-conical"
   import { onMount } from "svelte"
@@ -81,9 +82,12 @@
   })
 
   const documentName: Record<LegalDocument, string> = {
-    privacy: "privacy policy",
-    tos: "terms of service",
+    privacy: "Privacy policy",
+    tos: "Terms of service",
   }
+  const changeOf = (document: LegalDocument) =>
+    document === "privacy" ? legal?.privacy_change : legal?.tos_change
+  const summarized = $derived(setup.changedDocuments.some((document) => changeOf(document) !== undefined))
   let filter = $state("")
   const groups = $derived(groupByTarget(languages.filter((lang) => pairMatches(lang, filter))))
 
@@ -161,24 +165,38 @@
       {:else if legal !== undefined && setup.changedDocuments.length > 0}
         <Alert>
           <AlertTitle>
-            Updated {setup.changedDocuments.map((document) => documentName[document]).join(" and ")}
+            {setup.changedDocuments.length === 1
+              ? `Updated ${documentName[setup.changedDocuments[0]!].toLowerCase()}`
+              : "Updated policies"}
           </AlertTitle>
-          <AlertDescription class="flex flex-col gap-1">
-            <ul class="list-disc pl-5">
-              {#each setup.changedDocuments as document (document)}
-                {@const change = document === "privacy" ? legal.privacy_change : legal.tos_change}
-                {@const href = document === "privacy" ? legal.privacy_link : legal.tos_link}
-                <li class="py-0.5 wrap-anywhere">
-                  {#if change !== undefined}
-                    <span class="font-medium">The server says:</span> {change}
-                  {/if}
-                  <a class="underline" {href} target="_blank" rel="noreferrer"
-                    >Read the {documentName[document]}</a
+          <AlertDescription class="flex flex-col gap-3 text-pretty">
+            <p class="mb-0!">Lookups to this server wait until you save.</p>
+            {#each setup.changedDocuments as document (document)}
+              {@const change = changeOf(document)}
+              {@const href = document === "privacy" ? legal.privacy_link : legal.tos_link}
+              <section class="flex flex-col gap-0.5 wrap-anywhere">
+                <div class="flex items-baseline justify-between gap-3">
+                  <h3 class="text-xs font-medium">{documentName[document]}</h3>
+                  <a
+                    class="text-foreground flex items-baseline text-xs"
+                    {href}
+                    target="_blank"
+                    rel="noreferrer"
+                    ><span class="underline underline-offset-2">Read</span><ArrowUpRightIcon
+                      class="ml-px size-3 shrink-0 self-start opacity-60"
+                      aria-hidden="true"
+                    /></a
                   >
-                </li>
-              {/each}
-            </ul>
-            <p>Lookups to this server wait until you save.</p>
+                </div>
+                {#if change !== undefined}
+                  <p class="text-foreground leading-snug">{change}</p>
+                {/if}
+              </section>
+            {/each}
+            {#if summarized}
+              <!-- The protocol has the client mark these as the server's own words. -->
+              <p class="text-xs">Summaries written by {draft.meta.name}.</p>
+            {/if}
           </AlertDescription>
         </Alert>
       {/if}

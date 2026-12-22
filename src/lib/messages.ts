@@ -2,9 +2,11 @@
 import { ResultAsync, err, ok } from "neverthrow"
 import type { LookupContext } from "./dict/api"
 import { fromUnknown, type DictError } from "./dict/errors"
+import type { LegalDocument } from "./dict/legal"
 import type { BoundRoute, LookupOutcome } from "./dict/lookup"
 import type { LookupHints } from "./dict/rank"
 import { parseRoute, type Route } from "./storage/routes"
+import type { PendingLegal } from "./storage/servers"
 
 /** Background to content: the context menu item was pressed in this frame. */
 export type OpenLookupMessage = { type: "lookup:open"; selectionText: string | undefined }
@@ -18,6 +20,18 @@ export type LookupRequestMessage = {
 }
 
 /**
+ * A server refused a lookup because its policies changed, and its signed metadata says so too.
+ * `documents` are the ones that changed. Empty, with `pending` unset, when the server added or dropped its policies,
+ * which only settings can review.
+ */
+export type LegalReview = {
+  url: string
+  serverName: string
+  documents: Array<LegalDocument>
+  pending: PendingLegal | undefined
+}
+
+/**
  * Plain data, because a `Result` does not survive messaging. `languages` are the bound routes a lookup can ask.
  * `paused` are bound but skipped until the user resolves their server's issue.
  * `tried` are the keys of the routes asked, in order, whether or not one answered.
@@ -26,7 +40,7 @@ export type LookupReply = {
   languages: Array<BoundRoute>
   paused: Array<BoundRoute>
   tried: Array<string>
-} & (({ ok: true } & LookupOutcome) | { ok: false; error: DictError })
+} & (({ ok: true } & LookupOutcome) | { ok: false; error: DictError; review?: LegalReview })
 
 /**
  * Content to background: the popover shows `word`, answered or missed in `lang` on `server`, which the report page
@@ -115,6 +129,47 @@ export const sendShownLookup = (word: string, reply: LookupReply): void => {
       server: route.url,
     } satisfies ShownLookupMessage)
     .catch((error: unknown) => console.warn("Could not keep the shown lookup", error))
+}
+
+/** Content to background: the user accepted the policies `review` showed. */
+export type AcceptLegalMessage = { type: "legal:accept"; url: string; privacyHash: string; tosHash: string }
+
+export const isAcceptLegalMessage = (message: unknown): message is AcceptLegalMessage =>
+  (message as AcceptLegalMessage | undefined)?.type === "legal:accept" &&
+  typeof (message as AcceptLegalMessage).url === "string" &&
+  typeof (message as AcceptLegalMessage).privacyHash === "string" &&
+  typeof (message as AcceptLegalMessage).tosHash === "string"
+
+/** Accept the policies `review` showed. Resolves to whether they were still the ones waiting. */
+export const acceptLegal = async ({ url, pending }: LegalReview): Promise<boolean> => {
+  if (pending === undefined) {
+    return false
+  }
+  const accepted: unknown = await browser.runtime
+    .sendMessage({
+      type: "legal:accept",
+      url,
+      privacyHash: pending.privacyHash,
+      tosHash: pending.tosHash,
+    } satisfies AcceptLegalMessage)
+    .catch((error: unknown) => console.warn("Could not accept the policies", error))
+  return accepted === true
+}
+
+/** Content to background: open settings on the servers, with the review of the server at `review` open if set. */
+export type OpenServersMessage = { type: "servers:open"; review?: string }
+
+export const isOpenServersMessage = (message: unknown): message is OpenServersMessage =>
+  (message as OpenServersMessage | undefined)?.type === "servers:open" &&
+  ["string", "undefined"].includes(typeof (message as OpenServersMessage).review)
+
+export const openServers = (review?: string): void => {
+  browser.runtime
+    .sendMessage({
+      type: "servers:open",
+      ...(review === undefined ? {} : { review }),
+    } satisfies OpenServersMessage)
+    .catch((error: unknown) => console.warn("Could not open settings", error))
 }
 
 /** Content to background: open the report page for the lookup this tab's popover shows. */

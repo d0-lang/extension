@@ -4,7 +4,7 @@
   import type { BoundRoute } from "$lib/dict/lookup"
   import type { LookupEntry } from "$lib/dict/types"
   import { sourceLinks, type SourceLink } from "$lib/dict/sources"
-  import type { LookupReply } from "$lib/messages"
+  import { openServers, type LookupReply } from "$lib/messages"
   import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
   import type { AnchorRect } from "../page/pick"
   import { AudioPlayer } from "$lib/popover/audio.svelte"
@@ -16,7 +16,7 @@
   import { highlightRanges, type Paint } from "./highlight"
   import {
     errorText,
-    pausedText,
+    pausedNote,
     shownEntries,
     shownLanguage,
     shownSplit,
@@ -25,6 +25,7 @@
     wholeOnTop,
     type Split,
   } from "./reply"
+  import LegalReview from "./LegalReview.svelte"
   import SegmentTabs from "./SegmentTabs.svelte"
   import SourceList from "$lib/popover/SourceList.svelte"
   import SourcesButton from "$lib/popover/SourcesButton.svelte"
@@ -84,18 +85,21 @@
 
   /**
    * `followed` shows only the entries whose lemma is `word`. `scrollTop` and `tab` are where Back left it.
-   * `sources` shows those links instead of the entries.
+   * `sources` shows those links instead of the entries. `again` asks for `reply` once more.
    */
   type View = {
     word: string
     followed: boolean
     reply: Promise<LookupReply> | undefined
+    again?: () => Promise<LookupReply> | undefined
     scrollTop?: number
     tab?: number
     sources?: Array<SourceLink>
   }
 
-  let view = $state.raw<View>(untrack(() => ({ word, followed: false, reply: search?.() })))
+  let view = $state.raw<View>(
+    untrack(() => ({ word, followed: false, reply: search?.(), again: () => search?.() })),
+  )
   /**
    * Set once the first answer is in or 150 ms pass. A fast answer then opens once, where it ends up, instead of a
    * small "Looking up…" below the word that jumps above it when the answer does not fit there.
@@ -315,7 +319,12 @@
     dropSwitch()
     lockPlace()
     history = [...history, { ...view, scrollTop: scroller?.scrollTop, tab }]
-    view = { word: target, followed: true, reply: follow(target, language) }
+    view = {
+      word: target,
+      followed: true,
+      reply: follow(target, language),
+      again: () => follow(target, language),
+    }
     tab = undefined
   }
 
@@ -333,6 +342,13 @@
     if (target !== undefined) {
       target.scrollTop = 0
     }
+  }
+
+  /** Looks the shown view's word up once more, as after the user answered a server's policy change. */
+  const askAgain = () => {
+    dropSwitch()
+    view = { ...view, reply: view.again?.(), scrollTop: undefined }
+    tab = undefined
   }
 
   const goBack = () => {
@@ -364,7 +380,7 @@
       if (switch_ === switches) {
         switching = false
         tab = undefined
-        view = { ...from, reply, scrollTop: undefined }
+        view = { ...from, reply, again: () => search?.(target, from.word), scrollTop: undefined }
       }
     })
   }
@@ -499,6 +515,8 @@
           >
             <SourceList links={view.sources} />
           </div>
+        {:else if !result.ok && result.review !== undefined}
+          <LegalReview review={result.review} again={askAgain} scroller={restoreScroll} />
         {:else if !result.ok}
           <p class="text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
             {errorText(result.error)}
@@ -508,9 +526,19 @@
             No entries for {view.word}{shown === undefined ? "" : ` in ${shown.name}`}.
           </p>
           {#if result.paused.length > 0}
-            <p class="text-muted-foreground px-2.5 pb-2 wrap-anywhere">
-              {pausedText(result.paused)}
-            </p>
+            {@const note = pausedNote(result.paused)}
+            <div class="flex items-center gap-3 px-2.5 pb-2">
+              <p class="text-muted-foreground min-w-0 flex-1 wrap-anywhere">
+                Not checked in {note.languages}, paused until you review {note.servers}.
+              </p>
+              <button
+                type="button"
+                class="hover:bg-accent inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium"
+                onclick={() => openServers(note.review)}
+              >
+                Review
+              </button>
+            </div>
           {/if}
         {:else}
           {@const tabEntries =

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { routeKey } from "../storage/routes"
-import { rankRoutes, type LookupHints } from "./rank"
+import { rankOpenRoutes, rankRoutes, type LookupHints } from "./rank"
 
 const A = "https://a.example"
 const B = "https://b.example"
@@ -56,5 +56,30 @@ describe("rankRoutes", () => {
       { lang: "ja_en", url: B },
     ]
     expect(rankRoutes(one, hints({ detected: ["de"] })).map(routeKey)).toEqual([`ja_en ${A}`, `ja_en ${B}`])
+  })
+})
+
+describe("rankOpenRoutes", () => {
+  const paused = (urls: Array<string>, given: Partial<LookupHints>) => {
+    const isPaused = ({ url }: { url: string }) => urls.includes(url)
+    return rankOpenRoutes(
+      bound.filter((route) => !isPaused(route)),
+      bound.filter(isPaused),
+      hints(given),
+    ).map(routeKey)
+  }
+
+  it("tries the pair's other server when the pinned or detected one is paused", () => {
+    expect(paused([A], { pinned: `ja_en ${A}` })).toEqual([`ja_en ${B}`])
+    expect(paused([A], { detected: ["ja"] })).toEqual([`ja_en ${B}`])
+  })
+
+  it("tries none when every server of the word's language is paused", () => {
+    expect(paused([A], { pinned: `de_en ${A}` })).toEqual([])
+    expect(paused([A], { detected: ["de"] })).toEqual([])
+  })
+
+  it("tries what is open without hints", () => {
+    expect(paused([A], {})).toEqual([`ja_en ${B}`])
   })
 })

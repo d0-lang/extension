@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { getChipNames } from "./languages"
-import { bindServer, getServerByLang, removeServer, type BoundServer } from "./servers"
+import { bindServer, getServerByLang, removeServer, saveCheckedServer, type BoundServer } from "./servers"
 
 vi.mock("./lock", () => ({ updateServers: <T>(update: () => Promise<T>) => update() }))
 
@@ -88,6 +88,53 @@ describe("bindServer", () => {
     expect(stored.languageOrder).toEqual([`ja_en ${B}`, `ja_en ${A}`, "de_en"])
     expect(stored.chipNames).toEqual({ [A]: { ja_en: "Jisho" } })
     expect(stored.servers).toEqual({ [A]: server(A) })
+  })
+})
+
+describe("saveCheckedServer", () => {
+  it("saves the new record and its issue in one write, on the languages mapped now", async () => {
+    stored.servers = { [A]: server(A) }
+    stored.serverByLang = { ja_en: [B, A] }
+    const writes = vi.spyOn(browser.storage.local, "set")
+    const saved = await saveCheckedServer(server(A), (current) => ({
+      server: { ...current, name: "New" },
+      issue: { kind: "legal" },
+    }))
+    expect(saved._unsafeUnwrap()).toBe(true)
+    expect(writes).toHaveBeenCalledTimes(1)
+    expect(stored.servers).toEqual({ [A]: { ...server(A), name: "New" } })
+    expect(stored.serverIssues).toEqual({ [A]: { kind: "legal" } })
+    expect(stored.serverByLang).toEqual({ ja_en: [B, A] })
+  })
+
+  it("clears the issue when the check found none", async () => {
+    stored.servers = { [A]: server(A) }
+    stored.serverIssues = { [A]: { kind: "broken" }, [B]: { kind: "broken" } }
+    await saveCheckedServer(server(A), (current) => ({ server: current }))
+    expect(stored.serverIssues).toEqual({ [B]: { kind: "broken" } })
+  })
+
+  it("does not bring back a server removed during the check, or touch one bound again with another key", async () => {
+    stored.serverByLang = { ja_en: [B] }
+    const update = vi.fn((current: BoundServer) => ({ server: current }))
+    expect((await saveCheckedServer(server(A), update))._unsafeUnwrap()).toBe(false)
+    expect(stored.servers).toBeUndefined()
+
+    stored.servers = { [A]: { ...server(A), key: "other" } }
+    expect((await saveCheckedServer(server(A), update))._unsafeUnwrap()).toBe(false)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it("moves the server, with its issue at the new address", async () => {
+    stored.servers = { [MOVED]: server(MOVED) }
+    stored.serverByLang = { ja_en: [MOVED, B] }
+    await saveCheckedServer(server(MOVED), (current) => ({
+      server: { ...current, url: A },
+      issue: { kind: "legal" },
+    }))
+    expect(stored.serverByLang).toEqual({ ja_en: [A, B] })
+    expect(Object.keys(stored.servers as object)).toEqual([A])
+    expect(stored.serverIssues).toEqual({ [A]: { kind: "legal" } })
   })
 })
 

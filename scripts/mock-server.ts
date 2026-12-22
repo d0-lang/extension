@@ -203,11 +203,10 @@ const scenarios: Record<string, Scenario> = {
     steps: [
       "Add it and tick Finnish.",
       "Press Update policy below.",
-      "Reload the extension or restart the browser, which runs the startup check.",
-      "Look up a Finnish word, then press Review on the card.",
+      "Look up a Finnish word. Press Update policy again, then reload the extension, which runs the startup check, and look one up again.",
     ],
     expect:
-      'After the reload: a notification, a ! badge, and a card marked Paused with a blue strip. A Finnish lookup says lookups are paused. Review shows "Updated privacy policy" with the server\'s summary and a link. Saving clears the warning and lookups work again.',
+      'Right after the update, the Finnish lookup asks in the popover: "Changing Policy updated its privacy policy" with the server\'s summary and a link. Accept shows the answer; Not now shows no entries and a line that Finnish was not checked, paused until you review its server. After the reload instead: a notification, a ! badge, and a card marked Paused with a blue strip, and Review in settings shows "Updated privacy policy". Saving clears the warning and lookups work again.',
   },
   rotate: {
     name: "Rotating Key",
@@ -592,7 +591,7 @@ const scenarioKey = (id: string, scenario: Scenario) => {
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "X-Nonce, Content-Type",
+  "Access-Control-Allow-Headers": "X-Nonce, X-Legal, Content-Type",
   "Access-Control-Expose-Headers": "X-Signature",
 }
 
@@ -615,6 +614,15 @@ const legal = async (id: string, version: number) => ({
   tos_link: `${ORIGIN}/${id}/tos`,
   tos_hash: await sha256(policyText(id, "tos", 0)),
 })
+
+/** The `X-Legal` a client sends once it accepted the scenario's current policies. */
+const legalHeader = async (id: string, scenario: Scenario) => {
+  if (scenario.policyVersion === false) {
+    return "none"
+  }
+  const { privacy_hash, tos_hash } = await legal(id, scenario.policyVersion ?? 0)
+  return `${privacy_hash} ${tos_hash}`
+}
 
 const getMeta = async (id: string, scenario: Scenario, request: Request) => {
   if (scenario.fault === "slow") {
@@ -653,6 +661,11 @@ const getMeta = async (id: string, scenario: Scenario, request: Request) => {
 const lookup = async (id: string, scenario: Scenario, request: Request) => {
   if (request.method !== "POST") {
     return new Response("not found", { status: 404 })
+  }
+  // Checked first, as on a real server: nothing from a request sent under old policies is used.
+  const seen = request.headers.get("x-legal")
+  if (seen !== null && seen.trim() !== (await legalHeader(id, scenario))) {
+    return json({ error: "legal_changed" }, { status: 412 })
   }
   const body: unknown = await request.json().catch(() => undefined)
   const { word, lang, context } =
