@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte"
+  import { onMount, untrack } from "svelte"
   import type { ClassValue } from "svelte/elements"
   import type { BoundRoute } from "$lib/dict"
   import { entriesForLemma, playableAudio } from "$lib/dict/entries"
@@ -8,6 +8,7 @@
   import BackBar from "$lib/popover/BackBar.svelte"
   import EntryList from "$lib/popover/EntryList.svelte"
   import LanguageBar from "$lib/popover/LanguageBar.svelte"
+  import { sideOf, slideIn, type Side } from "$lib/popover/motion"
   import SourceList from "$lib/popover/SourceList.svelte"
   import { steppedLanguage } from "$lib/popover/reply"
   import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
@@ -28,8 +29,8 @@
     class: className,
   }: { shownIpa: Shown; shownLabels: Shown; markStyle: MarkStyle; class?: ClassValue } = $props()
 
-  /** `sources` shows those links instead of the word's entries. */
-  type View = { word: string; sources?: Array<SourceLink> }
+  /** `sources` shows those links instead of the word's entries. `from` is the side it slides in from. */
+  type View = { word: string; sources?: Array<SourceLink>; from?: Side }
 
   const audio = new AudioPlayer()
   let view = $state.raw<View>({ word: SAMPLE_WORD })
@@ -40,6 +41,8 @@
   /** The key of the picked route. */
   let picked = $state<string>()
   let preview = $state<HTMLElement>()
+  let languageBar = $state<LanguageBar>()
+  let content: HTMLElement | undefined
   /** The picked route while it is still in the footer. Otherwise English's first, or the first. */
   const shownRoute = $derived(
     languages.find(({ key }) => key === picked) ??
@@ -58,12 +61,30 @@
 
   const open = (next: View) => {
     history = [...history, view]
-    view = next
+    view = { ...next, from: "right" }
   }
 
   const goBack = () => {
-    view = history.at(-1) ?? view
+    view = { ...(history.at(-1) ?? view), from: "left" }
     history = history.slice(0, -1)
+  }
+
+  /** Slides a view's content in as it shows. */
+  const arrive = (target: HTMLElement) => {
+    content = target
+    slideIn(
+      target,
+      untrack(() => view.from),
+    )
+  }
+
+  /** The entries stay the same, but come in as another language's would. */
+  const pick = (key: string) => {
+    const index = (wanted: string | undefined) => languages.findIndex((route) => route.key === wanted)
+    if (content !== undefined) {
+      slideIn(content, sideOf(index(shown), index(key)))
+    }
+    picked = key
   }
 
   /** The first recording in view, as E plays on a page. */
@@ -98,7 +119,11 @@
     const step = event.code === "KeyZ" ? -1 : event.code === "KeyC" ? 1 : undefined
     if (step !== undefined && view.sources === undefined && !event.repeat) {
       event.preventDefault()
-      picked = steppedLanguage(languages, shown, step)?.key
+      const next = steppedLanguage(languages, shown, step)
+      if (next !== undefined) {
+        languageBar?.press(step)
+        pick(next.key)
+      }
     }
   }
 
@@ -144,31 +169,33 @@
     {#if history.length > 0}
       <BackBar back={goBack} />
     {/if}
-    {#if view.sources !== undefined}
-      <div class="flex flex-col px-2.5 py-2">
-        <SourceList links={view.sources} />
-      </div>
-    {:else if entries.length === 0}
-      <p class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
-        No entries for {view.word} in this preview.
-      </p>
-    {:else}
-      <div class="flex flex-col gap-2 px-2.5 py-2">
-        <EntryList
-          {entries}
-          language="en_en"
-          server={undefined}
-          labels={SAMPLE_LABELS}
-          showIpa={isShownIn(shownIpa, shownPair)}
-          showLabels={isShownIn(shownLabels, shownPair)}
-          {audio}
-          follow={(target) => open({ word: target })}
-          sources={links.length > 0 ? () => open({ ...view, sources: links }) : undefined}
-        />
-      </div>
-    {/if}
+    {#key view}
+      {#if view.sources !== undefined}
+        <div {@attach arrive} class="relative flex flex-col px-2.5 py-2">
+          <SourceList links={view.sources} />
+        </div>
+      {:else if entries.length === 0}
+        <p {@attach arrive} class="text-muted-foreground relative px-2.5 py-2 wrap-anywhere">
+          No entries for {view.word} in this preview.
+        </p>
+      {:else}
+        <div {@attach arrive} class="relative flex flex-col gap-2 px-2.5 py-2">
+          <EntryList
+            {entries}
+            language="en_en"
+            server={undefined}
+            labels={SAMPLE_LABELS}
+            showIpa={isShownIn(shownIpa, shownPair)}
+            showLabels={isShownIn(shownLabels, shownPair)}
+            {audio}
+            follow={(target) => open({ word: target })}
+            sources={links.length > 0 ? () => open({ ...view, sources: links }) : undefined}
+          />
+        </div>
+      {/if}
+    {/key}
     {#if languages.length > 1 && view.sources === undefined}
-      <LanguageBar {languages} {shown} pick={(key) => (picked = key)} />
+      <LanguageBar bind:this={languageBar} {languages} {shown} {pick} />
     {/if}
   </div>
 </div>
