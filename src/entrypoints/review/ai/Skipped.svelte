@@ -52,7 +52,7 @@
       </li>
     {/each}
   </ul>
-  <p class="text-muted-foreground -mt-2 flex items-center justify-center gap-1.5 text-sm">
+  <p class="text-muted-foreground touch:hidden -mt-2 flex items-center justify-center gap-1.5 text-sm">
     <Keycap>↑</Keycap><Keycap>↓</Keycap> to move, <Keycap>Space</Keycap> to keep
   </p>
   <div class="grid gap-2">
@@ -62,7 +62,7 @@
       {:else}
         {cards > 0 ? `On to the ${cards === 1 ? "card" : "cards"}` : "Back to kept words"}
       {/if}
-      <Keycap class="border-primary-foreground/40 text-primary-foreground ms-1">Enter</Keycap>
+      <Keycap class="border-primary-foreground/40 text-primary-foreground ms-1 touch:hidden">Enter</Keycap>
     </Button>
   </div>
   {#if sort.error !== undefined}
@@ -72,6 +72,6 @@
     <button type="button" class="cursor-pointer underline underline-offset-3" onclick={sort.close}>
       Back to kept words
     </button>
-    <Keycap>Esc</Keycap>
+    <Keycap class="touch:hidden">Esc</Keycap>
   </div>
 </div>

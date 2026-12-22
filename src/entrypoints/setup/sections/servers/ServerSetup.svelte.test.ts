@@ -1,0 +1,123 @@
+import { okAsync } from "neverthrow"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { HandshakeOk } from "$lib/dict"
+import { getServers, removeServer, saveCheckedServer, setServerContext, type BoundServer } from "$lib/storage"
+import { ServerSetup } from "./ServerSetup.svelte"
+
+vi.mock("$lib/storage/lock", () => ({ updateServers: <T>(update: () => Promise<T>) => update() }))
+vi.mock("$lib/dict", async (original) => ({
+  ...(await original<typeof import("$lib/dict")>()),
+  refreshLabels: () => okAsync(undefined),
+}))
+
+const URL_A = "https://a.example"
+let stored: Record<string, unknown> = {}
+
+beforeEach(() => {
+  stored = {}
+  vi.stubGlobal("browser", {
+    storage: {
+      local: {
+        get: (key: string) => Promise.resolve({ [key]: stored[key] }),
+        set: (values: Record<string, unknown>) => {
+          stored = { ...stored, ...values }
+          return Promise.resolve()
+        },
+      },
+    },
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+/** A server with policies, which answers German. */
+const handshake = (features: Array<string>, key: string) =>
+  ({
+    url: URL_A,
+    key,
+    meta: {
+      name: "A",
+      languages: ["de_en"],
+      verification_urls: [],
+      features,
+      legal: { privacy_link: "p", privacy_hash: "p", tos_link: "t", tos_hash: "t" },
+    },
+  }) as unknown as HandshakeOk
+
+const review = async (features: Array<string>, key = "key"): Promise<ServerSetup> => {
+  const setup = new ServerSetup()
+  await setup.load()
+  setup.openAdd()
+  setup.acceptDraft(handshake(features, key))
+  setup.selected = { de_en: true }
+  setup.privacyUnderstood = true
+  return setup
+}
+
+const saved = async (): Promise<BoundServer | undefined> => (await getServers())[URL_A]
+
+describe("ServerSetup, on which sites a server gets sentences from", () => {
+  it("asks when adding a server that takes them, and not when editing it", async () => {
+    const adding = await review(["context"])
+    expect([adding.asksContext, adding.context]).toEqual([true, "unblocked"])
+    await adding.save()
+    expect((await review(["context"])).asksContext).toBe(false)
+  })
+
+  it("sends none to a server that starts taking them after it was added", async () => {
+    const adding = await review([])
+    expect(adding.asksContext).toBe(false)
+    await adding.save()
+    await saveCheckedServer({ url: URL_A, key: "key" }, (current) => ({
+      server: { ...current, features: ["context"] },
+    }))
+    expect((await saved())?.context).toBe("none")
+  })
+
+  it("keeps a choice made in another tab while the edit was open", async () => {
+    await (await review(["context"])).save()
+    const editing = await review(["context"])
+    await setServerContext({ url: URL_A, key: "key" }, "none")
+    await editing.save()
+    expect((await saved())?.context).toBe("none")
+  })
+
+  it("keeps the choice when the server was removed while the edit was open", async () => {
+    await (await review(["context"])).save()
+    await setServerContext({ url: URL_A, key: "key" }, "none")
+    const editing = await review(["context"])
+    // Without a `load`, as the save can come before the page hears of it.
+    await removeServer(URL_A)
+    await editing.save()
+    expect((await saved())?.context).toBe("none")
+  })
+
+  it("keeps the last choice when it was changed and the server removed while the edit was open", async () => {
+    await (await review(["context"])).save()
+    const editing = await review(["context"])
+    await setServerContext({ url: URL_A, key: "key" }, "none")
+    await editing.load()
+    await removeServer(URL_A)
+    await editing.load()
+    await editing.save()
+    expect((await saved())?.context).toBe("none")
+  })
+
+  it("asks again for another key at the same address, and saves the choice shown", async () => {
+    await (await review(["context"])).save()
+    await setServerContext({ url: URL_A, key: "key" }, "none")
+    const replacing = await review(["context"], "new")
+    expect([replacing.asksContext, replacing.context]).toEqual([true, "none"])
+    await setServerContext({ url: URL_A, key: "key" }, "all")
+    await replacing.save()
+    expect(await saved()).toMatchObject({ key: "new", context: "none" })
+  })
+
+  it("sends none to another key that does not take them yet", async () => {
+    await (await review(["context"])).save()
+    await (await review([], "new")).save()
+    expect(await saved()).toMatchObject({ key: "new", context: "none" })
+  })
+})

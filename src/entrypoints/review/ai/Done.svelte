@@ -15,6 +15,6 @@
   </h1>
   <Button size="lg" class="h-11 text-base" onclick={sort.close}>
     Back to kept words
-    <Keycap class="border-primary-foreground/40 text-primary-foreground ms-1">Enter</Keycap>
+    <Keycap class="border-primary-foreground/40 text-primary-foreground ms-1 touch:hidden">Enter</Keycap>
   </Button>
 </div>

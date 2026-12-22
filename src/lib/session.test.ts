@@ -19,6 +19,27 @@ const miss = (tried: Array<string>): LookupReply => ({
 beforeEach(() => vi.mocked(requestLookup).mockReset())
 
 describe("createSession", () => {
+  it("asks only the language picked for a word, and lets later words look past it", async () => {
+    const session = createSession()
+    vi.mocked(requestLookup).mockResolvedValue(miss(["fr_en https://a.example"]))
+    session.pin("fr_en")
+    await session.search("vino", null, "fr_en", undefined, "en")
+    expect(vi.mocked(requestLookup).mock.lastCall?.[1]).toEqual({
+      pinned: "fr_en",
+      detected: [],
+      lastWorked: undefined,
+    })
+    // The same word again is a new question, now that others may answer it.
+    await session.search("vino", null, undefined, undefined, "en")
+    expect(vi.mocked(requestLookup).mock.lastCall?.[1]).toEqual({
+      pinned: "fr_en",
+      remembered: true,
+      detected: ["en"],
+      lastWorked: undefined,
+    })
+    expect(requestLookup).toHaveBeenCalledTimes(2)
+  })
+
   it("keeps a miss, but not one where every server was paused", async () => {
     const session = createSession()
     vi.mocked(requestLookup).mockResolvedValue(miss([]))

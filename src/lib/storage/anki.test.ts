@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_ANKI_URL } from "../anki/connect"
-import { getAnkiTarget, setAnkiKey, setAnkiUrl } from "./anki"
+import {
+  deckFor,
+  getAnkiDecks,
+  getAnkiTarget,
+  removeAnkiDeck,
+  setAnkiDeck,
+  setAnkiKey,
+  setAnkiUrl,
+} from "./anki"
 
 let stored: Record<string, unknown> = {}
 
@@ -9,8 +17,8 @@ beforeEach(() => {
   vi.stubGlobal("browser", {
     storage: {
       local: {
-        get: (keys: Array<string>) =>
-          Promise.resolve(Object.fromEntries(keys.map((key) => [key, stored[key]]))),
+        get: (keys: string | Array<string>) =>
+          Promise.resolve(Object.fromEntries([keys].flat().map((key) => [key, stored[key]]))),
         set: (values: Record<string, unknown>) => {
           stored = { ...stored, ...values }
           return Promise.resolve()
@@ -54,5 +62,16 @@ describe("getAnkiTarget", () => {
     expect((await getAnkiTarget()).key).toBe("secret")
     stored = { ankiKey: "secret", ankiUrl: "http://192.168.1.20:8765" }
     expect((await getAnkiTarget()).key).toBeUndefined()
+  })
+})
+
+describe("removeAnkiDeck", () => {
+  it("puts one language back on its default deck", async () => {
+    await setAnkiDeck("de", "Reading")
+    await setAnkiDeck("fr", "French")
+    await removeAnkiDeck("de")
+    const decks = await getAnkiDecks()
+    expect(decks).toEqual({ fr: "French" })
+    expect(deckFor(decks, "de")).toBe("DaDict::German")
   })
 })

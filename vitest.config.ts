@@ -3,6 +3,9 @@ import { svelte } from "@sveltejs/vite-plugin-svelte"
 import { playwright } from "@vitest/browser-playwright"
 import { defineConfig } from "vitest/config"
 
+// Language names come in the runtime's language, which the tests expect to be English.
+process.env.LC_ALL = "en_US.UTF-8"
+
 export default defineConfig({
   // For Svelte components the code under test draws, like icons.
   plugins: [svelte()],

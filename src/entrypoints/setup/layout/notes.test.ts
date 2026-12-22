@@ -23,7 +23,7 @@ describe("serversNote", () => {
 describe("blockedNote", () => {
   it("counts blocked sites, and says nothing without any", () => {
     expect(blockedNote(0)).toBeUndefined()
-    expect(blockedNote(1)).toEqual({ text: "1 site" })
-    expect(blockedNote(3)?.text).toBe("3 sites")
+    expect(blockedNote(1)).toEqual({ text: "1 blocked site" })
+    expect(blockedNote(3)?.text).toBe("3 blocked sites")
   })
 })

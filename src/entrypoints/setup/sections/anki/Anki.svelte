@@ -9,7 +9,6 @@
   import { Input } from "$lib/components/ui/input"
   import { Label } from "$lib/components/ui/label"
   import { Switch } from "$lib/components/ui/switch"
-  import { languageName } from "$lib/languages"
   import {
     AI_KEYS,
     ANKI_KEYS,
@@ -19,7 +18,6 @@
     getAiPromptWords,
     setAiAskReport,
     setAiPromptWords,
-    deckFor,
     isSeedKey,
     getAnkiDecks,
     getAnkiEnabled,
@@ -28,7 +26,6 @@
     getLanguageOrder,
     getServerByLang,
     routesOf,
-    setAnkiDeck,
     setAnkiEnabled,
     setAnkiUrl,
     type AnkiDecks,
@@ -39,7 +36,7 @@
   import { ankiErrorText, DEFAULT_ANKI_URL } from "$lib/anki/connect"
   import { ankiAddress, isPlainRemote } from "./address"
   import { AnkiConnection } from "./connection.svelte"
-  import DeckPicker from "./DeckPicker.svelte"
+  import DeckList from "./DeckList.svelte"
   import { sourceLanguages } from "$lib/languages"
 
   const connection = new AnkiConnection()
@@ -270,26 +267,11 @@
 
   {#if enabled}
     <div class="flex flex-col gap-2">
-      <h2 class="text-muted-foreground text-sm font-medium">Languages</h2>
+      <h2 class="text-muted-foreground text-sm font-medium">Decks</h2>
       {#if languages.length === 0}
         <p class="text-muted-foreground text-sm">Add a dictionary server to pick decks for its languages.</p>
       {:else}
-        <ul class="flex flex-col divide-y rounded-lg border">
-          {#each languages as language (language)}
-            {@const name = languageName(language)}
-            <li
-              class="grid items-center gap-x-4 gap-y-2 px-4 py-3 @min-[32rem]:grid-cols-[8rem_minmax(0,1fr)]"
-            >
-              <span class="text-sm font-medium">{name}</span>
-              <DeckPicker
-                {decks}
-                deck={deckFor(chosen, language)}
-                label="Deck for {name}"
-                pick={(deck) => void setAnkiDeck(language, deck)}
-              />
-            </li>
-          {/each}
-        </ul>
+        <DeckList {languages} {chosen} {decks} />
       {/if}
     </div>
     <div class="flex flex-col gap-2">

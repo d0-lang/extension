@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount, type Component } from "svelte"
-  import BanIcon from "@lucide/svelte/icons/ban"
   import BugIcon from "@lucide/svelte/icons/bug"
   import CaptionsIcon from "@lucide/svelte/icons/captions"
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right"
@@ -9,6 +8,7 @@
   import PlugIcon from "@lucide/svelte/icons/plug"
   import ServerIcon from "@lucide/svelte/icons/server"
   import SparklesIcon from "@lucide/svelte/icons/sparkles"
+  import TextQuoteIcon from "@lucide/svelte/icons/text-quote"
   import Deck from "$lib/components/Deck.svelte"
   import { reportPagePath } from "$lib/report-page"
   import { cn } from "$lib/utils"
@@ -36,7 +36,7 @@
     start: SparklesIcon,
     servers: ServerIcon,
     integrations: PlugIcon,
-    sites: BanIcon,
+    sentences: TextQuoteIcon,
     appearance: PaletteIcon,
     subtitles: CaptionsIcon,
     hotkeys: KeyboardIcon,
@@ -52,7 +52,7 @@
     summary.loaded
       ? {
           servers: serversNote(summary.servers, summary.issues),
-          sites: blockedNote(summary.blocked),
+          sentences: blockedNote(summary.blocked),
           start: start === undefined ? undefined : startNote(start.done, start.total),
         }
       : {},

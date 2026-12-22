@@ -287,7 +287,11 @@
                 </div>
               {/if}
               {#if row.context !== undefined}
-                <p class="text-muted-foreground text-sm">{contextText[row.context]}</p>
+                <p class="text-muted-foreground text-sm">
+                  <a href="#sentences" class="hover:text-foreground underline-offset-3 hover:underline"
+                    >{contextText[row.context]}</a
+                  >
+                </p>
               {/if}
               {#if row.sources.length > 0}
                 <div class="text-sm">

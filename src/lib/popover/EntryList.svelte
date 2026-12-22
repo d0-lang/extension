@@ -14,6 +14,7 @@
   import SenseExamples from "./SenseExamples.svelte"
   import { isUserKeep } from "./keyboard"
   import { explanationOf, posName } from "./labels"
+  import SourcesButton from "./SourcesButton.svelte"
   import Stressed from "./Stressed.svelte"
 
   let {
@@ -25,7 +26,7 @@
     showLabels,
     audio,
     follow,
-    reserveEnd = false,
+    sources,
     whole = 0,
     keep,
   }: {
@@ -40,8 +41,8 @@
     showLabels: boolean
     audio: AudioPlayer
     follow: (target: string, language: string | undefined) => void
-    /** Keeps the end of the last sense free, for the Sources link to sit beside it. */
-    reserveEnd?: boolean
+    /** Opens the sources, from a link at the end of the last sense. */
+    sources?: () => void
     /** How many entries, from the top, are the whole word's own. A bar beside them sets them apart from a part's entries. */
     whole?: number
     /** Keeping entries for Anki, while it is on. `toggle` gets the entries shown and the index of the one pressed. */
@@ -169,12 +170,12 @@
     <ol class={["flex list-decimal flex-col gap-1", entry.senses.length < 10 ? "ps-5" : "ps-7"]} dir="auto">
       {#each entry.senses as sense, senseIndex (senseIndex)}
         {@const linked = linkSense(sense.glosses.join("; "), sense.see ?? [])}
-        <li
-          class={[
-            "wrap-anywhere",
-            reserveEnd && index === entries.length - 1 && senseIndex === entry.senses.length - 1 && "pr-16",
-          ]}
-        >
+        {@const end =
+          sources !== undefined && index === entries.length - 1 && senseIndex === entry.senses.length - 1
+            ? sourcesLink
+            : undefined}
+        <!-- Clears the Sources link floating in it, as a list item cannot be a flow root and keep its number. -->
+        <li class="wrap-anywhere after:clear-both after:block">
           {#each linked.parts as part, partIndex (partIndex)}{#if part.target === undefined}{part.text}{:else}{@render seeLink(
                 part.text,
                 part.target,
@@ -183,13 +184,24 @@
               0
                 ? ", "
                 : ""}{@render seeLink(target, target, language)}{/each}{/if}
-          {#if sense.examples !== undefined}
-            <SenseExamples examples={sense.examples} />
+          {#if sense.examples !== undefined && sense.examples.length > 0}
+            <SenseExamples examples={sense.examples} {end} />
+          {:else}
+            {@render end?.()}
           {/if}
         </li>
       {/each}
     </ol>
+    {#if entry.senses.length === 0 && index === entries.length - 1}
+      <div class="flow-root">{@render sourcesLink()}</div>
+    {/if}
   </section>
+{/snippet}
+
+{#snippet sourcesLink()}
+  {#if sources !== undefined}
+    <SourcesButton open={sources} />
+  {/if}
 {/snippet}
 
 {#snippet seeLink(text: string, target: string, language: string | undefined)}

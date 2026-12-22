@@ -100,7 +100,7 @@
     {
       value: "unblocked",
       label: "From all sites except blocked ones",
-      hint: "Blocked sites have their own section in settings.",
+      hint: "Blocked sites are under Sentences in settings.",
     },
     { value: "none", label: "Never" },
   ] satisfies Array<{ value: ContextSending; label: string; hint?: string }>
@@ -310,7 +310,7 @@
         </div>
       {/if}
 
-      {#if takesContext}
+      {#if setup.asksContext}
         <div class="flex flex-col gap-2">
           <div class="flex flex-col gap-1">
             <p class="font-medium" id="context-label">Sentences</p>

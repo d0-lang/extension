@@ -23,6 +23,8 @@
   --scrollbar: oklch(0.145 0 0 / 25%);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
+  /* The outline of a checkbox or radio button, which has nothing else to show it. The same in both themes. */
+  --control: oklch(0.6 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.785 0.115 274.713);
   --chart-2: oklch(0.585 0.233 277.117);
@@ -81,6 +83,9 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* A phone or tablet, where keys are not at hand. */
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+
 @theme inline {
   --font-sans: "Geist Variable", sans-serif;
   --font-heading: "Geist Variable", sans-serif;
@@ -100,6 +105,7 @@
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-control: var(--control);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);

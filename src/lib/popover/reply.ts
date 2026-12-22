@@ -9,6 +9,7 @@ import {
 import type { DictError } from "$lib/dict/errors"
 import type { LookupEntry, LookupSegment } from "$lib/dict/types"
 import type { BoundRoute } from "$lib/dict/lookup"
+import { languageName, sourceOf } from "$lib/languages"
 import { answeredRoute, type LookupReply } from "$lib/messages"
 import { routeKey } from "$lib/storage/routes"
 
@@ -108,6 +109,24 @@ export const shownSplit = (
   const start = offsetIn?.(whole) ?? whole.indexOf(word)
   const texts = parts.map(({ text }) => text)
   return { ...shown, clicked: partsCovering(texts, start, start + word.length) }
+}
+
+/**
+ * What a miss for `word` says. `asked` are the routes it was looked up in. When they share a language it is named, with
+ * their names in the footer when `bound` has others for it.
+ */
+export const missText = (
+  word: string,
+  asked: ReadonlyArray<BoundRoute>,
+  bound: ReadonlyArray<BoundRoute>,
+): string => {
+  const [source, ...others] = new Set(asked.map(({ lang }) => sourceOf(lang)))
+  if (source === undefined || others.length > 0) {
+    return `No entries for ${word}.`
+  }
+  const all = bound.filter(({ lang }) => sourceOf(lang) === source).length <= asked.length
+  const names = asked.map(({ name }) => name).join(", ")
+  return `No ${languageName(source)} entry for ${word}${all ? "" : ` in ${names}`}.`
 }
 
 /**

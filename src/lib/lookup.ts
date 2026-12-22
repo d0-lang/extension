@@ -83,17 +83,21 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
         search:
           word === "" || word.length > MAX_WORD_CHARS
             ? undefined
-            : (language?: string, target: string = word) =>
-                // The sentence is around `word`, not around a followed link.
-                session.search(
+            : (language?: string, target: string = word) => {
+                if (language !== undefined) {
+                  session.pin(language)
+                }
+                return session.search(
                   target,
                   element,
-                  session.pin(language),
+                  language,
+                  // The sentence is around `word`, not around a followed link.
                   target === word && context !== undefined
                     ? { text: context.text, at: context.at }
                     : undefined,
                   known,
-                ),
+                )
+              },
         follow: (target: string, language: string | undefined) =>
           session.search(target, element, language, undefined, known),
         shown: sendShownLookup,

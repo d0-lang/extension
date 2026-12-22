@@ -2,6 +2,7 @@
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right"
   import type { Attachment } from "svelte/attachments"
   import type { LegalDocument } from "$lib/dict/legal"
+  import { fadeMore } from "./fade"
   import { acceptLegal, openServers, type LegalReview } from "$lib/messages"
 
   /**
@@ -47,6 +48,7 @@
 <div class="flex min-h-0 flex-col" role="alert">
   <div
     {@attach scroller}
+    {@attach fadeMore}
     data-popover-scroll
     class="flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain px-2.5 pt-2 pb-1 wrap-anywhere"
   >

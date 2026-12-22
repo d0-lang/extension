@@ -23,6 +23,8 @@ export type BoundServer = {
   features?: Array<string>
   /** Whose sentences it gets, if it lists the `context` feature. Missing on records stored before it was asked. */
   context?: ContextSending
+  /** Set while it does not list `context` but did before, so `context` counts again once it does. */
+  tookContext?: boolean
   /**
    * The policies the user last accepted. `null` is a server without them, accepted for testing.
    * Missing on records stored before policies were read.
@@ -54,6 +56,14 @@ export type ContextSending = "all" | "unblocked" | "none"
 
 /** What a server was set to, with the default for servers bound before it was asked. */
 export const contextSending = (server: BoundServer): ContextSending => server.context ?? "unblocked"
+
+/** The servers in `servers` that take sentences and answer a language now, so their choice decides what is sent. */
+export const sentenceServers = (servers: Servers, serverByLang: ServerByLang): Array<BoundServer> =>
+  Object.values(servers).filter(
+    ({ url, features, languages }) =>
+      features?.includes("context") === true &&
+      pairsOn(serverByLang, url).some((lang) => languages.includes(lang)),
+  )
 
 /** The bound server URLs for each language pair, in the order they were added. */
 export type ServerByLang = Record<LanguagePair, Array<string>>
@@ -113,6 +123,25 @@ export const setServerIssue = (url: string, issue: ServerIssue): ResultAsync<voi
     updateServers(async () => {
       const serverIssues = await getServerIssues()
       await browser.storage.local.set({ serverIssues: { ...serverIssues, [url]: issue } })
+    }),
+    toError,
+  )
+
+/**
+ * Sets which sites a server gets sentences from. A server removed meanwhile, or bound again with another key, is left
+ * alone.
+ */
+export const setServerContext = (
+  { url, key }: Pick<BoundServer, "url" | "key">,
+  context: ContextSending,
+): ResultAsync<void, Error> =>
+  ResultAsync.fromPromise(
+    updateServers(async () => {
+      const servers = await getServers()
+      const server = servers[url]
+      if (server?.key === key) {
+        await browser.storage.local.set({ servers: { ...servers, [url]: { ...server, context } } })
+      }
     }),
     toError,
   )
@@ -210,12 +239,14 @@ const placed = (
   return renamed.includes(server) ? renamed : [...renamed, server]
 }
 
+const takesContext = (server: BoundServer): boolean => server.features?.includes("context") === true
+
 /** Writes `server` as `bindServer` describes, with `issue` as its issue if set. Only inside `updateServers`. */
 const writeServer = async (
   server: BoundServer,
   selectedLanguages: Array<LanguagePair>,
   movedFrom: string | undefined,
-  issue: ServerIssue | undefined = undefined,
+  { issue, keepsContext = false }: { issue?: ServerIssue | undefined; keepsContext?: boolean } = {},
 ): Promise<void> => {
   const [servers, serverByLang, serverIssues, serverLabels, chipNames, order] = await Promise.all([
     getServers(),
@@ -236,7 +267,19 @@ const writeServer = async (
     ),
   )
 
-  const nextServers = { ...servers, [server.url]: server }
+  const stored = [servers[server.url], servers[movedFrom ?? ""]].find((one) => one?.key === server.key)
+  const context = keepsContext ? (stored?.context ?? server.context) : server.context
+  const tookContext =
+    !takesContext(server) && stored !== undefined && (takesContext(stored) || stored.tookContext === true)
+  const { tookContext: _before, ...record } = server
+  const nextServers = {
+    ...servers,
+    [server.url]: {
+      ...record,
+      ...(context === undefined ? {} : { context }),
+      ...(tookContext ? { tookContext } : {}),
+    },
+  }
   if (movedFrom !== undefined) {
     delete nextServers[movedFrom]
   }
@@ -271,6 +314,7 @@ const writeServer = async (
 /**
  * Make `selectedLanguages` the only languages mapped to `server`, next to any other servers they are on, and clear its
  * issue. Footer names of the languages it no longer has go.
+ * With `keepsContext`, the choice stored now wins over the one in `server`, unless it was made for another key.
  * `movedFrom` is replaced by `server` in the languages, their order and their names, and its record, issue and label
  * explanations go.
  */
@@ -278,16 +322,29 @@ export const bindServer = (
   server: BoundServer,
   selectedLanguages: Array<LanguagePair>,
   movedFrom: string | undefined = undefined,
+  keepsContext = false,
 ): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
-    updateServers(() => writeServer(server, selectedLanguages, movedFrom)),
+    updateServers(() => writeServer(server, selectedLanguages, movedFrom, { keepsContext })),
     toError,
   )
 
 /**
+ * The choice for `next`, going by the one the user made for `bound`. A server that takes sentences for the first time was
+ * never asked about, so it gets none until the user turns them on. One bound before features were stored keeps the
+ * default.
+ */
+const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined =>
+  bound.features !== undefined && !takesContext(bound) && bound.tookContext !== true && takesContext(next)
+    ? "none"
+    : bound.context
+
+/**
  * Save what a check of `checked` found. `update` gets the record as it is now, since the user can accept policies or
  * change settings while the check waits for the server, and returns the new one, with the issue to pause it for if any.
- * Its languages stay the ones mapped now, and a changed URL is a move.
+ * Its languages and its sentence choice stay the ones stored now, and a changed URL is a move. When the user has bound
+ * the new URL too, `update` runs again on the record there, so the choice and the policies accepted there win, and its
+ * languages stay as well.
  * Resolves to whether it saved: a server removed meanwhile, or bound again with another key, is left alone.
  */
 export const saveCheckedServer = (
@@ -296,13 +353,25 @@ export const saveCheckedServer = (
 ): ResultAsync<boolean, Error> =>
   ResultAsync.fromPromise(
     updateServers(async () => {
-      const [current, serverByLang] = await Promise.all([getStoredServer(checked.url), getServerByLang()])
+      const [servers, serverByLang] = await Promise.all([getServers(), getServerByLang()])
+      const current = servers[checked.url]
       if (current === undefined || current.key !== checked.key) {
         return false
       }
-      const { server, issue } = update(current)
-      const movedFrom = server.url === checked.url ? undefined : checked.url
-      await writeServer(server, pairsOn(serverByLang, checked.url), movedFrom, issue)
+      const found = update(current)
+      const movedFrom = found.server.url === checked.url ? undefined : checked.url
+      const there = movedFrom === undefined ? undefined : servers[found.server.url]
+      const bound =
+        there?.key === checked.key
+          ? { ...current, ...there, tookContext: there.tookContext === true }
+          : current
+      const { server, issue } = bound === current ? found : update(bound)
+      await writeServer(
+        { ...server, context: checkedContext(bound, server) },
+        [...new Set([checked.url, bound.url].flatMap((url) => pairsOn(serverByLang, url)))],
+        movedFrom,
+        { issue },
+      )
       return true
     }),
     toError,

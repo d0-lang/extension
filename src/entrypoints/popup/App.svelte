@@ -10,6 +10,8 @@
   import { Switch } from "$lib/components/ui/switch"
   import { getAnkiEnabled, getLookupEnabled, getSeeds, getServerIssues, setLookupEnabled } from "$lib/storage"
   import { reportPagePath } from "$lib/report-page"
+  import { readSite, type SiteSwitches as SiteState } from "./site"
+  import SiteSwitches from "./SiteSwitches.svelte"
   import SleepyLogo from "./SleepyLogo.svelte"
 
   let lookupEnabled = $state(false)
@@ -18,14 +20,19 @@
   let issueCount = $state(0)
   /** Words kept for Anki, while Anki is on. */
   let keptCount = $state(0)
+  /** What can be switched for the site in the current tab, if anything. */
+  let site = $state.raw<SiteState>()
+
+  const currentTab = async () => (await browser.tabs.query({ active: true, currentWindow: true }))[0]
 
   onMount(async () => {
     // Each read counts on its own, and a failed one still shows the popup, so Settings and the rest stay reachable.
-    const [enabled, issues, ankiEnabled, seeds] = await Promise.allSettled([
+    const [enabled, issues, ankiEnabled, seeds, siteState] = await Promise.allSettled([
       getLookupEnabled(),
       getServerIssues(),
       getAnkiEnabled(),
       getSeeds(),
+      currentTab().then((tab) => readSite(tab?.url)),
     ])
     if (enabled.status === "fulfilled") {
       lookupEnabled = enabled.value
@@ -35,6 +42,9 @@
     }
     if (ankiEnabled.status === "fulfilled" && ankiEnabled.value && seeds.status === "fulfilled") {
       keptCount = seeds.value.length
+    }
+    if (siteState.status === "fulfilled") {
+      site = siteState.value
     }
     loaded = true
   })
@@ -61,7 +71,7 @@
 
   // Next to the tab it reports on, so the popup keeps its size.
   const openReport = async () => {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
+    const tab = await currentTab()
     await browser.tabs.create({
       url: browser.runtime.getURL(reportPagePath(tab?.id)),
       ...(tab === undefined ? {} : { index: tab.index + 1 }),
@@ -126,4 +136,7 @@
       </Button>
     </div>
   </div>
+  {#if site !== undefined}
+    <SiteSwitches {site} disabled={!lookupEnabled} />
+  {/if}
 </main>

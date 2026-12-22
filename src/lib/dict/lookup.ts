@@ -175,12 +175,12 @@ export type LookupPlan = {
   targets: Array<Target>
 }
 
-/** Ranks the bound routes by `hints`, without the ones whose server has an issue the user has not resolved. */
-export const planLookup = (hints: LookupHints): ResultAsync<LookupPlan, DictError> =>
+/** Ranks the bound routes for `word` by `hints`, without the ones whose server has an issue the user has not resolved. */
+export const planLookup = (word: string, hints: LookupHints): ResultAsync<LookupPlan, DictError> =>
   loadTargets().map(({ targets, paused }) => ({
     languages: targets.map(boundRoute),
     paused,
-    targets: rankOpenRoutes(targets, paused, hints),
+    targets: rankOpenRoutes(word, targets, paused, hints),
   }))
 
 /**

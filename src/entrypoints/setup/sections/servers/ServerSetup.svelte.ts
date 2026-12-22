@@ -31,8 +31,11 @@ export class ServerSetup {
   dialogState = $state<DialogState>("closed")
   draft = $state.raw<HandshakeOk | null>(null)
   selected = $state<Record<string, boolean>>({})
-  /** Asked only when the draft lists the `context` feature. */
   context = $state<ContextSending>("unblocked")
+  /** Whether the review asks for `context`. Once it was asked for this key, it is changed under Sentences. */
+  asksContext = $state(false)
+  /** Set when the draft's server is bound and its choice stays, which another tab may have changed by the save. */
+  #keepsContext = false
   genericError = $state("")
   removeTarget = $state.raw<ServerRow | null>(null)
   removing = $state(false)
@@ -127,6 +130,11 @@ export class ServerSetup {
     ])
     this.servers = servers
     this.serverByLang = nextServerByLang
+    const edited = servers[this.draft?.url ?? ""] ?? servers[this.draft?.movedFrom ?? ""]
+    if (this.#keepsContext && edited !== undefined && edited.key === this.draft?.key) {
+      // Another tab can change the choice and then remove the server, and the save has to bring back the last one.
+      this.context = contextSending(edited)
+    }
     this.rows = Object.values(servers).map((server) => {
       const languages = pairsOn(nextServerByLang, server.url)
       return {
@@ -221,10 +229,17 @@ export class ServerSetup {
     this.draft = result
     this.privacyUnderstood = false
     const bound = this.servers[result.url] ?? this.servers[result.movedFrom ?? ""]
-    this.context = bound === undefined ? "unblocked" : contextSending(bound)
+    const takesContext = result.meta.features.includes("context")
+    const sameKey = bound?.key === result.key
+    // One that does not take sentences yet is not asked about, so it gets none if it starts to.
+    this.context =
+      !takesContext && !sameKey ? "none" : bound === undefined ? "unblocked" : contextSending(bound)
     this.accepted = bound?.legal
     // A testing server the user already accepted does not warn again.
-    if (result.meta.legal === undefined && bound?.legal !== null) {
+    const warns = result.meta.legal === undefined && bound?.legal !== null
+    this.asksContext = takesContext && (warns || !sameKey || bound?.features?.includes("context") !== true)
+    this.#keepsContext = sameKey && !warns && !this.asksContext
+    if (warns) {
       this.legalLock.start()
       // Without policies, sentences go only once the user turns them on in this warning.
       this.context = "none"
@@ -276,6 +291,7 @@ export class ServerSetup {
       },
       this.selectedLanguages,
       this.draft.movedFrom,
+      this.#keepsContext,
     ).andThen(() =>
       ResultAsync.fromPromise(this.load(), (cause) =>
         cause instanceof Error ? cause : new Error(String(cause)),

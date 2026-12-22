@@ -37,7 +37,7 @@ afterEach(() => {
 })
 
 const search = (hasReview: (url: string) => Promise<boolean>, hints: Partial<LookupHints> = {}) =>
-  planLookup({ pinned: undefined, detected: [], lastWorked: undefined, ...hints }).andThen((plan) =>
+  planLookup("Haus", { pinned: undefined, detected: [], lastWorked: undefined, ...hints }).andThen((plan) =>
     lookupWord("Haus", plan, undefined, false, hasReview),
   )
 

@@ -36,8 +36,8 @@ To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, F
 
 DaDict sends what you look up only to the servers you add.
 
-- **What is sent:** the looked up word and its language. A server that supports it can also get the sentence the word is in. You choose this for each server when you add it: from all sites, from all sites except blocked ones, or never.
-- **Blocked sites:** sites like mail or documents can be listed in Settings. Their sentences only go to servers set to get sentences from all sites.
+- **What is sent:** the looked up word and its language. A server that supports it can also get the sentence the word is in. You choose this for each server when you add it, and can change it under **Sentences** in Settings: from all sites, from all sites except blocked ones, or never.
+- **Blocked sites:** sites like mail or documents can be listed in Settings, or switched off from the popup while you are on them. Their sentences only go to servers set to get sentences from all sites.
 - **On YouTube**, DaDict reads the caption track the player downloads, to show it with clickable words. Tracks stay in the tab's memory and are never stored or sent anywhere. A lookup sends the word and, if you allow sentences for that server, the subtitle it is in, the same as a sentence on any page. DaDict makes no requests to YouTube itself.
 - **On other sites**, DaDict reads the subtitle tracks the page's video already has, in the same way.
 - **On the ARD Mediathek, tagesschau.de, ZDF, Arte, RTVE Play and DW Learn German**, when the player downloads a subtitle file, DaDict downloads it once more, from the same address. RTVE's player gets its subtitles in pieces, so there DaDict asks `api.rtve.es`, RTVE's own service, for the video's list of subtitle files, and downloads the whole file from the `rtve.es` address the list gives. DaDict keeps the subtitles in the tab's memory and never sends the file anywhere. A lookup sends the word and, if you allow sentences for that server, the subtitle it is in, as on YouTube. The browser may cache the downloads, as it does what the page itself loads.

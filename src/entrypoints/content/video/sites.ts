@@ -1,5 +1,6 @@
 /** Sites whose players draw the video's own track themselves, where the extension's subtitles stand in for theirs. */
 import type { SubtitleSite } from "$lib/storage"
+import { SUBTITLE_HOSTS } from "$lib/subtitle-sites"
 import type { Host } from "$lib/subtitles/host"
 import { VIDEO_HOST } from "./player"
 
@@ -18,8 +19,7 @@ export type TrackSite = {
  */
 const NHK: TrackSite = {
   id: "nhk",
-  // NHK ONE is at web.nhk, NHK+ was at plus.nhk.jp, and NHK's older pages are at nhk.or.jp.
-  hosts: /(?:^|\.)(?:web\.nhk|nhk\.jp|nhk\.or\.jp)$/u,
+  hosts: SUBTITLE_HOSTS.nhk,
   host: { ...VIDEO_HOST, ownSubtitles: "div:has(> .tvplus-player__correction-container)" },
 }
 
