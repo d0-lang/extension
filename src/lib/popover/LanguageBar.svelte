@@ -190,10 +190,11 @@
         type="button"
         data-code={key}
         class={[
-          "relative h-6 min-w-8 shrink-0 cursor-pointer rounded-md border px-2 text-xs font-medium",
+          "relative h-6 min-w-8 shrink-0 cursor-pointer rounded-md px-2.25 text-xs font-medium",
+          // Drawn over the button like the highlight, as a border of its own is rounded and leaves the two unequal.
           active
-            ? "text-foreground border-transparent"
-            : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            ? "text-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground before:absolute before:inset-0 before:border-border before:rounded-md before:border",
         ]}
         aria-pressed={active}
         title="Use {pairName(
@@ -205,7 +206,7 @@
           <!-- Behind every button, so it glides under their names. -->
           <span
             {@attach glide}
-            class="bg-muted border-foreground/25 absolute -inset-y-px -left-px -z-10 w-[calc(100%+2px)] rounded-md border"
+            class="bg-muted border-foreground/25 absolute inset-y-0 left-0 -z-10 w-full rounded-md border"
             aria-hidden="true"
           ></span>
         {/if}
