@@ -1,4 +1,4 @@
-import { ResultAsync, err, ok, safeTry } from "neverthrow"
+import { ResultAsync, err, errAsync, ok, safeTry } from "neverthrow"
 import { chipNames } from "../languages"
 import {
   contextSending,
@@ -19,7 +19,7 @@ import {
 import { lookup, type LookupContext } from "./api"
 import { fromUnknown, noServerError, type DictError } from "./errors"
 import { legalHeader } from "./legal"
-import { rankRoutes, type LookupHints } from "./rank"
+import { rankOpenRoutes, type LookupHints } from "./rank"
 import type { LookupResult } from "./schemas"
 
 /** A dead server must not hold up the languages after it. */
@@ -149,6 +149,15 @@ const tryTargets = (
     )
   })
 
+/** A target without what only the lookup needs, as replies carry it. */
+const boundRoute = ({ lang, url, key, name, serverName }: Target): BoundRoute => ({
+  lang,
+  url,
+  key,
+  name,
+  serverName,
+})
+
 /**
  * Routes a lookup can ask now as `languages`, and the `paused` ones it skips until the user resolves their server's
  * issue. Both in the user's order.
@@ -156,29 +165,36 @@ const tryTargets = (
 export const boundLanguages = (): ResultAsync<
   { languages: Array<BoundRoute>; paused: Array<BoundRoute> },
   DictError
-> =>
+> => loadTargets().map(({ targets, paused }) => ({ languages: targets.map(boundRoute), paused }))
+
+/** The routes of one lookup, read once, so what a reply says of them is what the lookup went by. */
+export type LookupPlan = {
+  languages: Array<BoundRoute>
+  paused: Array<BoundRoute>
+  /** The ones to ask, in order. */
+  targets: Array<Target>
+}
+
+/** Ranks the bound routes by `hints`, without the ones whose server has an issue the user has not resolved. */
+export const planLookup = (hints: LookupHints): ResultAsync<LookupPlan, DictError> =>
   loadTargets().map(({ targets, paused }) => ({
-    languages: targets.map(({ lang, url, key, name, serverName }) => ({ lang, url, key, name, serverName })),
+    languages: targets.map(boundRoute),
     paused,
+    targets: rankOpenRoutes(targets, paused, hints),
   }))
 
 /**
- * Look `word` up in the bound routes `hints` rank first, stopping at the first hit.
+ * Look `word` up in the plan's targets, stopping at the first hit.
  * `context` only goes to servers that list the `context` feature and are set to take it from this site.
- * Servers with an issue are skipped until the user resolves it. With only those bound, the word is a miss, which the
- * reply's `paused` explains.
+ * With only paused routes for it, the word is a miss, which the plan's `paused` explains.
  */
 export const lookupWord = (
   word: string,
-  hints: LookupHints,
+  { languages, paused, targets }: LookupPlan,
   context: LookupContext | undefined,
   siteBlocked: boolean,
   hasReview: HasReview,
 ): ResultAsync<LookupOutcome, DictError> =>
-  safeTry(async function* () {
-    const { targets, paused } = yield* loadTargets()
-    if (targets.length === 0 && paused.length === 0) {
-      return err(noServerError())
-    }
-    return ok(yield* tryTargets(word, context, siteBlocked, hasReview, rankRoutes(targets, hints)))
-  })
+  languages.length === 0 && paused.length === 0
+    ? errAsync(noServerError())
+    : tryTargets(word, context, siteBlocked, hasReview, targets)

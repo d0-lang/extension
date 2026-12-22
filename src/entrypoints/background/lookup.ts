@@ -1,5 +1,5 @@
 /** Answers the content script's lookup requests. */
-import { boundLanguages, lookupWord, rankRoutes } from "$lib/dict"
+import { lookupWord, planLookup } from "$lib/dict"
 import type { LegalReview, LookupReply, LookupRequestMessage } from "$lib/messages"
 import { isSiteBlocked } from "$lib/storage"
 import { legalReview } from "./legal"
@@ -20,15 +20,18 @@ export const answer = async (
   { word, hints, context }: LookupRequestMessage,
   host: string | undefined,
 ): Promise<LookupReply> => {
-  const [{ languages, paused }, siteBlocked] = await Promise.all([
-    boundLanguages().unwrapOr({ languages: [], paused: [] }),
+  const [plan, siteBlocked] = await Promise.all([
+    planLookup(hints),
     host === undefined ? true : isSiteBlocked(host),
   ])
-  // The order `lookupWord` tries them in, since it ranks the same routes with the same hints.
-  const tried = rankRoutes(languages, hints).map(({ key }) => key)
+  if (plan.isErr()) {
+    return { ok: false, languages: [], paused: [], tried: [], error: plan.error }
+  }
+  const { languages, paused, targets } = plan.value
+  const tried = targets.map(({ key }) => key)
   let review: LegalReview | undefined
   const hasReview = async (url: string) => (review = await legalReview(url)) !== undefined
-  return lookupWord(word, hints, context, siteBlocked, hasReview).match(
+  return lookupWord(word, plan.value, context, siteBlocked, hasReview).match(
     (outcome): LookupReply => ({ ok: true, languages, paused, tried, ...outcome }),
     (error): LookupReply => ({
       ok: false,

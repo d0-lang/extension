@@ -16,6 +16,8 @@ export const createSession = () => {
   /** A pair. */
   let lastWorked: string | undefined
   const replies = new Map<string, LookupReply>()
+  /** Counts the clears, so a reply asked for before one is not kept after it. */
+  let clears = 0
 
   /**
    * `language` defaults to the pinned one. Without either, servers rank by `known`, the language the text is known to be in,
@@ -33,6 +35,7 @@ export const createSession = () => {
     if (cached !== undefined) {
       return cached
     }
+    const clearsBefore = clears
     const reply = await requestLookup(
       word,
       {
@@ -51,7 +54,7 @@ export const createSession = () => {
       lastWorked = reply.lang
     }
     // A failure may be temporary, so only answers are kept. With every server paused, nothing answered.
-    if (reply.ok && reply.tried.length > 0) {
+    if (reply.ok && reply.tried.length > 0 && clears === clearsBefore) {
       replies.set(key, reply)
       for (const oldest of replies.keys()) {
         if (replies.size <= MAX_CACHED_REPLIES) {
@@ -73,6 +76,9 @@ export const createSession = () => {
     // `de_en` is read as German. Unset until a language has answered on this page.
     locale: (): string | undefined =>
       (pinned === undefined ? lastWorked : (parseRoute(pinned)?.lang ?? pinned))?.split("_")[0],
-    clearReplies: () => replies.clear(),
+    clearReplies: () => {
+      clears++
+      replies.clear()
+    },
   }
 }

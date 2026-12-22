@@ -17,6 +17,7 @@ import {
   type BoundServer,
   type ServerIssue,
 } from "$lib/storage"
+import { checkInTurn } from "$lib/storage/lock"
 
 const DAILY_ALARM = "check-servers"
 const DAY_MINUTES = 24 * 60
@@ -42,6 +43,12 @@ export type CheckResult = { name: string; url: string } & (
 )
 
 const checkServer = (server: BoundServer): ResultAsync<CheckResult, Error> =>
+  ResultAsync.fromPromise(
+    checkInTurn(server.url, async () => checkNow(server)),
+    toError,
+  ).andThen((result) => result)
+
+const checkNow = (server: BoundServer): ResultAsync<CheckResult, Error> =>
   safeTry(async function* () {
     const gone: CheckResult = { kind: "gone", name: server.name, url: server.url }
     const result = await handshake(server.url)

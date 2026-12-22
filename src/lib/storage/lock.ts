@@ -5,3 +5,10 @@
 export const updateServers = async <T>(update: () => Promise<T>): Promise<T> =>
   // The DOM types do not unwrap the callback's promise, though the lock does.
   await navigator.locks.request("servers", update)
+
+/**
+ * Runs `check` once every earlier check of the server at `url` is done and saved. A check then never overwrites what one
+ * with newer metadata found.
+ */
+export const checkInTurn = async <T>(url: string, check: () => Promise<T>): Promise<T> =>
+  await navigator.locks.request(`check:${url}`, check)

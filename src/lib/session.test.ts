@@ -31,4 +31,17 @@ describe("createSession", () => {
     await session.search("Haus", null, "de_en")
     expect(requestLookup).toHaveBeenCalledTimes(3)
   })
+
+  it("does not keep a reply asked for before the replies were cleared", async () => {
+    const session = createSession()
+    let answer: (reply: LookupReply) => void = () => {}
+    vi.mocked(requestLookup).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const pending = session.search("Haus", null, "de_en")
+    session.clearReplies()
+    answer(miss(["de_en https://a.example"]))
+    await pending
+    vi.mocked(requestLookup).mockResolvedValue(miss(["de_en https://a.example"]))
+    await session.search("Haus", null, "de_en")
+    expect(requestLookup).toHaveBeenCalledTimes(2)
+  })
 })

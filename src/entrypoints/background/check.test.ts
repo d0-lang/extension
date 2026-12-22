@@ -40,16 +40,27 @@ const changed: HandshakeOk = {
   } as unknown as HandshakeOk["meta"],
 }
 
-/** Runs while the check waits for the server, before it gets `answer`. */
+/** Runs between the server answering and the check getting that `answer`. */
 let meanwhile: () => Promise<unknown>
 let answer: () => ResultAsync<HandshakeOk, DictError>
 
-vi.mock("$lib/storage/lock", () => ({ updateServers: <T>(update: () => Promise<T>) => update() }))
+vi.mock("$lib/storage/lock", () => {
+  let last: Promise<unknown> = Promise.resolve()
+  return {
+    updateServers: <T>(update: () => Promise<T>) => update(),
+    checkInTurn: <T>(_url: string, check: () => Promise<T>) => {
+      const run = last.then(check)
+      last = run
+      return run
+    },
+  }
+})
 vi.mock("$lib/dict/labels", () => ({ refreshLabels: () => okAsync(undefined) }))
 vi.mock("$lib/dict/handshake", () => ({
   handshake: async () => {
+    const got = answer()
     await meanwhile()
-    return answer()
+    return got
   },
 }))
 
@@ -104,5 +115,16 @@ describe("checkOneServer", () => {
     answer = () => errAsync({ kind: "broken", message: "", verificationUrls: [], newKey: undefined })
     expect((await checkOneServer(URL_))._unsafeUnwrap()?.kind).toBe("gone")
     expect(stored.serverIssues).toEqual({})
+  })
+
+  it("does not let older metadata clear what a check started later finds", async () => {
+    const unchanged = structuredClone(changed)
+    unchanged.meta.legal!.privacy_hash = hash("a")
+    const answers = [unchanged, changed]
+    const delays = [20, 0]
+    answer = () => okAsync(answers.shift()!)
+    meanwhile = () => new Promise((resolve) => setTimeout(resolve, delays.shift()))
+    await Promise.all([checkOneServer(URL_), checkOneServer(URL_)])
+    expect(stored.serverIssues).toEqual({ [URL_]: { kind: "legal", pending } })
   })
 })

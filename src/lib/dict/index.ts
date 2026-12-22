@@ -10,8 +10,8 @@ export {
   type LegalDocument,
 } from "./legal"
 export { refreshLabels } from "./labels"
-export { boundLanguages, lookupWord, type BoundRoute, type LookupOutcome } from "./lookup"
-export { rankRoutes, type LookupHints } from "./rank"
+export { boundLanguages, lookupWord, planLookup, type BoundRoute, type LookupOutcome } from "./lookup"
+export type { LookupHints } from "./rank"
 export { coversLanguage, creditSources, creditedSource, sourceLinks, type SourceLink } from "./sources"
 export { normalizeServerUrl } from "./url"
 export type { LookupEntry, LookupResult, LookupSegment, ServerLegal, ServerMeta, ServerSource } from "./types"
