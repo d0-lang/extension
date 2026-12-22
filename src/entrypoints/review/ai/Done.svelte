@@ -20,13 +20,13 @@
 </div>
 
 <style>
-  /* After the last card has gone, from this list or from the ready screen. */
+  /* After the last card has gone, from this list or from the ready screen, which says how long that takes. */
   .done > :global(*) {
-    animation: rise 260ms 360ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+    animation: rise 260ms var(--cleared, 360ms) cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
   }
 
   .done > :global(:nth-child(2)) {
-    animation-delay: 420ms;
+    animation-delay: calc(var(--cleared, 360ms) + 60ms);
   }
 
   @keyframes rise {

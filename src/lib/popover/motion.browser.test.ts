@@ -38,27 +38,46 @@ describe("sideOf", () => {
   })
 })
 
+/** Content that can slide, as the popover's is `relative`. */
+const makeContent = () => {
+  const content = document.body.appendChild(document.createElement("div"))
+  content.style.position = "relative"
+  return content
+}
+
+const leftOf = (content: Element) => parseFloat(getComputedStyle(content).left)
+
 describe("slideIn", () => {
   it("moves only with a side, and never past the edge it comes from", () => {
-    const content = document.body.appendChild(document.createElement("div"))
+    const content = makeContent()
     slideIn(content, undefined)
     expect(content.getAnimations()).toHaveLength(0)
     slideIn(content, "right")
     const [animation] = content.getAnimations()
     animation!.pause()
-    const { transform, clipPath } = getComputedStyle(content)
-    expect(new DOMMatrix(transform).e).toBe(14)
-    expect(clipPath).toBe("inset(0px 14px 0px 0px)")
+    expect(leftOf(content)).toBe(14)
+    // Cut on the right by as much, so its right edge stays where the popover's is.
+    expect(getComputedStyle(content).clipPath).toMatch(/^inset\(-\d+px 14px /)
+  })
+
+  it("leaves a fixed tooltip inside where it is", () => {
+    const content = makeContent()
+    const tooltip = content.appendChild(document.createElement("span"))
+    tooltip.style.cssText = "position: fixed; left: 50px; top: 60px"
+    slideIn(content, "right")
+    content.getAnimations().forEach((animation) => animation.pause())
+    const { left, top } = tooltip.getBoundingClientRect()
+    expect([left, top]).toEqual([50, 60])
   })
 
   it("stands on whole screen pixels all the way, where text is sharp", () => {
-    const content = document.body.appendChild(document.createElement("div"))
+    const content = makeContent()
     slideIn(content, "right")
     const [slide] = content.getAnimations()
     slide!.pause()
     const places = Array.from({ length: 30 }, (_, step) => {
       slide!.currentTime = step * 5
-      return new DOMMatrix(getComputedStyle(content).transform).e * devicePixelRatio
+      return leftOf(content) * devicePixelRatio
     })
     for (const [index, place] of places.entries()) {
       expect(place).toBeCloseTo(Math.round(place))
@@ -88,6 +107,15 @@ describe("glider", () => {
     expect(was).toBeGreaterThan(0)
     expect(was).toBeLessThan(100)
     expect(pick(1).left()).toBeCloseTo(was)
+  })
+
+  it("starts from where the last button is now, when the row has moved since", () => {
+    const pick = makeRow()
+    pick(0)
+    for (const button of document.querySelectorAll<HTMLElement>("div > div")) {
+      button.style.marginLeft = "30px"
+    }
+    expect(pick(1).left()).toBeCloseTo(30)
   })
 })
 

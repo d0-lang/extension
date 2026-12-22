@@ -32,6 +32,8 @@
         part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards" })
       }
     }
+    // Several cards sent at once leave one by one, which takes longer than `Done` waits by itself.
+    screen.parentElement?.style.setProperty("--cleared", `${duration}ms`)
     return { duration }
   }
 </script>

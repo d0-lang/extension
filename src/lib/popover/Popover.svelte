@@ -569,18 +569,18 @@
               {@attach fadeMore}
               {@attach arrive}
               data-popover-scroll
-              class="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2.5 py-2"
+              class="relative flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2.5 py-2"
             >
               <SourceList links={view.sources} />
             </div>
           {:else if !result.ok && result.review !== undefined}
             <LegalReview review={result.review} again={askAgain} scroller={restoreScroll} />
           {:else if !result.ok}
-            <p {@attach arrive} class="text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
+            <p {@attach arrive} class="relative text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
               {errorText(result.error)}
             </p>
           {:else if entries.length === 0}
-            <p {@attach arrive} class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
+            <p {@attach arrive} class="relative text-muted-foreground px-2.5 py-2 wrap-anywhere">
               {missText(
                 view.word,
                 result.languages.filter(({ key }) => result.tried.includes(key)),
@@ -617,7 +617,7 @@
               {@attach arrive}
               data-popover-scroll
               role={split === undefined ? undefined : "tabpanel"}
-              class="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
+              class="relative flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
             >
               <EntryList
                 entries={tabEntries}

@@ -15,7 +15,7 @@ export type Side = "left" | "right"
 export const sideOf = (from: number, to: number): Side | undefined =>
   from === to || from < 0 || to < 0 ? undefined : to > from ? "right" : "left"
 
-/** Slides `content` into place from `side`. Without one it is just there. */
+/** Slides `content`, which has to be `relative`, into place from `side`. Without one it is just there. */
 export const slideIn = (content: Element, side: Side | undefined) => {
   if (side === undefined || still()) {
     return
@@ -33,9 +33,11 @@ const slideFrames = (side: Side, pixelRatio: number): Array<Keyframe> => {
   const at = (left: number): Keyframe => {
     const x = left / pixelRatio
     return {
-      transform: `translateX(${side === "right" ? x : -x}px)`,
-      // Cut at the popover's edge, which it would stick out over. The popover cannot clip, for its tooltips.
-      clipPath: side === "right" ? `inset(0 ${x}px 0 0)` : `inset(0 0 0 ${x}px)`,
+      // Not a transform, which would move the origin of the fixed tooltips inside.
+      left: `${side === "right" ? x : -x}px`,
+      // Cut at the popover's edge, which it would stick out over. The other sides stay open for tooltips.
+      clipPath:
+        side === "right" ? `inset(-100vh ${x}px -100vh -100vw)` : `inset(-100vh -100vw -100vh ${x}px)`,
     }
   }
   const steps = Array.from({ length: pixels + 1 }, (_, moved) => {
@@ -56,16 +58,21 @@ const boxOf = ({ offsetLeft: x, offsetTop: y, offsetWidth: width }: HTMLElement)
  * itself, so it needs no measuring at rest. What this returns is an attachment for it.
  */
 export const glider = () => {
-  let last: { box: Box; glide?: { from: Box; animation: Animation } } | undefined
+  let last: { button: HTMLElement; box: Box; glide?: { from: Box; animation: Animation } } | undefined
 
   /** Where the highlight is, as a pick can come before the last glide has ended. */
   const now = (): Box | undefined => {
-    const progress = last?.glide?.animation.effect?.getComputedTiming().progress
-    if (last?.glide === undefined || progress === null || progress === undefined) {
-      return last?.box
+    if (last === undefined) {
+      return undefined
+    }
+    // Measured anew, as the row moves when the popover widens.
+    const box = last.button.isConnected ? boxOf(last.button) : last.box
+    const progress = last.glide?.animation.effect?.getComputedTiming().progress
+    if (last.glide === undefined || progress === null || progress === undefined) {
+      return box
     }
     const { from } = last.glide
-    const along = (key: keyof Box) => from[key] + (last!.box[key] - from[key]) * progress
+    const along = (key: keyof Box) => from[key] + (box[key] - from[key]) * progress
     return { x: along("x"), y: along("y"), width: along("width") }
   }
 
@@ -76,7 +83,7 @@ export const glider = () => {
     }
     const from = now()
     const box = boxOf(button)
-    last = { box }
+    last = { button, box }
     if (from === undefined || still()) {
       return
     }
@@ -90,7 +97,7 @@ export const glider = () => {
       ],
       { duration: GLIDE_MS, easing: EASING },
     )
-    last = { box, glide: { from, animation } }
+    last = { button, box, glide: { from, animation } }
   }
 }
 
