@@ -11,19 +11,23 @@ import { legalReview } from "./legal"
 export const senderHost = ({ url, origin }: { url?: string; origin?: string }): string | undefined =>
   URL.parse(url ?? "")?.hostname || URL.parse(origin ?? "")?.hostname || undefined
 
+/** Whether a sentence picked on `host`, a frame of a page on `page`, stays here: when either is blocked or `host` is unknown. */
+export const keepsSentence = async (host: string | undefined, page: string | undefined): Promise<boolean> =>
+  host === undefined ||
+  (await isSiteBlocked(host)) ||
+  (page !== undefined && page !== host && (await isSiteBlocked(page)))
+
 /**
- * `host` is the frame the word was picked in. Without one, the site counts as blocked.
+ * `host` is the frame the word was picked in, and `page` the one in the tab's address.
  * A server that refused the word over changed policies is checked, and the reply says what to review. With nothing to
  * review, the servers after it are asked.
  */
 export const answer = async (
   { word, hints, context }: LookupRequestMessage,
   host: string | undefined,
+  page: string | undefined,
 ): Promise<LookupReply> => {
-  const [plan, siteBlocked] = await Promise.all([
-    planLookup(word, hints),
-    host === undefined ? true : isSiteBlocked(host),
-  ])
+  const [plan, siteBlocked] = await Promise.all([planLookup(word, hints), keepsSentence(host, page)])
   if (plan.isErr()) {
     return { ok: false, languages: [], paused: [], tried: [], error: plan.error }
   }

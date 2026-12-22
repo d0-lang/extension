@@ -23,13 +23,14 @@ const bind = (...sending: Array<ContextSending | undefined>) => {
         url: `https://${index}.example`,
         key: "",
         name: "",
-        languages: [],
+        languages: ["de_en"],
         verificationUrls: [],
         // One set to nothing here does not take sentences at all.
         ...(context === undefined ? {} : { features: ["context"], context }),
       },
     ]),
   )
+  stored.serverByLang = { de_en: sending.map((_, index) => `https://${index}.example`) }
 }
 
 describe("readSite", () => {
@@ -53,6 +54,12 @@ describe("readSite", () => {
       bind(...sending)
       expect(await readSite("https://example.com/")).toBeUndefined()
     }
+  })
+
+  it("leaves out a server that answers no language", async () => {
+    bind("unblocked", "all")
+    stored.serverByLang = { de_en: ["https://0.example"] }
+    expect(await readSite("https://example.com/")).toMatchObject({ sentences: true })
   })
 
   it("switches the subtitles of a site with its own switch", async () => {

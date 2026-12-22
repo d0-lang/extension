@@ -1,4 +1,5 @@
 /** Sites blocked from sending the sentence around a word. */
+import { updateSites } from "./lock"
 
 /** Host → `false` where lookups do not send the sentence around the word. A host also covers its subdomains. Any `true` is left from older builds and ignored. */
 export type ContextSites = Record<string, boolean>
@@ -31,25 +32,31 @@ export const isSiteBlocked = async (host: string): Promise<boolean> =>
   (await blockedSiteOf(host)) !== undefined
 
 /** Blocks `host` without `www.`, replacing the entries it covers. */
-export const blockContextSite = async (host: string): Promise<void> => {
-  const site = host.replace(/^www\./, "")
-  await browser.storage.local.set({
-    contextSites: {
-      ...blockedSites(await getContextSites(), (blocked) => !covers(site, blocked)),
-      [site]: false,
-    },
+export const blockContextSite = (host: string): Promise<void> =>
+  updateSites(async () => {
+    const site = host.replace(/^www\./, "")
+    await browser.storage.local.set({
+      contextSites: {
+        ...blockedSites(await getContextSites(), (blocked) => !covers(site, blocked)),
+        [site]: false,
+      },
+    })
   })
-}
 
-/** Unblocks `host`, by removing every entry it falls under. */
-export const unblockSite = async (host: string): Promise<void> => {
-  await browser.storage.local.set({
-    contextSites: blockedSites(await getContextSites(), (blocked) => !covers(blocked, host)),
+/** Unblocks `host` up to `widest`, the entry the user was shown. One added above it meanwhile still blocks `host`. */
+export const unblockSite = (host: string, widest: string): Promise<void> =>
+  updateSites(async () => {
+    await browser.storage.local.set({
+      contextSites: blockedSites(
+        await getContextSites(),
+        (blocked) => !covers(blocked, host) || !covers(widest, blocked),
+      ),
+    })
   })
-}
 
 /** Unblocks this one entry. A parent domain can still block `host`. */
-export const removeContextSite = async (host: string): Promise<void> => {
-  const { [host]: _old, ...rest } = await getContextSites()
-  await browser.storage.local.set({ contextSites: rest })
-}
+export const removeContextSite = (host: string): Promise<void> =>
+  updateSites(async () => {
+    const { [host]: _old, ...rest } = await getContextSites()
+    await browser.storage.local.set({ contextSites: rest })
+  })

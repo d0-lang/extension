@@ -1,5 +1,12 @@
 /** What the popup can switch for the site in the current tab. */
-import { blockedSiteOf, contextSending, getServers, type Servers } from "$lib/storage"
+import {
+  blockedSiteOf,
+  contextSending,
+  getServerByLang,
+  getServers,
+  sentenceServers,
+  type BoundServer,
+} from "$lib/storage"
 import { getSubtitleSwitch, switchedSiteOf, type SwitchedSite } from "$lib/subtitle-sites"
 
 export type SiteSwitches = {
@@ -13,10 +20,8 @@ export type SiteSwitches = {
 }
 
 /** Whether blocking a site keeps every sentence on it: a server gets some, and none gets them from all sites. */
-export const blockingDecides = (servers: Servers): boolean => {
-  const sending = Object.values(servers)
-    .filter(({ features }) => features?.includes("context") === true)
-    .map(contextSending)
+const blockingDecides = (servers: ReadonlyArray<BoundServer>): boolean => {
+  const sending = servers.map(contextSending)
   return sending.includes("unblocked") && !sending.includes("all")
 }
 
@@ -28,12 +33,15 @@ export const readSite = async (url: string | undefined): Promise<SiteSwitches | 
   }
   const host = page.hostname
   const site = switchedSiteOf(host)
-  const [servers, blocked, on] = await Promise.all([
+  const [servers, serverByLang, blocked, on] = await Promise.all([
     getServers(),
+    getServerByLang(),
     blockedSiteOf(host),
     site === undefined ? undefined : getSubtitleSwitch(site),
   ])
-  const sentences = blockingDecides(servers) ? blocked === undefined : undefined
+  const sentences = blockingDecides(sentenceServers(servers, serverByLang))
+    ? blocked === undefined
+    : undefined
   const subtitles = site === undefined || on === undefined ? undefined : { site, on }
   return sentences === undefined && subtitles === undefined
     ? undefined

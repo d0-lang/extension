@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Label } from "$lib/components/ui/label"
   import { Switch } from "$lib/components/ui/switch"
-  import { blockContextSite, unblockSite } from "$lib/storage"
+  import { blockContextSite, isSiteBlocked, unblockSite } from "$lib/storage"
   import { setSubtitleSwitch } from "$lib/subtitle-sites"
   import type { SiteSwitches } from "./site"
 
@@ -15,7 +15,9 @@
   const sendSentences = async (on: boolean) => {
     sentences = on
     // Back to the entry that was there, which can be a parent domain.
-    await (on ? unblockSite(site.host) : blockContextSite(site.name))
+    await (on ? unblockSite(site.host, site.name) : blockContextSite(site.name))
+    // A wider block from settings can have come meanwhile.
+    sentences = !(await isSiteBlocked(site.host))
   }
 
   const showSubtitles = async (on: boolean) => {

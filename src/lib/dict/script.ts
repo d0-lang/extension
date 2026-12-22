@@ -8,16 +8,40 @@ const COMBINED: Record<string, Array<string>> = {
   Hant: ["Hani"],
 }
 
+/** Scripts a language is written in besides the one `Intl` takes for it, from CLDR. Latin is never needed. */
+const OTHER_SCRIPTS: Record<string, Array<string>> = {
+  az: ["Arab", "Cyrl"],
+  bs: ["Cyrl"],
+  ha: ["Arab"],
+  kk: ["Arab"],
+  ku: ["Arab", "Cyrl"],
+  ky: ["Arab"],
+  mn: ["Mong"],
+  ms: ["Arab"],
+  pa: ["Arab"],
+  ro: ["Cyrl"],
+  sd: ["Deva"],
+  tg: ["Arab"],
+  tk: ["Arab", "Cyrl"],
+  tt: ["Arab"],
+  ug: ["Cyrl"],
+  uz: ["Arab", "Cyrl"],
+}
+
 /** Latin is left out, as words in it turn up in every language, like "CD" in Japanese. */
 const TELLING_LETTERS = /[^\P{L}\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/gu
 
 /** Matches text in the scripts of the language `code`. Unset when its script is not known. */
 const scriptsOf = (code: string): RegExp | undefined => {
   try {
-    const { script } = new Intl.Locale(code).maximize()
-    return script === undefined
-      ? undefined
-      : new RegExp(`^[${(COMBINED[script] ?? [script]).map((name) => `\\p{scx=${name}}`).join("")}]*$`, "u")
+    const locale = new Intl.Locale(code)
+    const { language, script } = locale.maximize()
+    if (script === undefined) {
+      return undefined
+    }
+    const others = locale.script === undefined ? (OTHER_SCRIPTS[language] ?? []) : []
+    const names = [...(COMBINED[script] ?? [script]), ...others]
+    return new RegExp(`^[${names.map((name) => `\\p{scx=${name}}`).join("")}]*$`, "u")
   } catch {
     // Not a language tag, or a script this browser has no letters for.
     return undefined

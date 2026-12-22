@@ -28,6 +28,12 @@ describe("canWrite", () => {
     expect(canWrite("not a code", "собака")).toBe(true)
   })
 
+  it("counts every script a language is written in", () => {
+    expect(canWrite("uz", "китоб")).toBe(true)
+    expect(canWrite("uz-Latn", "китоб")).toBe(false)
+    expect(canWrite("uz", "猫")).toBe(false)
+  })
+
   it("goes by a script the code names", () => {
     expect(canWrite("sr-Latn", "собака")).toBe(false)
     expect(canWrite("zh-Hant", "貓")).toBe(true)

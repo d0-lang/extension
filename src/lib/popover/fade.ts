@@ -9,15 +9,23 @@ export const fadeMore = (scroller: HTMLElement): (() => void) => {
       // The scroll position is not rounded, so the end can be up to a pixel off.
       scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > PADDING_PX + 1,
     )
-  const observer = new ResizeObserver(measure)
-  observer.observe(scroller)
-  // What it holds can grow without it, like another tab's entries.
-  for (const child of scroller.children) {
-    observer.observe(child)
+  const sizes = new ResizeObserver(measure)
+  /** What it holds can grow without it. Observing starts with a measure. */
+  const watch = () => {
+    sizes.disconnect()
+    sizes.observe(scroller)
+    for (const child of scroller.children) {
+      sizes.observe(child)
+    }
   }
+  // Entries come and go with a split word's tabs.
+  const parts = new MutationObserver(watch)
+  parts.observe(scroller, { childList: true })
+  watch()
   scroller.addEventListener("scroll", measure, { passive: true })
   return () => {
-    observer.disconnect()
+    sizes.disconnect()
+    parts.disconnect()
     scroller.removeEventListener("scroll", measure)
   }
 }

@@ -44,4 +44,14 @@ describe("fadeMore", () => {
     expect(scroller.hasAttribute("data-more")).toBe(true)
     stop()
   })
+
+  it("marks one that gets more to hold, like another tab's entries", async () => {
+    const { scroller } = scrollerOf(80)
+    const stop = fadeMore(scroller)
+    await settled()
+    scroller.appendChild(document.createElement("div")).style.height = "80px"
+    await settled()
+    expect(scroller.hasAttribute("data-more")).toBe(true)
+    stop()
+  })
 })

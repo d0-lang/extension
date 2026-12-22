@@ -55,6 +55,14 @@ export type ContextSending = "all" | "unblocked" | "none"
 /** What a server was set to, with the default for servers bound before it was asked. */
 export const contextSending = (server: BoundServer): ContextSending => server.context ?? "unblocked"
 
+/** The servers in `servers` that take sentences and answer a language now, so their choice decides what is sent. */
+export const sentenceServers = (servers: Servers, serverByLang: ServerByLang): Array<BoundServer> =>
+  Object.values(servers).filter(
+    ({ url, features, languages }) =>
+      features?.includes("context") === true &&
+      pairsOn(serverByLang, url).some((lang) => languages.includes(lang)),
+  )
+
 /** The bound server URLs for each language pair, in the order they were added. */
 export type ServerByLang = Record<LanguagePair, Array<string>>
 /** Normalized server URL → bound record. Key matches `BoundServer.url`. */
@@ -117,13 +125,19 @@ export const setServerIssue = (url: string, issue: ServerIssue): ResultAsync<voi
     toError,
   )
 
-/** Sets which sites the server at `url` gets sentences from. A server removed meanwhile stays removed. */
-export const setServerContext = (url: string, context: ContextSending): ResultAsync<void, Error> =>
+/**
+ * Sets which sites a server gets sentences from. A server removed meanwhile, or bound again with another key, is left
+ * alone.
+ */
+export const setServerContext = (
+  { url, key }: Pick<BoundServer, "url" | "key">,
+  context: ContextSending,
+): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
     updateServers(async () => {
       const servers = await getServers()
       const server = servers[url]
-      if (server !== undefined) {
+      if (server?.key === key) {
         await browser.storage.local.set({ servers: { ...servers, [url]: { ...server, context } } })
       }
     }),
@@ -249,7 +263,11 @@ const writeServer = async (
     ),
   )
 
-  const nextServers = { ...servers, [server.url]: server }
+  const context = server.context ?? (servers[server.url] ?? servers[movedFrom ?? ""])?.context
+  const nextServers = {
+    ...servers,
+    [server.url]: { ...server, ...(context === undefined ? {} : { context }) },
+  }
   if (movedFrom !== undefined) {
     delete nextServers[movedFrom]
   }
@@ -284,6 +302,7 @@ const writeServer = async (
 /**
  * Make `selectedLanguages` the only languages mapped to `server`, next to any other servers they are on, and clear its
  * issue. Footer names of the languages it no longer has go.
+ * Without a `context`, it keeps the one stored now.
  * `movedFrom` is replaced by `server` in the languages, their order and their names, and its record, issue and label
  * explanations go.
  */

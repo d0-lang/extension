@@ -13,7 +13,7 @@
 
   /** Which sites each server gets sentences from. Only servers that take sentences are listed. */
 
-  type Row = { url: string; name: string; sending: ContextSending }
+  type Row = { url: string; key: string; name: string; sending: ContextSending }
 
   const choices: Array<{ value: ContextSending; label: string }> = [
     { value: "all", label: "From all sites" },
@@ -31,7 +31,12 @@
     bound = servers.length
     rows = servers
       .filter(({ features }) => features?.includes("context") === true)
-      .map((server) => ({ url: server.url, name: server.name, sending: contextSending(server) }))
+      .map((server) => ({
+        url: server.url,
+        key: server.key,
+        name: server.name,
+        sending: contextSending(server),
+      }))
   }
 
   onMount(() => {
@@ -45,10 +50,10 @@
     return () => browser.storage.onChanged.removeListener(onChanged)
   })
 
-  const pick = async (url: string, value: string) => {
+  const pick = async (row: Row, value: string) => {
     const choice = choices.find((option) => option.value === value)
     if (choice !== undefined) {
-      error = await setServerContext(url, choice.value).match(
+      error = await setServerContext(row, choice.value).match(
         () => "",
         ({ message }) => message,
       )
@@ -65,7 +70,8 @@
     </p>
   {:else}
     <ul class="flex flex-col divide-y rounded-lg border">
-      {#each rows as { url, name, sending } (url)}
+      {#each rows as row (row.url)}
+        {@const { url, name, sending } = row}
         <li class="flex items-center justify-between gap-4 px-4 py-3">
           <span class="min-w-0 truncate text-sm font-medium" title={url}>{name}</span>
           <DropdownMenu>
@@ -78,7 +84,7 @@
               {/snippet}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" class="min-w-48">
-              <DropdownMenuRadioGroup value={sending} onValueChange={(value) => void pick(url, value)}>
+              <DropdownMenuRadioGroup value={sending} onValueChange={(value) => void pick(row, value)}>
                 {#each choices as { value, label } (value)}
                   <DropdownMenuRadioItem {value} closeOnSelect>{label}</DropdownMenuRadioItem>
                 {/each}

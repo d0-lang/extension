@@ -6,8 +6,10 @@
     blockContextSite,
     contextSending,
     getContextSites,
+    getServerByLang,
     getServers,
     removeContextSite,
+    sentenceServers,
   } from "$lib/storage"
   import { siteHost } from "./site-host"
 
@@ -19,9 +21,13 @@
   let draftError = $state<string>()
 
   const load = async () => {
-    const [sites, servers] = await Promise.all([getContextSites(), getServers()])
-    everywhere = Object.values(servers)
-      .filter((server) => server.features?.includes("context") === true && contextSending(server) === "all")
+    const [sites, servers, serverByLang] = await Promise.all([
+      getContextSites(),
+      getServers(),
+      getServerByLang(),
+    ])
+    everywhere = sentenceServers(servers, serverByLang)
+      .filter((server) => contextSending(server) === "all")
       .map(({ name }) => name)
     blocked = Object.keys(sites)
       .filter((host) => sites[host] === false)
@@ -32,7 +38,7 @@
     void load()
     // Another settings tab can change the blocked sites, and the choices above which servers go by them.
     const onChanged = (changes: Record<string, unknown>, area: string) => {
-      if (area === "local" && ("contextSites" in changes || "servers" in changes)) {
+      if (area === "local" && ["contextSites", "servers", "serverByLang"].some((key) => key in changes)) {
         void load()
       }
     }

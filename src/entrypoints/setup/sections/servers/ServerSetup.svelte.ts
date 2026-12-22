@@ -34,6 +34,8 @@ export class ServerSetup {
   context = $state<ContextSending>("unblocked")
   /** Whether the review asks for `context`. Once it was asked, it is changed under Sentences. */
   asksContext = $state(false)
+  /** Set when the draft's server is bound and its choice stays, which another tab may have changed by the save. */
+  #keepsContext = false
   genericError = $state("")
   removeTarget = $state.raw<ServerRow | null>(null)
   removing = $state(false)
@@ -228,6 +230,7 @@ export class ServerSetup {
     const warns = result.meta.legal === undefined && bound?.legal !== null
     this.asksContext =
       result.meta.features.includes("context") && (warns || bound?.features?.includes("context") !== true)
+    this.#keepsContext = bound !== undefined && !warns && !this.asksContext
     if (warns) {
       this.legalLock.start()
       // Without policies, sentences go only once the user turns them on in this warning.
@@ -273,7 +276,7 @@ export class ServerSetup {
         languages: this.draft.meta.languages,
         verificationUrls: this.draft.meta.verification_urls,
         features: this.draft.meta.features,
-        context: this.context,
+        ...(this.#keepsContext ? {} : { context: this.context }),
         legal: acceptedLegal(this.draft.meta.legal),
         sources: creditSources(this.draft.meta.sources),
         ...(this.draft.meta.report_url === undefined ? {} : { reportUrl: this.draft.meta.report_url }),

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { blockContextSite, blockedSiteOf, isSiteBlocked, unblockSite } from "./sites"
 
+vi.mock("./lock", () => ({ updateSites: <T>(update: () => Promise<T>) => update() }))
+
 let stored: Record<string, unknown> = {}
 
 beforeEach(() => {
@@ -34,15 +36,21 @@ describe("blockedSiteOf", () => {
 describe("unblockSite", () => {
   it("removes every entry the host falls under, and no other", async () => {
     stored.contextSites = { "mail.google.com": false, "google.com": false, "docs.google.com": false }
-    await unblockSite("mail.google.com")
+    await unblockSite("mail.google.com", "google.com")
     expect(stored.contextSites).toEqual({ "docs.google.com": false })
     expect(await isSiteBlocked("mail.google.com")).toBe(false)
+  })
+
+  it("leaves an entry wider than the one shown", async () => {
+    stored.contextSites = { "mail.google.com": false, "google.com": false }
+    await unblockSite("mail.google.com", "mail.google.com")
+    expect(stored.contextSites).toEqual({ "google.com": false })
   })
 
   it("undoes a block from a page on www", async () => {
     await blockContextSite("www.example.com")
     expect(await isSiteBlocked("www.example.com")).toBe(true)
-    await unblockSite("www.example.com")
+    await unblockSite("www.example.com", "example.com")
     expect(stored.contextSites).toEqual({})
   })
 })

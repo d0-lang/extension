@@ -60,11 +60,29 @@ describe("getServerByLang", () => {
 describe("setServerContext", () => {
   it("changes only that server's choice, and does not bring back a removed one", async () => {
     stored.servers = { [A]: server(A), [B]: server(B) }
-    await setServerContext(A, "none")
+    await setServerContext(server(A), "none")
     expect(stored.servers).toEqual({ [A]: { ...server(A), context: "none" }, [B]: server(B) })
     await removeServer(A)
-    await setServerContext(A, "all")
+    await setServerContext(server(A), "all")
     expect(stored.servers).toEqual({ [B]: server(B) })
+  })
+})
+
+describe("setServerContext and bindServer", () => {
+  it("leaves alone a server bound again with another key", async () => {
+    stored.servers = { [A]: { ...server(A), key: "new" } }
+    await setServerContext(server(A), "all")
+    expect(stored.servers).toEqual({ [A]: { ...server(A), key: "new" } })
+  })
+
+  it("keep the stored choice when a save does not say one, also after a move", async () => {
+    stored.servers = { [A]: { ...server(A), context: "none" } }
+    await bindServer(server(A), ["de_en"])
+    expect(stored.servers).toEqual({ [A]: { ...server(A), context: "none" } })
+    await bindServer(server(MOVED), ["de_en"], A)
+    expect(stored.servers).toEqual({ [MOVED]: { ...server(MOVED), context: "none" } })
+    await bindServer({ ...server(MOVED), context: "all" }, ["de_en"])
+    expect(stored.servers).toEqual({ [MOVED]: { ...server(MOVED), context: "all" } })
   })
 })
 
