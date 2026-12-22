@@ -48,6 +48,9 @@ export type LookupOutcome = {
   labels: PairLabels
 } & LookupResult
 
+/** Whether the user has changed policies to review for the server at a URL, asked when it refuses a lookup over them. */
+type HasReview = (url: string) => Promise<boolean>
+
 /** `paused` are bound routes whose server has an issue the user has not resolved. */
 type Targets = { targets: Array<Target>; paused: Array<BoundRoute> }
 
@@ -99,13 +102,15 @@ const sendsContext = (sending: ContextSending, siteBlocked: boolean): boolean =>
 
 /**
  * First target with entries. A failure only surfaces if no target answered at all.
- * A server whose policies changed stops the walk there, since the user is asked about them before any other answer.
+ * A server that refused over changed policies stops the walk there when `hasReview`, since the user is asked about them
+ * before any other answer. Without anything to ask, it is a failure like any other.
  * `firstFailure` and `sawMiss` are used for recursion only.
  */
 const tryTargets = (
   word: string,
   context: LookupContext | undefined,
   siteBlocked: boolean,
+  hasReview: HasReview,
   targets: ReadonlyArray<Target>,
   firstFailure: DictError | undefined = undefined,
   sawMiss: boolean = false,
@@ -125,7 +130,7 @@ const tryTargets = (
       target.legal,
       ...(rest.length > 0 ? [FALLBACK_TIMEOUT_MS] : []),
     )
-    if (result.isErr() && result.error.kind === "legal-changed") {
+    if (result.isErr() && result.error.kind === "legal-changed" && (await hasReview(target.url))) {
       return err(result.error)
     }
     if (result.isOk() && result.value.entries.length > 0) {
@@ -139,8 +144,8 @@ const tryTargets = (
     }
     return ok(
       yield* result.isOk()
-        ? tryTargets(word, context, siteBlocked, rest, firstFailure, true)
-        : tryTargets(word, context, siteBlocked, rest, firstFailure ?? result.error, sawMiss),
+        ? tryTargets(word, context, siteBlocked, hasReview, rest, firstFailure, true)
+        : tryTargets(word, context, siteBlocked, hasReview, rest, firstFailure ?? result.error, sawMiss),
     )
   })
 
@@ -168,11 +173,12 @@ export const lookupWord = (
   hints: LookupHints,
   context: LookupContext | undefined,
   siteBlocked: boolean,
+  hasReview: HasReview,
 ): ResultAsync<LookupOutcome, DictError> =>
   safeTry(async function* () {
     const { targets, paused } = yield* loadTargets()
     if (targets.length === 0 && paused.length === 0) {
       return err(noServerError())
     }
-    return ok(yield* tryTargets(word, context, siteBlocked, rankRoutes(targets, hints)))
+    return ok(yield* tryTargets(word, context, siteBlocked, hasReview, rankRoutes(targets, hints)))
   })

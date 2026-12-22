@@ -516,7 +516,7 @@
             <SourceList links={view.sources} />
           </div>
         {:else if !result.ok && result.review !== undefined}
-          <LegalReview review={result.review} again={askAgain} />
+          <LegalReview review={result.review} again={askAgain} scroller={restoreScroll} />
         {:else if !result.ok}
           <p class="text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
             {errorText(result.error)}

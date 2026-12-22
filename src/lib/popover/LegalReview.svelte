@@ -1,13 +1,19 @@
 <script lang="ts">
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right"
+  import type { Attachment } from "svelte/attachments"
   import type { LegalDocument } from "$lib/dict/legal"
   import { acceptLegal, openServers, type LegalReview } from "$lib/messages"
 
   /**
    * Asks about a server's changed policies in place of the answer it refused. `again` looks the word up once more:
-   * after Accept the server answers it, after Not now it is skipped while paused.
+   * after Accept the server answers it, after Not now it is skipped while paused. `scroller` is attached to the part
+   * that scrolls.
    */
-  let { review, again }: { review: LegalReview; again: () => void } = $props()
+  let {
+    review,
+    again,
+    scroller,
+  }: { review: LegalReview; again: () => void; scroller: Attachment<HTMLElement> } = $props()
 
   const documentName: Record<LegalDocument, string> = {
     privacy: "Privacy policy",
@@ -40,6 +46,8 @@
 
 <div class="flex min-h-0 flex-col" role="alert">
   <div
+    {@attach scroller}
+    data-popover-scroll
     class="flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain px-2.5 pt-2 pb-1 wrap-anywhere"
   >
     <div class="flex flex-col gap-0.5">

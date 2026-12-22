@@ -75,14 +75,33 @@ describe("legalReview", () => {
     expect(stored.checked).toEqual([URL_])
   })
 
-  it("fetches metadata for a server at most once in 5 minutes", async () => {
-    await legalReview(URL_)
+  it("fetches metadata for a server at most once in 5 minutes, and still shows what is waiting", async () => {
+    const first = await legalReview(URL_)
+    expect(await legalReview(URL_)).toEqual(first)
+    expect(stored.checked).toEqual([URL_])
+    stored.issues = {}
     expect(await legalReview(URL_)).toBeUndefined()
     expect(stored.checked).toEqual([URL_])
   })
 
+  it("shares one fetch between lookups refused together", async () => {
+    const [first, second] = await Promise.all([legalReview(URL_), legalReview(URL_)])
+    expect(first?.documents).toEqual(["privacy"])
+    expect(second).toEqual(first)
+    expect(stored.checked).toEqual([URL_])
+  })
+
+  it("is unset when storage fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    browser.storage.session.get = () => Promise.reject(new Error("no storage"))
+    expect(await legalReview(URL_)).toBeUndefined()
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it("is unset when the metadata shows no change", async () => {
     stored.checkKind = "ok"
+    stored.issues = {}
     expect(await legalReview(URL_)).toBeUndefined()
   })
 

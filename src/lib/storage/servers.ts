@@ -7,7 +7,7 @@ import { toError } from "../errors"
 import { getServerLabels, type ServerLabels } from "./labels"
 import { getChipNames, getLanguageOrder, type ChipNames } from "./languages"
 import { updateServers } from "./lock"
-import { parseRoute, routeKey } from "./routes"
+import { pairsOn, parseRoute, routeKey } from "./routes"
 
 /** Language pair advertised by a dictionary server, e.g. `de_en`. */
 export type LanguagePair = string
@@ -210,6 +210,64 @@ const placed = (
   return renamed.includes(server) ? renamed : [...renamed, server]
 }
 
+/** Writes `server` as `bindServer` describes, with `issue` as its issue if set. Only inside `updateServers`. */
+const writeServer = async (
+  server: BoundServer,
+  selectedLanguages: Array<LanguagePair>,
+  movedFrom: string | undefined,
+  issue: ServerIssue | undefined = undefined,
+): Promise<void> => {
+  const [servers, serverByLang, serverIssues, serverLabels, chipNames, order] = await Promise.all([
+    getServers(),
+    getServerByLang(),
+    getServerIssues(),
+    getServerLabels(),
+    getChipNames(),
+    getLanguageOrder(),
+  ])
+
+  const langs = [...new Set([...Object.keys(serverByLang), ...selectedLanguages])]
+  const nextServerByLang = compact(
+    Object.fromEntries(
+      langs.map((lang) => [
+        lang,
+        placed(serverByLang[lang] ?? [], server.url, selectedLanguages.includes(lang), movedFrom),
+      ]),
+    ),
+  )
+
+  const nextServers = { ...servers, [server.url]: server }
+  if (movedFrom !== undefined) {
+    delete nextServers[movedFrom]
+  }
+
+  const names = { ...chipNames[movedFrom ?? ""], ...chipNames[server.url] }
+  const keptNames = Object.fromEntries(
+    Object.entries(names).filter(([lang]) => selectedLanguages.includes(lang)),
+  )
+  const nextChipNames = withoutUrls(chipNames, [server.url, movedFrom])
+
+  await browser.storage.local.set({
+    servers: nextServers,
+    serverByLang: nextServerByLang,
+    serverIssues: {
+      ...withoutUrls(serverIssues, [server.url, movedFrom]),
+      ...(issue === undefined ? {} : { [server.url]: issue }),
+    },
+    serverLabels: withoutUrls(serverLabels, [movedFrom]),
+    chipNames:
+      Object.keys(keptNames).length === 0 ? nextChipNames : { ...nextChipNames, [server.url]: keptNames },
+    ...(movedFrom === undefined
+      ? {}
+      : {
+          languageOrder: order.map((key) => {
+            const route = parseRoute(key)
+            return route?.url === movedFrom ? routeKey({ ...route, url: server.url }) : key
+          }),
+        }),
+  })
+}
+
 /**
  * Make `selectedLanguages` the only languages mapped to `server`, next to any other servers they are on, and clear its
  * issue. Footer names of the languages it no longer has go.
@@ -222,53 +280,30 @@ export const bindServer = (
   movedFrom: string | undefined = undefined,
 ): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
+    updateServers(() => writeServer(server, selectedLanguages, movedFrom)),
+    toError,
+  )
+
+/**
+ * Save what a check of `checked` found. `update` gets the record as it is now, since the user can accept policies or
+ * change settings while the check waits for the server, and returns the new one, with the issue to pause it for if any.
+ * Its languages stay the ones mapped now, and a changed URL is a move.
+ * Resolves to whether it saved: a server removed meanwhile, or bound again with another key, is left alone.
+ */
+export const saveCheckedServer = (
+  checked: Pick<BoundServer, "url" | "key">,
+  update: (current: BoundServer) => { server: BoundServer; issue?: ServerIssue | undefined },
+): ResultAsync<boolean, Error> =>
+  ResultAsync.fromPromise(
     updateServers(async () => {
-      const [servers, serverByLang, serverIssues, serverLabels, chipNames, order] = await Promise.all([
-        getServers(),
-        getServerByLang(),
-        getServerIssues(),
-        getServerLabels(),
-        getChipNames(),
-        getLanguageOrder(),
-      ])
-
-      const langs = [...new Set([...Object.keys(serverByLang), ...selectedLanguages])]
-      const nextServerByLang = compact(
-        Object.fromEntries(
-          langs.map((lang) => [
-            lang,
-            placed(serverByLang[lang] ?? [], server.url, selectedLanguages.includes(lang), movedFrom),
-          ]),
-        ),
-      )
-
-      const nextServers = { ...servers, [server.url]: server }
-      if (movedFrom !== undefined) {
-        delete nextServers[movedFrom]
+      const [current, serverByLang] = await Promise.all([getStoredServer(checked.url), getServerByLang()])
+      if (current === undefined || current.key !== checked.key) {
+        return false
       }
-
-      const names = { ...chipNames[movedFrom ?? ""], ...chipNames[server.url] }
-      const keptNames = Object.fromEntries(
-        Object.entries(names).filter(([lang]) => selectedLanguages.includes(lang)),
-      )
-      const nextChipNames = withoutUrls(chipNames, [server.url, movedFrom])
-
-      await browser.storage.local.set({
-        servers: nextServers,
-        serverByLang: nextServerByLang,
-        serverIssues: withoutUrls(serverIssues, [server.url, movedFrom]),
-        serverLabels: withoutUrls(serverLabels, [movedFrom]),
-        chipNames:
-          Object.keys(keptNames).length === 0 ? nextChipNames : { ...nextChipNames, [server.url]: keptNames },
-        ...(movedFrom === undefined
-          ? {}
-          : {
-              languageOrder: order.map((key) => {
-                const route = parseRoute(key)
-                return route?.url === movedFrom ? routeKey({ ...route, url: server.url }) : key
-              }),
-            }),
-      })
+      const { server, issue } = update(current)
+      const movedFrom = server.url === checked.url ? undefined : checked.url
+      await writeServer(server, pairsOn(serverByLang, checked.url), movedFrom, issue)
+      return true
     }),
     toError,
   )

@@ -20,21 +20,12 @@ const mayRecheck = async (url: string): Promise<boolean> => {
   return true
 }
 
-/**
- * After `url` refused a lookup over its policies: fetch its signed metadata, which pauses it when the policies did
- * change, and say what changed. Unset when the metadata shows no change, the fetch fails, or it ran too recently.
- */
-export const legalReview = async (url: string): Promise<LegalReview | undefined> => {
-  if (!(await mayRecheck(url))) {
-    return undefined
-  }
-  const check = await checkOneServer(url)
-  if (check.isErr() || check.value?.kind !== "legal") {
-    return undefined
-  }
+const readReview = async (url: string): Promise<LegalReview | undefined> => {
+  const check = (await mayRecheck(url)) ? await checkOneServer(url).unwrapOr(undefined) : undefined
   // The check may have followed a move, so the server is read at the address it stored.
-  const [server, issues] = await Promise.all([getStoredServer(check.value.url), getServerIssues()])
-  const issue = issues[check.value.url]
+  const at = check?.url ?? url
+  const [server, issues] = await Promise.all([getStoredServer(at), getServerIssues()])
+  const issue = issues[at]
   if (server === undefined || issue?.kind !== "legal") {
     return undefined
   }
@@ -53,6 +44,29 @@ export const legalReview = async (url: string): Promise<LegalReview | undefined>
     documents,
     pending: documents.length === 0 ? undefined : pending,
   }
+}
+
+/** Reviews being read, by server, so lookups refused together share one metadata fetch and all show what it finds. */
+const reading = new Map<string, Promise<LegalReview | undefined>>()
+
+/**
+ * After `url` refused a lookup over its policies: fetch its signed metadata, unless that ran too recently, which pauses
+ * it when the policies did change, and say what changed. Unset when no verified change waits for the user, or storage
+ * fails. Never rejects.
+ */
+export const legalReview = (url: string): Promise<LegalReview | undefined> => {
+  const started = reading.get(url)
+  if (started !== undefined) {
+    return started
+  }
+  const review = readReview(url)
+    .catch((error: unknown) => {
+      console.warn("Could not check a server's policies", url, error)
+      return undefined
+    })
+    .finally(() => reading.delete(url))
+  reading.set(url, review)
+  return review
 }
 
 /** Accept the policies the popover showed, if they are still the ones waiting. */

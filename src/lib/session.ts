@@ -50,8 +50,8 @@ export const createSession = () => {
     if (reply.ok && reply.lang !== undefined) {
       lastWorked = reply.lang
     }
-    // A failure may be temporary, so only answers are kept.
-    if (reply.ok) {
+    // A failure may be temporary, so only answers are kept. With every server paused, nothing answered.
+    if (reply.ok && reply.tried.length > 0) {
       replies.set(key, reply)
       for (const oldest of replies.keys()) {
         if (replies.size <= MAX_CACHED_REPLIES) {
