@@ -32,6 +32,8 @@ describe("canWrite", () => {
     expect(canWrite("uz", "китоб")).toBe(true)
     expect(canWrite("uz-Latn", "китоб")).toBe(false)
     expect(canWrite("uz", "猫")).toBe(false)
+    expect(canWrite("sh", "књига")).toBe(true)
+    expect(canWrite("ryu", "ちゅら")).toBe(true)
   })
 
   it("goes by a script the code names", () => {

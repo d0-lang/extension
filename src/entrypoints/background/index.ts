@@ -128,7 +128,7 @@ export default defineBackground(() => {
     if (!isLookupRequestMessage(message)) {
       return
     }
-    void answer(message, senderHost(sender), senderHost(sender.tab ?? {})).then(sendResponse)
+    void answer(message, senderHost(sender), sender.tab).then(sendResponse)
     // Chrome only keeps the channel open for `sendResponse` when the listener returns true.
     return true
   })

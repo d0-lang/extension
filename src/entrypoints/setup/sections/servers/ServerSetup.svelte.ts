@@ -224,12 +224,13 @@ export class ServerSetup {
     this.draft = result
     this.privacyUnderstood = false
     const bound = this.servers[result.url] ?? this.servers[result.movedFrom ?? ""]
-    this.context = bound === undefined ? "unblocked" : contextSending(bound)
+    const takesContext = result.meta.features.includes("context")
+    // One that does not take sentences yet is not asked about, so it gets none if it starts to.
+    this.context = bound !== undefined ? contextSending(bound) : takesContext ? "unblocked" : "none"
     this.accepted = bound?.legal
     // A testing server the user already accepted does not warn again.
     const warns = result.meta.legal === undefined && bound?.legal !== null
-    this.asksContext =
-      result.meta.features.includes("context") && (warns || bound?.features?.includes("context") !== true)
+    this.asksContext = takesContext && (warns || bound?.features?.includes("context") !== true)
     this.#keepsContext = bound !== undefined && !warns && !this.asksContext
     if (warns) {
       this.legalLock.start()
@@ -276,7 +277,7 @@ export class ServerSetup {
         languages: this.draft.meta.languages,
         verificationUrls: this.draft.meta.verification_urls,
         features: this.draft.meta.features,
-        ...(this.#keepsContext ? {} : { context: this.context }),
+        ...(this.#keepsContext && !this.isNew ? {} : { context: this.context }),
         legal: acceptedLegal(this.draft.meta.legal),
         sources: creditSources(this.draft.meta.sources),
         ...(this.draft.meta.report_url === undefined ? {} : { reportUrl: this.draft.meta.report_url }),

@@ -47,6 +47,13 @@ describe("unblockSite", () => {
     expect(stored.contextSites).toEqual({ "google.com": false })
   })
 
+  it("leaves a subdomain's own block once the site around it is blocked and unblocked", async () => {
+    stored.contextSites = { "mail.google.com": false }
+    await blockContextSite("www.google.com")
+    await unblockSite("www.google.com", "google.com")
+    expect(stored.contextSites).toEqual({ "mail.google.com": false })
+  })
+
   it("undoes a block from a page on www", async () => {
     await blockContextSite("www.example.com")
     expect(await isSiteBlocked("www.example.com")).toBe(true)

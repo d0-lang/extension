@@ -31,13 +31,13 @@ export const blockedSiteOf = async (host: string): Promise<string | undefined> =
 export const isSiteBlocked = async (host: string): Promise<boolean> =>
   (await blockedSiteOf(host)) !== undefined
 
-/** Blocks `host` without `www.`, replacing the entries it covers. */
+/** Blocks `host` without `www.`. Entries it covers stay, so unblocking it later does not unblock them. */
 export const blockContextSite = (host: string): Promise<void> =>
   updateSites(async () => {
     const site = host.replace(/^www\./, "")
     await browser.storage.local.set({
       contextSites: {
-        ...blockedSites(await getContextSites(), (blocked) => !covers(site, blocked)),
+        ...blockedSites(await getContextSites(), () => true),
         [site]: false,
       },
     })

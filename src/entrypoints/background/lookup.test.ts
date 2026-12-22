@@ -28,10 +28,12 @@ describe("keepsSentence", () => {
     vi.stubGlobal("browser", {
       storage: { local: { get: () => Promise.resolve({ contextSites: { "blocked.example": false } }) } },
     })
-    expect(await keepsSentence("open.example", "open.example")).toBe(false)
+    expect(await keepsSentence("open.example", { url: "https://open.example/" })).toBe(false)
     expect(await keepsSentence("open.example", undefined)).toBe(false)
-    expect(await keepsSentence("blocked.example", "open.example")).toBe(true)
-    expect(await keepsSentence("open.example", "www.blocked.example")).toBe(true)
-    expect(await keepsSentence(undefined, "open.example")).toBe(true)
+    expect(await keepsSentence("blocked.example", { url: "https://open.example/" })).toBe(true)
+    expect(await keepsSentence("open.example", { url: "https://www.blocked.example/" })).toBe(true)
+    expect(await keepsSentence("open.example", { url: "about:blank" })).toBe(false)
+    expect(await keepsSentence("open.example", {})).toBe(true)
+    expect(await keepsSentence(undefined, { url: "https://open.example/" })).toBe(true)
   })
 })
