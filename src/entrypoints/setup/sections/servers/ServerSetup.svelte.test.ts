@@ -33,10 +33,10 @@ afterEach(() => {
 })
 
 /** A server with policies, which answers German. */
-const handshake = (features: Array<string>) =>
+const handshake = (features: Array<string>, key: string) =>
   ({
     url: URL_A,
-    key: "key",
+    key,
     meta: {
       name: "A",
       languages: ["de_en"],
@@ -46,11 +46,11 @@ const handshake = (features: Array<string>) =>
     },
   }) as unknown as HandshakeOk
 
-const review = async (features: Array<string>): Promise<ServerSetup> => {
+const review = async (features: Array<string>, key = "key"): Promise<ServerSetup> => {
   const setup = new ServerSetup()
   await setup.load()
   setup.openAdd()
-  setup.acceptDraft(handshake(features))
+  setup.acceptDraft(handshake(features, key))
   setup.selected = { de_en: true }
   setup.privacyUnderstood = true
   return setup
@@ -88,9 +88,25 @@ describe("ServerSetup, on which sites a server gets sentences from", () => {
     await (await review(["context"])).save()
     await setServerContext({ url: URL_A, key: "key" }, "none")
     const editing = await review(["context"])
+    // Without a `load`, as the save can come before the page hears of it.
     await removeServer(URL_A)
-    await editing.load()
     await editing.save()
     expect((await saved())?.context).toBe("none")
+  })
+
+  it("asks again for another key at the same address, and saves the choice shown", async () => {
+    await (await review(["context"])).save()
+    await setServerContext({ url: URL_A, key: "key" }, "none")
+    const replacing = await review(["context"], "new")
+    expect([replacing.asksContext, replacing.context]).toEqual([true, "none"])
+    await setServerContext({ url: URL_A, key: "key" }, "all")
+    await replacing.save()
+    expect(await saved()).toMatchObject({ key: "new", context: "none" })
+  })
+
+  it("sends none to another key that does not take them yet", async () => {
+    await (await review(["context"])).save()
+    await (await review([], "new")).save()
+    expect(await saved()).toMatchObject({ key: "new", context: "none" })
   })
 })

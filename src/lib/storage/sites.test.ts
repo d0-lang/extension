@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { blockContextSite, blockedSiteOf, isSiteBlocked, unblockSite } from "./sites"
+import { blockContextSite, blockedSitesOf, isSiteBlocked, unblockSites } from "./sites"
 
 vi.mock("./lock", () => ({ updateSites: <T>(update: () => Promise<T>) => update() }))
 
@@ -24,40 +24,27 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("blockedSiteOf", () => {
-  it("finds the entry a host falls under, the widest first", async () => {
+describe("blockedSitesOf", () => {
+  it("finds the entries a host falls under, the widest first", async () => {
     stored.contextSites = { "mail.google.com": false, "google.com": false, "example.com": true }
-    expect(await blockedSiteOf("mail.google.com")).toBe("google.com")
-    expect(await blockedSiteOf("notgoogle.com")).toBeUndefined()
-    expect(await blockedSiteOf("example.com")).toBeUndefined()
+    expect(await blockedSitesOf("mail.google.com")).toEqual(["google.com", "mail.google.com"])
+    expect(await blockedSitesOf("notgoogle.com")).toEqual([])
+    expect(await blockedSitesOf("example.com")).toEqual([])
   })
 })
 
-describe("unblockSite", () => {
-  it("removes every entry the host falls under, and no other", async () => {
-    stored.contextSites = { "mail.google.com": false, "google.com": false, "docs.google.com": false }
-    await unblockSite("mail.google.com", "google.com")
-    expect(stored.contextSites).toEqual({ "docs.google.com": false })
-    expect(await isSiteBlocked("mail.google.com")).toBe(false)
-  })
-
-  it("leaves an entry wider than the one shown", async () => {
-    stored.contextSites = { "mail.google.com": false, "google.com": false }
-    await unblockSite("mail.google.com", "mail.google.com")
-    expect(stored.contextSites).toEqual({ "google.com": false })
+describe("unblockSites", () => {
+  it("removes the entries it is given, and no other", async () => {
+    stored.contextSites = { "a.mail.google.com": false, "mail.google.com": false, "google.com": false }
+    await unblockSites(["google.com", "a.mail.google.com"])
+    expect(stored.contextSites).toEqual({ "mail.google.com": false })
+    expect(await isSiteBlocked("a.mail.google.com")).toBe(true)
   })
 
   it("leaves a subdomain's own block once the site around it is blocked and unblocked", async () => {
     stored.contextSites = { "mail.google.com": false }
-    await blockContextSite("www.google.com")
-    await unblockSite("www.google.com", "google.com")
+    await blockContextSite("google.com")
+    await unblockSites(["google.com"])
     expect(stored.contextSites).toEqual({ "mail.google.com": false })
-  })
-
-  it("undoes a block from a page on www", async () => {
-    await blockContextSite("www.example.com")
-    expect(await isSiteBlocked("www.example.com")).toBe(true)
-    await unblockSite("www.example.com", "example.com")
-    expect(stored.contextSites).toEqual({})
   })
 })

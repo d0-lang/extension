@@ -1,6 +1,6 @@
 /** What the popup can switch for the site in the current tab. */
 import {
-  blockedSiteOf,
+  blockedSitesOf,
   contextSending,
   getServerByLang,
   getServers,
@@ -13,6 +13,8 @@ export type SiteSwitches = {
   host: string
   /** What the switches are for: the host without `www.`, or the blocked entry it falls under. */
   name: string
+  /** The blocked entries it falls under, which switching sentences on removes. */
+  blocks: Array<string>
   /** Whether servers get sentences from here. Unset when blocking the site would not decide it. */
   sentences: boolean | undefined
   /** Unset for a site whose subtitles have no switch of their own. */
@@ -33,21 +35,20 @@ export const readSite = async (url: string | undefined): Promise<SiteSwitches | 
   }
   const host = page.hostname
   const site = switchedSiteOf(host)
-  const [servers, serverByLang, blocked, on] = await Promise.all([
+  const [servers, serverByLang, blocks, on] = await Promise.all([
     getServers(),
     getServerByLang(),
-    blockedSiteOf(host),
+    blockedSitesOf(host),
     site === undefined ? undefined : getSubtitleSwitch(site),
   ])
-  const sentences = blockingDecides(sentenceServers(servers, serverByLang))
-    ? blocked === undefined
-    : undefined
+  const sentences = blockingDecides(sentenceServers(servers, serverByLang)) ? blocks.length === 0 : undefined
   const subtitles = site === undefined || on === undefined ? undefined : { site, on }
   return sentences === undefined && subtitles === undefined
     ? undefined
     : {
         host,
-        name: (sentences === undefined ? undefined : blocked) ?? host.replace(/^www\./, ""),
+        name: (sentences === undefined ? undefined : blocks[0]) ?? host.replace(/^www\./, ""),
+        blocks,
         sentences,
         subtitles,
       }

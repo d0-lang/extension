@@ -39,12 +39,14 @@ describe("readSite", () => {
     expect(await readSite("https://www.example.com/page")).toEqual({
       host: "www.example.com",
       name: "example.com",
+      blocks: [],
       sentences: true,
       subtitles: undefined,
     })
-    stored.contextSites = { "example.com": false }
+    stored.contextSites = { "news.example.com": false, "example.com": false }
     expect(await readSite("https://news.example.com/")).toMatchObject({
       name: "example.com",
+      blocks: ["example.com", "news.example.com"],
       sentences: false,
     })
   })
@@ -67,6 +69,7 @@ describe("readSite", () => {
     expect(await readSite("https://www.youtube.com/watch?v=a")).toEqual({
       host: "www.youtube.com",
       name: "youtube.com",
+      blocks: [],
       sentences: undefined,
       subtitles: { site: "youtube", on: false },
     })

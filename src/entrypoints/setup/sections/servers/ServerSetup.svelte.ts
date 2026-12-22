@@ -32,7 +32,7 @@ export class ServerSetup {
   draft = $state.raw<HandshakeOk | null>(null)
   selected = $state<Record<string, boolean>>({})
   context = $state<ContextSending>("unblocked")
-  /** Whether the review asks for `context`. Once it was asked, it is changed under Sentences. */
+  /** Whether the review asks for `context`. Once it was asked for this key, it is changed under Sentences. */
   asksContext = $state(false)
   /** Set when the draft's server is bound and its choice stays, which another tab may have changed by the save. */
   #keepsContext = false
@@ -225,13 +225,15 @@ export class ServerSetup {
     this.privacyUnderstood = false
     const bound = this.servers[result.url] ?? this.servers[result.movedFrom ?? ""]
     const takesContext = result.meta.features.includes("context")
+    const sameKey = bound?.key === result.key
     // One that does not take sentences yet is not asked about, so it gets none if it starts to.
-    this.context = bound !== undefined ? contextSending(bound) : takesContext ? "unblocked" : "none"
+    this.context =
+      !takesContext && !sameKey ? "none" : bound === undefined ? "unblocked" : contextSending(bound)
     this.accepted = bound?.legal
     // A testing server the user already accepted does not warn again.
     const warns = result.meta.legal === undefined && bound?.legal !== null
-    this.asksContext = takesContext && (warns || bound?.features?.includes("context") !== true)
-    this.#keepsContext = bound !== undefined && !warns && !this.asksContext
+    this.asksContext = takesContext && (warns || !sameKey || bound?.features?.includes("context") !== true)
+    this.#keepsContext = sameKey && !warns && !this.asksContext
     if (warns) {
       this.legalLock.start()
       // Without policies, sentences go only once the user turns them on in this warning.
@@ -277,13 +279,14 @@ export class ServerSetup {
         languages: this.draft.meta.languages,
         verificationUrls: this.draft.meta.verification_urls,
         features: this.draft.meta.features,
-        ...(this.#keepsContext && !this.isNew ? {} : { context: this.context }),
+        context: this.context,
         legal: acceptedLegal(this.draft.meta.legal),
         sources: creditSources(this.draft.meta.sources),
         ...(this.draft.meta.report_url === undefined ? {} : { reportUrl: this.draft.meta.report_url }),
       },
       this.selectedLanguages,
       this.draft.movedFrom,
+      this.#keepsContext,
     ).andThen(() =>
       ResultAsync.fromPromise(this.load(), (cause) =>
         cause instanceof Error ? cause : new Error(String(cause)),

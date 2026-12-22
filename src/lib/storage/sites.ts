@@ -21,20 +21,18 @@ const covers = (blocked: string, host: string): boolean => host === blocked || h
 const blockedSites = (sites: ContextSites, keep: (blocked: string) => boolean): ContextSites =>
   Object.fromEntries(Object.entries(sites).filter(([blocked, on]) => on === false && keep(blocked)))
 
-/** The blocked entry `host` falls under: itself or a parent domain. The widest one when there are several. */
-export const blockedSiteOf = async (host: string): Promise<string | undefined> =>
+/** The blocked entries `host` falls under: itself and its parent domains, the widest first. */
+export const blockedSitesOf = async (host: string): Promise<Array<string>> =>
   Object.keys(blockedSites(await getContextSites(), (blocked) => covers(blocked, host))).sort(
     (a, b) => a.length - b.length,
-  )[0]
+  )
 
 /** Whether `host` or a parent domain of it is blocked. */
-export const isSiteBlocked = async (host: string): Promise<boolean> =>
-  (await blockedSiteOf(host)) !== undefined
+export const isSiteBlocked = async (host: string): Promise<boolean> => (await blockedSitesOf(host)).length > 0
 
-/** Blocks `host` without `www.`. Entries it covers stay, so unblocking it later does not unblock them. */
-export const blockContextSite = (host: string): Promise<void> =>
+/** Blocks `site`. Entries it covers stay, so unblocking it later does not unblock them. */
+export const blockContextSite = (site: string): Promise<void> =>
   updateSites(async () => {
-    const site = host.replace(/^www\./, "")
     await browser.storage.local.set({
       contextSites: {
         ...blockedSites(await getContextSites(), () => true),
@@ -43,20 +41,10 @@ export const blockContextSite = (host: string): Promise<void> =>
     })
   })
 
-/** Unblocks `host` up to `widest`, the entry the user was shown. One added above it meanwhile still blocks `host`. */
-export const unblockSite = (host: string, widest: string): Promise<void> =>
+/** Unblocks these entries alone. Another one can still block the same hosts. */
+export const unblockSites = (entries: ReadonlyArray<string>): Promise<void> =>
   updateSites(async () => {
     await browser.storage.local.set({
-      contextSites: blockedSites(
-        await getContextSites(),
-        (blocked) => !covers(blocked, host) || !covers(widest, blocked),
-      ),
+      contextSites: blockedSites(await getContextSites(), (blocked) => !entries.includes(blocked)),
     })
-  })
-
-/** Unblocks this one entry. A parent domain can still block `host`. */
-export const removeContextSite = (host: string): Promise<void> =>
-  updateSites(async () => {
-    const { [host]: _old, ...rest } = await getContextSites()
-    await browser.storage.local.set({ contextSites: rest })
   })

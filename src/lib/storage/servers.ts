@@ -242,7 +242,7 @@ const writeServer = async (
   server: BoundServer,
   selectedLanguages: Array<LanguagePair>,
   movedFrom: string | undefined,
-  issue: ServerIssue | undefined = undefined,
+  { issue, keepsContext = false }: { issue?: ServerIssue | undefined; keepsContext?: boolean } = {},
 ): Promise<void> => {
   const [servers, serverByLang, serverIssues, serverLabels, chipNames, order] = await Promise.all([
     getServers(),
@@ -263,7 +263,9 @@ const writeServer = async (
     ),
   )
 
-  const context = server.context ?? (servers[server.url] ?? servers[movedFrom ?? ""])?.context
+  const stored = servers[server.url] ?? servers[movedFrom ?? ""]
+  const context =
+    keepsContext && stored?.key === server.key ? (stored.context ?? server.context) : server.context
   const nextServers = {
     ...servers,
     [server.url]: { ...server, ...(context === undefined ? {} : { context }) },
@@ -302,7 +304,7 @@ const writeServer = async (
 /**
  * Make `selectedLanguages` the only languages mapped to `server`, next to any other servers they are on, and clear its
  * issue. Footer names of the languages it no longer has go.
- * Without a `context`, it keeps the one stored now.
+ * With `keepsContext`, the choice stored now wins over the one in `server`, unless it was made for another key.
  * `movedFrom` is replaced by `server` in the languages, their order and their names, and its record, issue and label
  * explanations go.
  */
@@ -310,9 +312,10 @@ export const bindServer = (
   server: BoundServer,
   selectedLanguages: Array<LanguagePair>,
   movedFrom: string | undefined = undefined,
+  keepsContext = false,
 ): ResultAsync<void, Error> =>
   ResultAsync.fromPromise(
-    updateServers(() => writeServer(server, selectedLanguages, movedFrom)),
+    updateServers(() => writeServer(server, selectedLanguages, movedFrom, { keepsContext })),
     toError,
   )
 
@@ -334,7 +337,7 @@ export const saveCheckedServer = (
       }
       const { server, issue } = update(current)
       const movedFrom = server.url === checked.url ? undefined : checked.url
-      await writeServer(server, pairsOn(serverByLang, checked.url), movedFrom, issue)
+      await writeServer(server, pairsOn(serverByLang, checked.url), movedFrom, { issue })
       return true
     }),
     toError,

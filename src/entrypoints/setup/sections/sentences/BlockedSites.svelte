@@ -8,8 +8,8 @@
     getContextSites,
     getServerByLang,
     getServers,
-    removeContextSite,
     sentenceServers,
+    unblockSites,
   } from "$lib/storage"
   import { siteHost } from "./site-host"
 
@@ -76,7 +76,7 @@
           size="icon-sm"
           aria-label="Unblock {host}"
           title="Unblock"
-          onclick={() => void removeContextSite(host)}
+          onclick={() => void unblockSites([host])}
         >
           <XIcon />
         </Button>

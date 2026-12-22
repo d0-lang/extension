@@ -75,14 +75,20 @@ describe("setServerContext and bindServer", () => {
     expect(stored.servers).toEqual({ [A]: { ...server(A), key: "new" } })
   })
 
-  it("keep the stored choice when a save does not say one, also after a move", async () => {
+  it("keep the stored choice when a save is told to, also after a move", async () => {
     stored.servers = { [A]: { ...server(A), context: "none" } }
-    await bindServer(server(A), ["de_en"])
+    await bindServer({ ...server(A), context: "all" }, ["de_en"], undefined, true)
     expect(stored.servers).toEqual({ [A]: { ...server(A), context: "none" } })
-    await bindServer(server(MOVED), ["de_en"], A)
+    await bindServer({ ...server(MOVED), context: "all" }, ["de_en"], A, true)
     expect(stored.servers).toEqual({ [MOVED]: { ...server(MOVED), context: "none" } })
     await bindServer({ ...server(MOVED), context: "all" }, ["de_en"])
     expect(stored.servers).toEqual({ [MOVED]: { ...server(MOVED), context: "all" } })
+  })
+
+  it("do not keep a choice made for another key", async () => {
+    stored.servers = { [A]: { ...server(A), key: "old", context: "all" } }
+    await bindServer({ ...server(A), context: "none" }, ["de_en"], undefined, true)
+    expect(stored.servers).toEqual({ [A]: { ...server(A), context: "none" } })
   })
 })
 
