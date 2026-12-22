@@ -26,6 +26,14 @@ describe("fadeMore", () => {
     stop()
   })
 
+  it("does not mark one with only its padding below", async () => {
+    const { scroller } = scrollerOf(108)
+    const stop = fadeMore(scroller)
+    await settled()
+    expect(scroller.hasAttribute("data-more")).toBe(false)
+    stop()
+  })
+
   it("does not mark one that shows everything, until what it holds grows", async () => {
     const { scroller, content } = scrollerOf(80)
     const stop = fadeMore(scroller)

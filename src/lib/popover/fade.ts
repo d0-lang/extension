@@ -1,10 +1,13 @@
+/** The padding under the last line, which is nothing to scroll to. */
+const PADDING_PX = 8
+
 /** Marks a scroller with `data-more` while there is more below what it shows, which fades its end. */
 export const fadeMore = (scroller: HTMLElement): (() => void) => {
   const measure = () =>
     scroller.toggleAttribute(
       "data-more",
-      // Heights are rounded and the scroll position is not, so the end can be up to a pixel off.
-      scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1,
+      // The scroll position is not rounded, so the end can be up to a pixel off.
+      scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > PADDING_PX + 1,
     )
   const observer = new ResizeObserver(measure)
   observer.observe(scroller)
