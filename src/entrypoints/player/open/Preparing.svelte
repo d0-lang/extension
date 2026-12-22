@@ -26,7 +26,10 @@
         aria-valuemax={100}
         aria-valuenow={Math.round(share * 100)}
       >
-        <div class="bg-primary h-full transition-[width]" style:width="{share * 100}%"></div>
+        <div
+          class="bg-primary h-full transition-[width] motion-reduce:transition-none"
+          style:width="{share * 100}%"
+        ></div>
       </div>
       <span class="text-muted-foreground text-sm tabular-nums">{Math.round(share * 100)}%</span>
     </div>
