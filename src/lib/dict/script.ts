@@ -23,6 +23,7 @@ const OTHER_SCRIPTS: Record<string, Array<string>> = {
   mn: ["Mong"],
   ms: ["Arab"],
   pa: ["Arab"],
+  pi: ["Deva", "Khmr", "Mymr", "Sinh", "Thai"],
   pnt: ["Cyrl"],
   ro: ["Cyrl"],
   rom: ["Cyrl"],
