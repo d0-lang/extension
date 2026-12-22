@@ -31,9 +31,9 @@
         Sending {sort.sendingAll.done + 1} of {sort.sendingAll.of}…
       {:else}
         Send all {go}
-        <span class="ms-1 flex gap-1"
-          ><Keycap class="border-primary-foreground/40 text-primary-foreground">Ctrl</Keycap><Keycap
-            class="border-primary-foreground/40 text-primary-foreground">Enter</Keycap
+        <span class="touch:hidden ms-1 flex gap-1"
+          ><Keycap class="border-primary-foreground/40 text-primary-foreground touch:hidden">Ctrl</Keycap
+          ><Keycap class="border-primary-foreground/40 text-primary-foreground touch:hidden">Enter</Keycap
           ></span
         >
       {/if}
@@ -45,7 +45,7 @@
       disabled={count === 0 || sort.sendingAll !== undefined}
       onclick={() => sort.showCards()}
     >
-      Check one by one <Keycap class="ms-1">Enter</Keycap>
+      Check one by one <Keycap class="touch:hidden ms-1">Enter</Keycap>
     </Button>
   </div>
   {#if sort.error !== undefined}

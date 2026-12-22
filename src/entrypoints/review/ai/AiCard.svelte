@@ -123,7 +123,7 @@
     {/if}
     <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
       <Button variant="outline" size="lg" class="h-11" onclick={() => (sort.editing = true)}>
-        Edit <Keycap>E</Keycap>
+        Edit <Keycap class="touch:hidden">E</Keycap>
       </Button>
       <Button
         size="lg"
@@ -132,7 +132,7 @@
         onclick={() => void review.send()}
       >
         {review.sending ? "Sending…" : "Send to Anki"}
-        <Keycap class="border-primary-foreground/40 text-primary-foreground">Enter</Keycap>
+        <Keycap class="border-primary-foreground/40 text-primary-foreground touch:hidden">Enter</Keycap>
       </Button>
     </div>
   </div>

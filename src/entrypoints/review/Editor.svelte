@@ -138,7 +138,7 @@
         ><Deck class="size-4" single={(tossing ?? review.seeds.length) === 1} /></span
       >
       Send to Anki
-      <Keycap>Ctrl</Keycap><Keycap>Enter</Keycap>
+      <Keycap class="touch:hidden">Ctrl</Keycap><Keycap class="touch:hidden">Enter</Keycap>
     </Button>
     <Button
       class={buttonRing("drop")}
@@ -149,10 +149,10 @@
       }}
     >
       {review.dropArmed ? "Drop it for good?" : "Drop"}
-      <Keycap>X</Keycap>
+      <Keycap class="touch:hidden">X</Keycap>
     </Button>
     {#if review.dropArmed}
-      <p class="text-muted-foreground text-sm">
+      <p class="text-muted-foreground touch:hidden text-sm">
         Press <Keycap>X</Keycap> again, or <Keycap>Esc</Keycap> to keep it.
       </p>
     {:else if !hasMeaning(seed, draft)}

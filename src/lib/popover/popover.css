@@ -39,6 +39,11 @@
   width: min(420px, calc(100vw - 16px));
 }
 
+/* More to scroll to. Light, so the last line can still be read. */
+[data-popover-scroll][data-more] {
+  mask-image: linear-gradient(to top, rgb(0 0 0 / 35%), #000 24px);
+}
+
 /* Out of the word it opens on, barely, as it plays on every lookup. */
 .dict-popover {
   animation: dict-popover-in 80ms ease-out;

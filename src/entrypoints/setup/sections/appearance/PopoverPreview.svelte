@@ -9,7 +9,6 @@
   import EntryList from "$lib/popover/EntryList.svelte"
   import LanguageBar from "$lib/popover/LanguageBar.svelte"
   import SourceList from "$lib/popover/SourceList.svelte"
-  import SourcesButton from "$lib/popover/SourcesButton.svelte"
   import { steppedLanguage } from "$lib/popover/reply"
   import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
   import { cn } from "$lib/utils"
@@ -155,22 +154,17 @@
       </p>
     {:else}
       <div class="flex flex-col gap-2 px-2.5 py-2">
-        <div class="relative flex flex-col gap-2">
-          <EntryList
-            {entries}
-            language="en_en"
-            server={undefined}
-            labels={SAMPLE_LABELS}
-            showIpa={isShownIn(shownIpa, shownPair)}
-            showLabels={isShownIn(shownLabels, shownPair)}
-            {audio}
-            follow={(target) => open({ word: target })}
-            reserveEnd={links.length > 0}
-          />
-          {#if links.length > 0}
-            <SourcesButton open={() => open({ ...view, sources: links })} />
-          {/if}
-        </div>
+        <EntryList
+          {entries}
+          language="en_en"
+          server={undefined}
+          labels={SAMPLE_LABELS}
+          showIpa={isShownIn(shownIpa, shownPair)}
+          showLabels={isShownIn(shownLabels, shownPair)}
+          {audio}
+          follow={(target) => open({ word: target })}
+          sources={links.length > 0 ? () => open({ ...view, sources: links }) : undefined}
+        />
       </div>
     {/if}
     {#if languages.length > 1 && view.sources === undefined}

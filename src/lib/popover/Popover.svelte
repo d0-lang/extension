@@ -16,6 +16,7 @@
   import { highlightRanges, type Paint } from "./highlight"
   import {
     errorText,
+    missText,
     pausedNote,
     shownEntries,
     shownLanguage,
@@ -25,10 +26,10 @@
     wholeOnTop,
     type Split,
   } from "./reply"
+  import { fadeMore } from "./fade"
   import LegalReview from "./LegalReview.svelte"
   import SegmentTabs from "./SegmentTabs.svelte"
   import SourceList from "$lib/popover/SourceList.svelte"
-  import SourcesButton from "$lib/popover/SourcesButton.svelte"
 
   let {
     word,
@@ -510,6 +511,7 @@
         {#if view.sources !== undefined}
           <div
             {@attach restoreScroll}
+            {@attach fadeMore}
             data-popover-scroll
             class="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2.5 py-2"
           >
@@ -523,7 +525,7 @@
           </p>
         {:else if entries.length === 0}
           <p class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
-            No entries for {view.word}{shown === undefined ? "" : ` in ${shown.name}`}.
+            {missText(view.word, shown, result.languages)}
           </p>
           {#if result.paused.length > 0}
             {@const note = pausedNote(result.paused)}
@@ -549,33 +551,29 @@
           {/if}
           <div
             {@attach restoreScroll}
+            {@attach fadeMore}
             data-popover-scroll
             role={split === undefined ? undefined : "tabpanel"}
             class="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
           >
-            <div class="relative flex flex-col gap-2">
-              <EntryList
-                entries={tabEntries}
-                language={shownLanguage(result)}
-                server={result.server}
-                labels={result.labels}
-                showIpa={isShownIn(shownIpa, result.lang)}
-                showLabels={isShownIn(shownLabels, result.lang)}
-                {audio}
-                follow={followLink}
-                reserveEnd={links.length > 0}
-                whole={split === undefined || shownTab === undefined ? 0 : wholeOnTop(split, shownTab)}
-                keep={keeping === undefined
-                  ? undefined
-                  : {
-                      state: (entry) => keepState(kept, inAnki, entry.lemma),
-                      toggle: (listed, index) => void toggleKeep(result, listed, index),
-                    }}
-              />
-              {#if links.length > 0}
-                <SourcesButton open={() => openSources(links)} />
-              {/if}
-            </div>
+            <EntryList
+              entries={tabEntries}
+              language={shownLanguage(result)}
+              server={result.server}
+              labels={result.labels}
+              showIpa={isShownIn(shownIpa, result.lang)}
+              showLabels={isShownIn(shownLabels, result.lang)}
+              {audio}
+              follow={followLink}
+              sources={links.length > 0 ? () => openSources(links) : undefined}
+              whole={split === undefined || shownTab === undefined ? 0 : wholeOnTop(split, shownTab)}
+              keep={keeping === undefined
+                ? undefined
+                : {
+                    state: (entry) => keepState(kept, inAnki, entry.lemma),
+                    toggle: (listed, index) => void toggleKeep(result, listed, index),
+                  }}
+            />
           </div>
         {/if}
       {/await}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Keycap from "$lib/components/Keycap.svelte"
   import type { BoundRoute } from "$lib/dict/lookup"
   import { pairName } from "$lib/languages"
   import { WHEEL_LINE_PX } from "../page/hold"
@@ -156,6 +157,7 @@
 </script>
 
 <div class="mt-auto flex shrink-0 items-center gap-2 border-t p-2 select-none">
+  <Keycap class="touch:hidden shrink-0" title="Previous language">Z</Keycap>
   <div
     bind:this={strip}
     {@attach wheelScrolls}
@@ -194,4 +196,5 @@
       </button>
     {/each}
   </div>
+  <Keycap class="touch:hidden shrink-0" title="Next language">C</Keycap>
 </div>

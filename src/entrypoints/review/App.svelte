@@ -260,7 +260,7 @@
           {#if sort.view === "cards"}
             <Button variant="ghost" size="sm" onclick={() => (sort.editing = false)}>
               <ArrowLeftIcon />
-              Back to the card <Keycap>Esc</Keycap>
+              Back to the card <Keycap class="touch:hidden">Esc</Keycap>
             </Button>
           {:else}
             {#if unsorted > 0}

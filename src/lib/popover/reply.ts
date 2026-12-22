@@ -9,6 +9,7 @@ import {
 import type { DictError } from "$lib/dict/errors"
 import type { LookupEntry, LookupSegment } from "$lib/dict/types"
 import type { BoundRoute } from "$lib/dict/lookup"
+import { languageName, sourceOf } from "$lib/languages"
 import { answeredRoute, type LookupReply } from "$lib/messages"
 import { routeKey } from "$lib/storage/routes"
 
@@ -108,6 +109,23 @@ export const shownSplit = (
   const start = offsetIn?.(whole) ?? whole.indexOf(word)
   const texts = parts.map(({ text }) => text)
   return { ...shown, clicked: partsCovering(texts, start, start + word.length) }
+}
+
+/**
+ * What a miss for `word` says. `asked` is the only route it was looked up in, when there was just one. It goes by the
+ * footer's name too when `bound` has others for its language.
+ */
+export const missText = (
+  word: string,
+  asked: BoundRoute | undefined,
+  bound: ReadonlyArray<BoundRoute>,
+): string => {
+  if (asked === undefined) {
+    return `No entries for ${word}.`
+  }
+  const source = sourceOf(asked.lang)
+  const alone = bound.filter(({ lang }) => sourceOf(lang) === source).length < 2
+  return `No ${languageName(source)} entry for ${word}${alone ? "" : ` in ${asked.name}`}.`
 }
 
 /**

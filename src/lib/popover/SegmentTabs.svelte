@@ -24,7 +24,7 @@
 <!-- Outside the scroller, so it stays in view while the entries scroll. -->
 <div class="flex shrink-0 items-center gap-2 border-b px-2.5 py-1.5">
   {#if stepping}
-    <Keycap class="shrink-0" title="Previous part">A</Keycap>
+    <Keycap class="touch:hidden shrink-0" title="Previous part">A</Keycap>
   {/if}
   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-0.5 gap-y-0.5" role="tablist">
     {#each split.parts as part, partIndex (partIndex)}
@@ -49,6 +49,6 @@
     {/each}
   </div>
   {#if stepping}
-    <Keycap class="shrink-0" title="Next part">D</Keycap>
+    <Keycap class="touch:hidden shrink-0" title="Next part">D</Keycap>
   {/if}
 </div>
