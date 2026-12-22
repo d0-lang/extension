@@ -63,7 +63,9 @@
     </Button>
     <span class="text-muted-foreground text-sm tabular-nums">{position} of {total}</span>
     <span class="bg-muted h-1 flex-1 overflow-hidden rounded-full" aria-hidden="true">
-      <span class="bg-link block h-full transition-[width]" style:width="{((position - 1) / total) * 100}%"
+      <span
+        class="bg-link block h-full transition-[width] motion-reduce:transition-none"
+        style:width="{((position - 1) / total) * 100}%"
       ></span>
     </span>
     <Button

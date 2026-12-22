@@ -1,19 +1,48 @@
 <script lang="ts">
-  import Deck from "$lib/components/Deck.svelte"
+  import { prefersReducedMotion } from "svelte/motion"
   import Keycap from "$lib/components/Keycap.svelte"
   import { Button } from "$lib/components/ui/button"
+  import Hand from "./Hand.svelte"
+  import { emptyHand } from "./hand"
   import type { AiSort } from "./sort.svelte"
 
   let { sort }: { sort: AiSort } = $props()
 
   const count = $derived(sort.aiSeeds.length)
   const go = $derived(sort.sendable.length)
+
+  /** The title's count, which holds while the cards go, as the button counts them. */
+  let ready = $state(0)
+  $effect.pre(() => {
+    if (sort.sendingAll === undefined && count > 0) {
+      ready = count
+    }
+  })
+
+  /** Once Send all has sent every card, the last ones fly off as the rest of the screen clears. */
+  const clear = (screen: HTMLElement) => {
+    if (sort.view !== "done" || prefersReducedMotion.current) {
+      return { duration: 0 }
+    }
+    let duration = 0
+    for (const part of screen.children) {
+      if (part instanceof HTMLElement && part.dataset.hand !== undefined) {
+        duration = emptyHand(part)
+      } else {
+        part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards" })
+      }
+    }
+    return { duration }
+  }
 </script>
 
-<div class="mx-auto flex w-full max-w-md flex-col gap-5 pt-[clamp(1.5rem,9vh,6rem)] text-center">
-  <Deck class="text-muted-foreground mx-auto size-20" />
+<div
+  out:clear|global
+  class="mx-auto flex w-full max-w-md flex-col gap-5 pt-[clamp(1.5rem,9vh,6rem)] text-center"
+>
+  <Hand {count} />
   <div class="flex flex-col gap-2">
-    <h1 class="text-3xl font-semibold tracking-tight">{count} {count === 1 ? "card" : "cards"} ready</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">{ready} {ready === 1 ? "card" : "cards"} ready</h1>
     {#if count > go}
       <p class="text-muted-foreground">
         Send all leaves the {count - go} with a meaning the AI wrote for you to check.
