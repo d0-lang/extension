@@ -89,6 +89,18 @@
   background: oklch(0.785 0.115 274.713 / 0.3);
 }
 
+/* The word picked by key or gamepad. An outline, so it moves nothing and can be told from the pointer's hover. */
+[data-dadict-captions] [data-word][data-cursor] {
+  border-radius: 0.15em;
+  background: rgb(255 255 255 / 0.25);
+  box-shadow: 0 0 0 0.09em #fff;
+}
+
+[data-dadict-captions] [data-word][data-cursor][data-mark="tint"] {
+  background: oklch(0.785 0.115 274.713 / 0.3);
+  box-shadow: 0 0 0 0.09em oklch(0.785 0.115 274.713);
+}
+
 /* The menu a right-click on the subtitles opens, like the player's own. */
 [data-dadict-menu] {
   position: absolute;

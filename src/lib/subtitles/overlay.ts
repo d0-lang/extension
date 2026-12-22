@@ -169,7 +169,7 @@ const tint = (root: HTMLElement, ranges: ReadonlyArray<Range>): (() => void) => 
 }
 
 /** A click on `word`, which holds a reading's characters in a span of their own when it has one. */
-const hitOn = (word: HTMLElement): WordHit | undefined => {
+export const hitOn = (word: HTMLElement): WordHit | undefined => {
   const range = textRangeOf(word)
   if (range === undefined) {
     return undefined

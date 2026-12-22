@@ -1,15 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
-import { showSubtitles, type Frame } from "./controller"
+import type { WordHit } from "../page/pick"
+import { showSubtitles, type Frame, type Subtitles } from "./controller"
 
 const host = { bars: () => ({ top: 0, bottom: 0 }) }
 let popoverOpen = false
+let subtitles: Subtitles | undefined
 const options = {
   isEnabled: () => true,
-  lookUp: () => {},
+  lookUp: vi.fn((_hit: WordHit) => {
+    popoverOpen = true
+  }),
   isShown: () => false,
   isOpen: () => popoverOpen,
-  close: () => {},
+  close: () => {
+    popoverOpen = false
+    subtitles?.popoverClosed()
+  },
 }
 
 let page = new AbortController()
@@ -42,6 +49,8 @@ afterEach(() => {
   page.abort()
   page = new AbortController()
   popoverOpen = false
+  subtitles = undefined
+  options.lookUp.mockClear()
   vi.unstubAllGlobals()
   document.body.innerHTML = ""
 })
@@ -80,14 +89,20 @@ it("leaves the site its own subtitles when a frame fails, and shows them again o
   warn.mockRestore()
 })
 
-describe("the jump keys", () => {
+describe("the keys", () => {
   /** Subtitles over a stand-in for the video, which only keeps its time and whether it plays. */
-  const showOver = async (ms: number, more: Partial<Frame> = {}, takesJumpKeys = true) => {
+  const showOver = async (ms: number, more: Partial<Frame> = {}, isSteered = true) => {
     document.body.innerHTML = `<div class="player" style="position: relative; width: 640px; height: 360px"></div><input>`
     const video = {
       currentTime: ms / 1000,
       paused: true,
-      play: vi.fn(async () => {}),
+      play: vi.fn(async () => {
+        video.paused = false
+      }),
+      pause: () => {
+        video.paused = true
+      },
+      addEventListener: () => {},
     }
     const frame: Frame = {
       player: document.querySelector<HTMLElement>(".player")!,
@@ -95,8 +110,8 @@ describe("the jump keys", () => {
       track: {
         lang: "pl",
         cues: [
-          { startMs: 1000, endMs: 2000, text: "Raz" },
-          { startMs: 2000, endMs: 3000, text: "Dwa" },
+          { startMs: 1000, endMs: 2000, text: "Raz jeszcze" },
+          { startMs: 2000, endMs: 3000, text: "Dwa lub trzy" },
         ],
         fast: false,
       },
@@ -104,13 +119,14 @@ describe("the jump keys", () => {
       key: undefined,
       ...more,
     }
-    showSubtitles(createContext(), options, {
+    subtitles = showSubtitles(createContext(), options, {
       host,
       isOn: async () => true,
       keys: [],
       frame: () => frame,
-      takesJumpKeys: () => takesJumpKeys,
-    }).start()
+      isSteered: () => isSteered,
+    })
+    subtitles.start()
     await vi.waitFor(() => expect(document.querySelector("[data-dadict-captions]")).not.toBeNull())
     return video
   }
@@ -160,5 +176,66 @@ describe("the jump keys", () => {
     video = await showOver(2500, {}, false)
     expect(press("KeyA")).toBe(true)
     expect(video.currentTime).toBe(2.5)
+  })
+
+  const picked = () => document.querySelector("[data-cursor]")?.textContent
+
+  it("pick a word, move between words into the line before, and look one up", async () => {
+    const video = await showOver(2500)
+    video.paused = false
+    expect(press("KeyW")).toBe(false)
+    expect(video.paused).toBe(true)
+    expect(picked()).toBe("trzy")
+    press("KeyA")
+    press("ArrowLeft")
+    expect(picked()).toBe("Dwa")
+    press("KeyA")
+    expect(picked()).toBe("jeszcze")
+    press("KeyD")
+    expect(picked()).toBe("Dwa")
+    press("KeyW")
+    expect(options.lookUp.mock.calls.map(([hit]) => hit.word)).toEqual(["Dwa"])
+    expect(video.currentTime).toBe(2.5)
+  })
+
+  it("go back a step at a time, and play a video on only when the word paused it", async () => {
+    const video = await showOver(2500)
+    video.paused = false
+    press("KeyW")
+    press("Enter")
+    expect(popoverOpen).toBe(true)
+    // Escape is the popover's own while it is open.
+    options.close()
+    expect(picked()).toBe("trzy")
+    expect(video.paused).toBe(true)
+    press("Escape")
+    expect(picked()).toBeUndefined()
+    expect(video.paused).toBe(false)
+    video.paused = true
+    press("KeyW")
+    press("Escape")
+    expect(video.paused).toBe(true)
+  })
+
+  it("go on to the next word from an open popover with the arrows", async () => {
+    await showOver(2500)
+    press("KeyW")
+    press("KeyW")
+    expect(press("KeyA")).toBe(true)
+    press("ArrowLeft")
+    expect(popoverOpen).toBe(false)
+    expect(picked()).toBe("lub")
+  })
+
+  it("let go of the word when the video plays by other means, or the line is played again", async () => {
+    const video = await showOver(2500)
+    press("KeyW")
+    video.paused = false
+    await vi.waitFor(() => expect(picked()).toBeUndefined())
+    press("KeyW")
+    press("KeyS")
+    expect(picked()).toBeUndefined()
+    expect(video.currentTime).toBeCloseTo(2.005)
+    expect(video.paused).toBe(false)
   })
 })

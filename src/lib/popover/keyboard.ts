@@ -15,11 +15,11 @@ const PLAY_KEY = "KeyE"
 const KEEP_KEY = "KeyQ"
 const REPORT_KEY = "KeyB"
 
-/** The keep button a real Q press is clicking, so its handler can tell that click from one the page made. */
+/** The keep button a real Q or gamepad press is clicking, so its handler can tell that click from one the page made. */
 let pressedKeep: EventTarget | undefined
 
 /**
- * Whether a click on a keep button is the user's: a real click, or the one click a real Q made on that button. A page
+ * Whether a click on a keep button is the user's: a real click, or the one click a real Q or gamepad made on that button. A page
  * can click a button or make up the key itself, which would keep the page's sentence without the user choosing to.
  * The page also sees Q's click bubble, so another click it makes meanwhile, on any button, does not count.
  */
@@ -51,6 +51,19 @@ export type KeyActions = {
   /** Opens the report page. Without it B reaches the page. */
   report?: () => void
 }
+
+/** The open popover's actions, for what is not a key, like a gamepad. */
+export type PopoverControls = {
+  play: () => void
+  keep: () => void
+  /** `amount` is from -1, up at full speed, to 1. */
+  scroll: (amount: number, elapsedMs: number) => void
+}
+
+let controls: PopoverControls | undefined
+
+/** The controls of the popover that listens for keys now, if any. */
+export const openControls = (): PopoverControls | undefined => controls
 
 /** Listen on the page until the returned function is called. Keys the popover uses do not reach the page. */
 export const listenForKeys = ({
@@ -133,6 +146,20 @@ export const listenForKeys = ({
     }
   }
 
+  /** Clicks the topmost keep button as the user, once unless `click` is false. Whether there is one. */
+  const keepShown = (click: boolean): boolean => {
+    const button = keeps ? topmostShown("[data-keep]") : undefined
+    if (button !== undefined && click) {
+      pressedKeep = button
+      try {
+        button.click()
+      } finally {
+        pressedKeep = undefined
+      }
+    }
+    return button !== undefined
+  }
+
   const handleKey = (event: KeyboardEvent): boolean => {
     const segmentStep = segmentSteps[event.code]
     if (segmentStep !== undefined) {
@@ -148,16 +175,7 @@ export const listenForKeys = ({
       return startScroll(event.code, scrollStep)
     }
     if (event.code === KEEP_KEY) {
-      const button = keeps && event.isTrusted ? topmostShown("[data-keep]") : undefined
-      if (button !== undefined && !event.repeat) {
-        pressedKeep = button
-        try {
-          button.click()
-        } finally {
-          pressedKeep = undefined
-        }
-      }
-      return button !== undefined
+      return event.isTrusted && keepShown(!event.repeat)
     }
     if (event.code === REPORT_KEY) {
       // Only a real B, so a page can't open tabs.
@@ -207,7 +225,21 @@ export const listenForKeys = ({
     ...(keeps ? [KEEP_KEY] : []),
     ...(report === undefined ? [] : [REPORT_KEY]),
   ])
+  const own: PopoverControls = {
+    play: playShown,
+    keep: () => void keepShown(true),
+    scroll: (amount, elapsedMs) => {
+      const target = scroller()
+      if (target !== undefined) {
+        target.scrollTop += amount * elapsedMs * SCROLL_PX_PER_MS
+      }
+    },
+  }
+  controls = own
   return () => {
+    if (controls === own) {
+      controls = undefined
+    }
     restoreAccessKeys()
     window.removeEventListener("keydown", onKeyDown, { capture: true })
     window.removeEventListener("keyup", onKeyUp, { capture: true })

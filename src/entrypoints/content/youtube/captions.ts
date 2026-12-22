@@ -49,7 +49,7 @@ export const showYouTubeCaptions = (ctx: ContentScriptContext, options: Subtitle
     host: YOUTUBE_HOST,
     isOn: getYoutubeCaptions,
     keys: ["youtubeCaptions"],
-    takesJumpKeys: (player) => !isSpherical(player),
+    isSteered: (player) => !isSpherical(player),
     frame: () => {
       // YouTube changes video without loading a new page.
       if (location.href !== href) {

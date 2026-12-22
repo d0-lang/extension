@@ -7,17 +7,16 @@ import {
 } from "$lib/storage"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { listenWhileValid } from "../listen"
-import { isTyping } from "../page/hold"
 import type { WordHit } from "../page/pick"
 import type { Paint } from "../popover/highlight"
 import { addCopyMenu } from "./copy"
 import { shownAt, translationAt, type Cue } from "./cues"
-import { jumpOf, jumpTime, type Jump } from "./jump"
 import { oneLine } from "./lines"
 import type { Host } from "./host"
 import { createOverlay, removeLeftovers, type Overlay } from "./overlay"
 import { keepPressFromPage } from "./press"
 import type { Shown } from "./rows"
+import { createSteering } from "./steer"
 
 export type SubtitlesOptions = {
   /** Word lookup as a whole. Without it the subtitles are the site's own. */
@@ -59,8 +58,8 @@ export type Source = {
   keys: ReadonlyArray<string>
   /** What shows now, or `undefined` when the extension's subtitles are not to show, leaving the site's own. */
   frame: (settings: SubtitleSettings) => Frame | undefined
-  /** Whether A, S and D jump between lines in `player`. Without it they stay the site's. */
-  takesJumpKeys?: (player: HTMLElement) => boolean
+  /** Whether keys and a gamepad steer the subtitles in `player`. Without it the keys stay the site's. */
+  isSteered?: (player: HTMLElement) => boolean
 }
 
 /** `shown` and its line before, each on one line when `long`, for the overlay to wrap. */
@@ -132,11 +131,27 @@ export const showSubtitles = (
       () => {
         // A `play` queued just before the pause arrives after it, with the video paused again.
         if (!video.paused) {
+          steering?.drop()
           close()
         }
       },
       { signal: AbortSignal.any([stopWatchingPlay.signal, ctx.signal]) },
     )
+  }
+
+  /** Pauses `video` until the popover closes, or a word picked by key is let go. */
+  const pause = (video: HTMLVideoElement) => {
+    if (!video.paused) {
+      video.pause()
+      pausedVideo = video
+      watchPlay(video)
+    }
+  }
+
+  const leavePaused = () => {
+    stopWatchingPlay?.abort()
+    stopWatchingPlay = undefined
+    pausedVideo = undefined
   }
 
   const onWord = (hit: WordHit) => {
@@ -153,12 +168,12 @@ export const showSubtitles = (
     // subtitles move.
     lookingUp = true
     overlay.hold(true)
-    const { video } = frame
-    if (!video.paused) {
-      video.pause()
-      pausedVideo = video
-      watchPlay(video)
-    }
+    pause(frame.video)
+  }
+
+  const onClick = (hit: WordHit) => {
+    steering?.drop()
+    onWord(hit)
   }
 
   const update = () => {
@@ -177,7 +192,7 @@ export const showSubtitles = (
     const slide = settings.slide && !(settings.calm && track.fast)
     if (overlay?.player !== player || overlaySlides !== slide) {
       removeOverlay()
-      overlay = createOverlay(ctx, player, source.host, onWord, { ...settings, slide })
+      overlay = createOverlay(ctx, player, source.host, onClick, { ...settings, slide })
       overlay.hold(lookingUp)
       copyMenu = addCopyMenu(ctx, overlay, close)
       overlaySlides = slide
@@ -194,42 +209,30 @@ export const showSubtitles = (
     )
   }
 
-  /** Moves the video to the line `jump` leads to. False when there is none, so the key reaches the page. */
-  const jumpTo = (jump: Jump): boolean => {
-    if (frame === undefined || frame.hidden || source.takesJumpKeys?.(frame.player) !== true) {
-      return false
-    }
-    const { video, track, shiftMs = 0 } = frame
-    const start = jumpTime(track.cues, video.currentTime * 1000 - shiftMs, jump)
-    if (start === undefined) {
-      return false
-    }
-    video.currentTime = Math.max(0, (start + shiftMs) / 1000)
-    // Saying a line again is to hear it. The other jumps leave a paused video paused.
-    if (jump === 0 && video.paused) {
-      void video.play().catch(() => {})
-    }
-    return true
-  }
-  ctx.addEventListener(
-    window,
-    "keydown",
-    (event) => {
-      const jump = jumpOf(event)
-      // An open popover has these keys for itself.
-      if (jump !== undefined && !isOpen() && !isTyping() && jumpTo(jump)) {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-      }
-    },
-    { capture: true },
-  )
+  const steering =
+    source.isSteered === undefined
+      ? undefined
+      : createSteering(ctx, {
+          shown: () =>
+            frame === undefined ||
+            overlay === undefined ||
+            frame.hidden ||
+            source.isSteered?.(frame.player) !== true
+              ? undefined
+              : { frame, overlay },
+          lookUp: onWord,
+          isOpen: () => lookingUp || isOpen(),
+          close,
+          pause,
+          leavePaused,
+        })
 
   /** Whether the last update failed, so a failure that goes on is reported once. */
   let failing = false
-  const tick = () => {
+  const tick = (now: number) => {
     try {
       update()
+      steering?.follow(now)
       failing = false
     } catch (error) {
       // Without the overlay, the site's own subtitles show, and the next frame tries again.
@@ -247,23 +250,27 @@ export const showSubtitles = (
     start: () => {
       if (!running) {
         running = true
-        tick()
+        tick(performance.now())
       }
     },
-    /** Plays the video again if a lookup paused it. */
+    /** Plays the video again if a lookup paused it, unless the word is still picked. */
     popoverClosed: () => {
       lookingUp = false
+      if (steering?.isPicking() === true) {
+        return
+      }
       overlay?.hold(false)
-      stopWatchingPlay?.abort()
-      stopWatchingPlay = undefined
-      void pausedVideo?.play().catch(() => {})
-      pausedVideo = undefined
+      const video = pausedVideo
+      leavePaused()
+      void video?.play().catch(() => {})
     },
     /**
      * Keeps a press on the player that closes the popover from the player, while a lookup keeps the video paused.
      * Closing plays the video, and the player would take the press as a pause.
      */
     keepClosingPress: (event: PointerEvent) => {
+      // A press is a pointer's, which plays on rather than going back to the word.
+      steering?.drop()
       if (
         pausedVideo !== undefined &&
         overlay !== undefined &&

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Cue } from "./cues"
-import { jumpOf, jumpTime } from "./jump"
+import { jumpTime, rewindOf } from "./jump"
 
 const cue = (text: string, startMs: number, endMs: number): Cue => ({ startMs, endMs, text })
 const cues = [cue("Raz", 1000, 2000), cue("Dwa", 2000, 3000), cue("Trzy", 9000, 10_000)]
@@ -37,28 +37,10 @@ describe("jumpTime", () => {
   })
 })
 
-describe("jumpOf", () => {
-  const press = (code: string, init: Partial<KeyboardEvent> = {}) =>
-    jumpOf({
-      code,
-      repeat: false,
-      ctrlKey: false,
-      metaKey: false,
-      altKey: false,
-      shiftKey: false,
-      ...init,
-    } as KeyboardEvent)
-
-  it("knows A, S and D by where they are", () => {
-    expect(press("KeyA")).toBe(-1)
-    expect(press("KeyS")).toBe(0)
-    expect(press("KeyD")).toBe(1)
-    expect(press("KeyF")).toBeUndefined()
-  })
-
-  it("leaves held keys and ones with a modifier", () => {
-    expect(press("KeyA", { repeat: true })).toBeUndefined()
-    expect(press("KeyS", { ctrlKey: true })).toBeUndefined()
-    expect(press("KeyD", { altKey: true })).toBeUndefined()
+describe("rewindOf", () => {
+  it("plays a line again from its middle, and the one before from its start", () => {
+    expect(rewindOf(cues, 2950)).toBe(0)
+    expect(rewindOf(cues, 2100)).toBe(-1)
+    expect(rewindOf(cues, 4000)).toBe(0)
   })
 })
