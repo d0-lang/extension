@@ -29,6 +29,13 @@ const makeRow = () => {
   return pick
 }
 
+/** Moves the buttons 30px along, as when the popover widens. */
+const moveRow = () => {
+  for (const button of document.querySelectorAll<HTMLElement>("div > div")) {
+    button.style.marginLeft = "30px"
+  }
+}
+
 describe("sideOf", () => {
   it("is the side the item lies on, and none for the same one or one not in the row", () => {
     expect(sideOf(0, 2)).toBe("right")
@@ -112,10 +119,18 @@ describe("glider", () => {
   it("starts from where the last button is now, when the row has moved since", () => {
     const pick = makeRow()
     pick(0)
-    for (const button of document.querySelectorAll<HTMLElement>("div > div")) {
-      button.style.marginLeft = "30px"
-    }
+    moveRow()
     expect(pick(1).left()).toBeCloseTo(30)
+  })
+
+  it("goes on from where it is when the row moves during a glide", () => {
+    const pick = makeRow()
+    pick(0)
+    const cut = pick(2)
+    cut.animation!.currentTime = 60
+    moveRow()
+    const was = cut.left()
+    expect(pick(1).left()).toBeCloseTo(was)
   })
 })
 

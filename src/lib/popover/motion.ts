@@ -72,8 +72,10 @@ export const glider = () => {
       return box
     }
     const { from } = last.glide
-    const along = (key: keyof Box) => from[key] + (box[key] - from[key]) * progress
-    return { x: along("x"), y: along("y"), width: along("width") }
+    const to = last.box
+    // The glide keeps the distance it set out with, wherever the button is by now.
+    const left = (key: keyof Box) => (from[key] - to[key]) * (1 - progress)
+    return { x: box.x + left("x"), y: box.y + left("y"), width: to.width + left("width") }
   }
 
   return (highlight: HTMLElement) => {

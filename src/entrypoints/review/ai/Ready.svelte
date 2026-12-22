@@ -14,7 +14,7 @@
   /** The title's count, which holds while the cards go, as the button counts them. */
   let ready = $state(0)
   $effect.pre(() => {
-    if (sort.sendingAll === undefined && count > 0) {
+    if (sort.sendingAll === undefined && sort.view === "ready") {
       ready = count
     }
   })
