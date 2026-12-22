@@ -56,6 +56,12 @@ describe("followPads", () => {
     expect(at(1032, 0)).toBe(2)
   })
 
+  it("scrolls by one frame at most, however late it comes", () => {
+    const scroll = vi.fn()
+    followPads({ press: () => {}, scroll }, () => [pad("standard", 17, [], [0, 0, 0, 1])])(90_000)
+    expect(scroll).toHaveBeenCalledWith(1, 50)
+  })
+
   it("repeats a held left or right", () => {
     const { at } = follow()
     expect(at(0, 14)).toBe(1)

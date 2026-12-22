@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { ContentScriptContext } from "wxt/utils/content-script-context"
   import type { Lookup } from "$lib/lookup"
   import { SubtitleChoice } from "./open/choice.svelte"
   import { matchingFirst, sortFiles } from "./open/files"
@@ -8,7 +7,7 @@
   import { needsRemux, remuxToMp4 } from "./open/remux"
   import Player from "./watch/Player.svelte"
 
-  let { ctx, lookup }: { ctx: ContentScriptContext; lookup: Lookup } = $props()
+  let { lookup }: { lookup: Lookup } = $props()
 
   let video = $state<{ url: string; name: string; size: number } | undefined>()
   let problem = $state<string | undefined>()
@@ -90,7 +89,7 @@
 {:else if video === undefined}
   <Picker onFiles={open} subtitles={subtitles.track?.name} {problem} />
 {:else}
-  <Player {ctx} {lookup} {video} {subtitles} onFiles={open} />
+  <Player {lookup} {video} {subtitles} onFiles={open} />
   {#if problem !== undefined}
     <p
       class="bg-destructive fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-md px-4 py-2 text-sm text-white"

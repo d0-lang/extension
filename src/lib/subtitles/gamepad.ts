@@ -62,6 +62,9 @@ export const stickOn = (pad: Pad): number => {
 const REPEAT_AFTER_MS = 400
 const REPEAT_EVERY_MS = 130
 
+/** A frame this late, like the first or one after the tab was hidden, would scroll by all the time since. */
+const MAX_FRAME_MS = 50
+
 const readPads = (): Array<Gamepad> => {
   try {
     return navigator.getGamepads().filter((pad) => pad !== null)
@@ -70,6 +73,9 @@ const readPads = (): Array<Gamepad> => {
     return []
   }
 }
+
+/** Whether a pad already showed itself to the page, which `gamepadconnected` does not say again. */
+export const hasPads = (): boolean => readPads().length > 0
 
 export type PadListener = {
   press: (button: PadButton) => void
@@ -88,7 +94,7 @@ export const followPads = (
   return (now) => {
     const pads = read()
     const pressed = new Set(pads.flatMap((pad) => [...pressedOn(pad)]))
-    const elapsed = now - last
+    const elapsed = Math.min(now - last, MAX_FRAME_MS)
     last = now
     const fresh = [...pressed].filter((button) => !before.has(button))
     before = pressed

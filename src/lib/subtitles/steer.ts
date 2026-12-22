@@ -2,9 +2,10 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { isTyping } from "../page/hold"
 import type { WordHit } from "../page/pick"
+import { isFromUser } from "../page/user-input"
 import { openControls } from "../popover/keyboard"
 import type { Frame } from "./controller"
-import { followPads, type PadButton } from "./gamepad"
+import { followPads, hasPads, type PadButton } from "./gamepad"
 import { jumpTime, rewindOf, type Jump } from "./jump"
 import { steerActionOf } from "./keys"
 import { hitOn, type Overlay } from "./overlay"
@@ -43,6 +44,19 @@ const wordsIn = (overlay: Overlay): Array<HTMLElement> =>
     (word) => word.getClientRects().length > 0,
   )
 
+/** What a key belongs to while it has the focus, like Enter to a button. */
+const CONTROL = "button, a[href], select, summary, [role=button]"
+
+/** Whether `event` is Enter on a control, which presses it. */
+const pressesControl = ({ code, target }: KeyboardEvent): boolean =>
+  (code === "Enter" || code === "NumpadEnter") &&
+  target instanceof Element &&
+  target.closest(CONTROL) !== null
+
+/** Whether a menu is open in `player`, ours or the player's own, which then has the keys. */
+const hasMenu = (player: HTMLElement): boolean =>
+  [...player.querySelectorAll("[role=menu]")].some((menu) => menu.checkVisibility())
+
 const isRightToLeft = (word: HTMLElement): boolean => getComputedStyle(word).direction === "rtl"
 
 export const createSteering = (
@@ -70,6 +84,10 @@ export const createSteering = (
     const now = shown()
     if (now === undefined || word === undefined) {
       return false
+    }
+    // A button clicked before, like CC, would keep Enter from the word.
+    if (cursor === undefined && document.activeElement?.matches(CONTROL) === true) {
+      ;(document.activeElement as HTMLElement).blur()
     }
     // Before the popover closes, which would play the video without a word picked.
     point(word)
@@ -155,7 +173,7 @@ export const createSteering = (
       case "word":
         return stepWord(action.side)
       case "lookUp": {
-        const hit = cursor === undefined || isOpen() ? undefined : hitOn(cursor)
+        const hit = shown() === undefined || cursor === undefined || isOpen() ? undefined : hitOn(cursor)
         if (hit !== undefined) {
           lookUp(hit)
         }
@@ -222,6 +240,11 @@ export const createSteering = (
     window,
     "keydown",
     (event) => {
+      const player = shown()?.frame.player
+      // A page could make up a key, and have a word it wants looked up sent to the user's servers.
+      if (player === undefined || !isFromUser(event) || pressesControl(event) || hasMenu(player)) {
+        return
+      }
       const action = steerActionOf(event, { picking: cursor !== undefined, open: isOpen() })
       if (action !== undefined && !isTyping() && act(action)) {
         // Pages bind single letters too, and the arrows skip.
@@ -234,7 +257,7 @@ export const createSteering = (
 
   const readPads = followPads({ press, scroll: (amount, ms) => openControls()?.scroll(amount, ms) })
   // A pad shows up with the first press on it, so a page without one does not look for it.
-  let hasPad = false
+  let hasPad = hasPads()
   ctx.addEventListener(window, "gamepadconnected", () => {
     hasPad = true
   })
@@ -244,11 +267,17 @@ export const createSteering = (
     isPicking: (): boolean => cursor !== undefined,
     /** Takes the cursor away, like when a word is clicked. */
     drop: () => point(undefined),
-    /** Reads the pad, and lets go of a word that left the screen or whose video plays on by other means. Once a frame. */
+    /**
+     * Reads the pad, and lets go of a word that left the screen, or whose video plays on by other means. Once a frame.
+     * A video paused for a word that left stays paused, as the viewer went elsewhere.
+     */
     follow: (now: number) => {
-      if (cursor !== undefined && (!cursor.isConnected || shown()?.frame.video.paused !== true)) {
-        point(undefined)
-        close()
+      if (
+        cursor !== undefined &&
+        // None for a word that is hidden or no longer in the page.
+        (cursor.getClientRects().length === 0 || shown()?.frame.video.paused !== true)
+      ) {
+        letGo()
       }
       if (hasPad) {
         readPads(now)

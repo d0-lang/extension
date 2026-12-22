@@ -3,6 +3,10 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import type { WordHit } from "../page/pick"
 import { showSubtitles, type Frame, type Subtitles } from "./controller"
 
+/** Whether the test's input counts as the user's. Only the browser marks events as trusted, so it is stood in for. */
+const input = vi.hoisted(() => ({ fromUser: true }))
+vi.mock("../page/user-input", () => ({ isFromUser: () => input.fromUser }))
+
 const host = { bars: () => ({ top: 0, bottom: 0 }) }
 let popoverOpen = false
 let subtitles: Subtitles | undefined
@@ -50,6 +54,7 @@ afterEach(() => {
   page = new AbortController()
   popoverOpen = false
   subtitles = undefined
+  input.fromUser = true
   options.lookUp.mockClear()
   vi.unstubAllGlobals()
   document.body.innerHTML = ""
@@ -112,6 +117,7 @@ describe("the keys", () => {
         cues: [
           { startMs: 1000, endMs: 2000, text: "Raz jeszcze" },
           { startMs: 2000, endMs: 3000, text: "Dwa lub trzy" },
+          { startMs: 20_000, endMs: 21_000, text: "Koniec" },
         ],
         fast: false,
       },
@@ -158,7 +164,7 @@ describe("the keys", () => {
   })
 
   it("stay the page's past the last line, in a field, with a popover open, in an ad, and where not taken", async () => {
-    let video = await showOver(2500)
+    let video = await showOver(20_500)
     expect(press("KeyD")).toBe(true)
     document.querySelector("input")!.focus()
     expect(press("KeyA", document.querySelector("input")!)).toBe(true)
@@ -166,7 +172,7 @@ describe("the keys", () => {
     popoverOpen = true
     expect(press("KeyA")).toBe(true)
     popoverOpen = false
-    expect(video.currentTime).toBe(2.5)
+    expect(video.currentTime).toBe(20.5)
     page.abort()
     page = new AbortController()
     video = await showOver(2500, { hidden: true })
@@ -237,5 +243,69 @@ describe("the keys", () => {
     expect(picked()).toBeUndefined()
     expect(video.currentTime).toBeCloseTo(2.005)
     expect(video.paused).toBe(false)
+  })
+
+  it("are only the user's, so a page cannot look a word up", async () => {
+    await showOver(2500)
+    input.fromUser = false
+    expect(press("KeyW")).toBe(true)
+    expect(picked()).toBeUndefined()
+  })
+
+  it("let go of a word that no longer shows, and leave the video paused", async () => {
+    const video = await showOver(2500)
+    video.paused = false
+    press("KeyW")
+    // Into the silence, where nothing shows.
+    video.currentTime = 10
+    await vi.waitFor(() => expect(picked()).toBeUndefined())
+    expect(video.paused).toBe(true)
+    expect(press("KeyW")).toBe(true)
+    expect(options.lookUp).not.toHaveBeenCalled()
+  })
+
+  it("leave Enter to a focused button, and every key to an open menu", async () => {
+    await showOver(2500)
+    const button = document.createElement("button")
+    document.body.append(button)
+    button.focus()
+    press("KeyW", button)
+    expect(document.activeElement).not.toBe(button)
+    button.focus()
+    expect(press("Enter", button)).toBe(true)
+    const menu = document.createElement("div")
+    menu.setAttribute("role", "menu")
+    document.querySelector(".player")!.append(menu)
+    expect(press("Escape")).toBe(true)
+    menu.hidden = true
+    expect(press("Escape")).toBe(false)
+  })
+
+  it("outline one piece of a word that a mark cut", async () => {
+    await showOver(2500)
+    press("KeyW")
+    const word = document.querySelector<HTMLElement>("[data-cursor]")!
+    const range = document.createRange()
+    range.setStart(word.firstChild!, 0)
+    range.setEnd(word.firstChild!, 2)
+    subtitles!.markFor(word)!([range], "tint", true)
+    expect([...document.querySelectorAll("[data-cursor]")].map((piece) => piece.textContent)).toEqual(["tr"])
+  })
+
+  it("work on a pad that was there before the subtitles", async () => {
+    let pressed = -1
+    const pad = {
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      get buttons() {
+        return Array.from({ length: 17 }, (_, index) => ({ pressed: index === pressed }))
+      },
+    } as unknown as Gamepad
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([pad])
+    vi.spyOn(document, "hasFocus").mockReturnValue(true)
+    await showOver(2500)
+    pressed = 14
+    await vi.waitFor(() => expect(picked()).toBe("trzy"))
+    vi.restoreAllMocks()
   })
 })
