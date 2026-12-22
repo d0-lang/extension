@@ -361,7 +361,10 @@ export const saveCheckedServer = (
       const found = update(current)
       const movedFrom = found.server.url === checked.url ? undefined : checked.url
       const there = movedFrom === undefined ? undefined : servers[found.server.url]
-      const bound = there?.key === checked.key ? { ...current, ...there } : current
+      const bound =
+        there?.key === checked.key
+          ? { ...current, ...there, tookContext: there.tookContext === true }
+          : current
       const { server, issue } = bound === current ? found : update(bound)
       await writeServer(
         { ...server, context: checkedContext(bound, server) },

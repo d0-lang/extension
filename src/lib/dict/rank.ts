@@ -65,7 +65,8 @@ export const rankRoutes = <T extends Route>(
 
 /**
  * `open` routes to try, in order. The hints pick the languages with the `paused` routes counted in, so a word whose own
- * servers are all paused goes to none, rather than to another language's server.
+ * servers are all paused goes to none, rather than to another language's server. They also decide whether a pick stays
+ * alone, as pausing the page's own language does not change which page it is.
  */
 export const rankOpenRoutes = <T extends Route>(
   word: string,
@@ -73,6 +74,11 @@ export const rankOpenRoutes = <T extends Route>(
   paused: ReadonlyArray<Route>,
   hints: LookupHints,
 ): Array<T> => {
-  const pairs = new Set(rankRoutes<Route>(word, [...open, ...paused], hints).map(({ lang }) => lang))
+  const ranked = rankRoutes<Route>(word, [...open, ...paused], hints)
+  if (open.some((route) => namesRoute(hints.pinned ?? "", route))) {
+    return ranked.flatMap((route) => open.filter((one) => one === route))
+  }
+  // The pick is paused or there is none, so its pair's other servers get the word.
+  const pairs = new Set(ranked.map(({ lang }) => lang))
   return rankRoutes(word, open, hints).filter(({ lang }) => pairs.has(lang))
 }

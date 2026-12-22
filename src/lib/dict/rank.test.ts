@@ -136,6 +136,29 @@ describe("rankOpenRoutes", () => {
     expect(rankOpenRoutes("猫", [de], [ja], hints({ detected: ["de"] }))).toEqual([])
   })
 
+  it("tries a remembered pick alone when the page's own language is paused", () => {
+    const [de, ...ja] = [
+      { lang: "de_en", url: "https://c.example" },
+      { lang: "ja_en", url: A },
+      { lang: "ja_en", url: B },
+    ]
+    const picked = hints({ pinned: `ja_en ${B}`, remembered: true, detected: ["de"] })
+    expect(rankOpenRoutes("Hund", ja, [de!], picked).map(routeKey)).toEqual([`ja_en ${B}`])
+  })
+
+  it("tries the pair's other server before the rest when a remembered pick is paused", () => {
+    const [de, a, b] = [
+      { lang: "de_en", url: A },
+      { lang: "ja_en", url: A },
+      { lang: "ja_en", url: B },
+    ]
+    const picked = hints({ pinned: `ja_en ${B}`, remembered: true })
+    expect(rankOpenRoutes("Hund", [de!, a!], [b!], picked).map(routeKey)).toEqual([
+      `ja_en ${A}`,
+      `de_en ${A}`,
+    ])
+  })
+
   it("tries what is open without hints", () => {
     expect(paused([A], {})).toEqual([`ja_en ${B}`])
   })

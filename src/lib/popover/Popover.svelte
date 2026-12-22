@@ -527,7 +527,7 @@
             {missText(
               view.word,
               result.languages.filter(({ key }) => result.tried.includes(key)),
-              result.languages,
+              [...result.languages, ...result.paused],
             )}
           </p>
           {#if result.paused.length > 0}

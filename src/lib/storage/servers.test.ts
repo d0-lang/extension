@@ -169,6 +169,17 @@ describe("saveCheckedServer", () => {
     expect(stored.servers).toEqual({ [A]: { ...server(A), features: ["context"], context: "all" } })
   })
 
+  it("sends none after a move to where the server was never asked about", async () => {
+    stored.servers = {
+      [A]: { ...server(A), features: [], context: "none", tookContext: true },
+      [MOVED]: { ...server(MOVED), features: [], context: "unblocked" },
+    }
+    await saveCheckedServer(server(A), (current) => ({
+      server: { ...current, url: MOVED, features: ["context"] },
+    }))
+    expect(stored.servers).toEqual({ [MOVED]: { ...server(MOVED), features: ["context"], context: "none" } })
+  })
+
   it("keeps the policies accepted at the new address, and the old choice when none was made there", async () => {
     const legal = (hash: string) => ({ privacyLink: "p", privacyHash: hash, tosLink: "t", tosHash: "t" })
     const takes = { features: ["context"] }
