@@ -44,4 +44,7 @@ export const YOUTUBE_HOST: Host = {
 export const captionsOn = (player: HTMLElement): boolean =>
   player.querySelector(".ytp-subtitles-button")?.getAttribute("aria-pressed") === "true"
 
+/** Whether the video is a 360° one, which the player turns with W, A, S and D. */
+export const isSpherical = (player: HTMLElement): boolean => player.classList.contains("ytp-webgl-spherical")
+
 export const adShowing = (player: HTMLElement): boolean => player.classList.contains("ad-showing")

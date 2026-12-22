@@ -10,6 +10,7 @@ const ctx = () =>
     setTimeout: (handler: () => void, ms: number) => window.setTimeout(handler, ms),
     requestAnimationFrame: (handler: () => void) => window.requestAnimationFrame(handler),
     onInvalidated: () => {},
+    addEventListener: () => {},
   }) as unknown as ContentScriptContext
 
 beforeEach(() => {
@@ -41,6 +42,7 @@ const setUp = (mode: TextTrackMode, bare = false) => {
     isEnabled: () => true,
     lookUp: () => {},
     isShown: () => false,
+    isOpen: () => false,
     close: () => {},
   })
   video.dispatchEvent(new Event("timeupdate"))

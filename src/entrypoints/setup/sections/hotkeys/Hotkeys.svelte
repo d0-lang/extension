@@ -32,6 +32,8 @@
         { action: "Look up a word", text: "Click" },
         { action: "Copy a word, its line, or a prompt to explain it", text: "Right-click" },
         { action: "Move the subtitles", text: "Drag" },
+        { action: "Jump to the line before or after, on YouTube and in video files", keys: ["A", "D"] },
+        { action: "Play the line again", keys: ["S"] },
       ],
     },
     {

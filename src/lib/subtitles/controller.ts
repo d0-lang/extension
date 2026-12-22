@@ -7,10 +7,12 @@ import {
 } from "$lib/storage"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { listenWhileValid } from "../listen"
+import { isTyping } from "../page/hold"
 import type { WordHit } from "../page/pick"
 import type { Paint } from "../popover/highlight"
 import { addCopyMenu } from "./copy"
 import { shownAt, translationAt, type Cue } from "./cues"
+import { jumpOf, jumpTime, type Jump } from "./jump"
 import { oneLine } from "./lines"
 import type { Host } from "./host"
 import { createOverlay, removeLeftovers, type Overlay } from "./overlay"
@@ -24,6 +26,8 @@ export type SubtitlesOptions = {
   lookUp: (hit: WordHit, lang: string) => void
   /** Whether the open popover is the lookup of `hit`. */
   isShown: (hit: WordHit) => boolean
+  /** Whether a popover is open, on a subtitle word or not. */
+  isOpen: () => boolean
   /** Closes the popover. */
   close: () => void
 }
@@ -55,6 +59,8 @@ export type Source = {
   keys: ReadonlyArray<string>
   /** What shows now, or `undefined` when the extension's subtitles are not to show, leaving the site's own. */
   frame: (settings: SubtitleSettings) => Frame | undefined
+  /** Whether A, S and D jump between lines in `player`. Without it they stay the site's. */
+  takesJumpKeys?: (player: HTMLElement) => boolean
 }
 
 /** `shown` and its line before, each on one line when `long`, for the overlay to wrap. */
@@ -73,7 +79,7 @@ const lined = (shown: Shown | undefined, long: boolean): Shown | undefined =>
  */
 export const showSubtitles = (
   ctx: ContentScriptContext,
-  { isEnabled, lookUp, isShown, close }: SubtitlesOptions,
+  { isEnabled, lookUp, isShown, isOpen, close }: SubtitlesOptions,
   source: Source,
 ) => {
   let on = true
@@ -187,6 +193,37 @@ export const showSubtitles = (
       hint === undefined || translation === undefined ? undefined : { cue: hint, lang: translation.lang },
     )
   }
+
+  /** Moves the video to the line `jump` leads to. False when there is none, so the key reaches the page. */
+  const jumpTo = (jump: Jump): boolean => {
+    if (frame === undefined || frame.hidden || source.takesJumpKeys?.(frame.player) !== true) {
+      return false
+    }
+    const { video, track, shiftMs = 0 } = frame
+    const start = jumpTime(track.cues, video.currentTime * 1000 - shiftMs, jump)
+    if (start === undefined) {
+      return false
+    }
+    video.currentTime = Math.max(0, (start + shiftMs) / 1000)
+    // Saying a line again is to hear it. The other jumps leave a paused video paused.
+    if (jump === 0 && video.paused) {
+      void video.play().catch(() => {})
+    }
+    return true
+  }
+  ctx.addEventListener(
+    window,
+    "keydown",
+    (event) => {
+      const jump = jumpOf(event)
+      // An open popover has these keys for itself.
+      if (jump !== undefined && !isOpen() && !isTyping() && jumpTo(jump)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+    },
+    { capture: true },
+  )
 
   /** Whether the last update failed, so a failure that goes on is reported once. */
   let failing = false
