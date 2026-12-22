@@ -117,6 +117,19 @@ export const setServerIssue = (url: string, issue: ServerIssue): ResultAsync<voi
     toError,
   )
 
+/** Sets which sites the server at `url` gets sentences from. A server removed meanwhile stays removed. */
+export const setServerContext = (url: string, context: ContextSending): ResultAsync<void, Error> =>
+  ResultAsync.fromPromise(
+    updateServers(async () => {
+      const servers = await getServers()
+      const server = servers[url]
+      if (server !== undefined) {
+        await browser.storage.local.set({ servers: { ...servers, [url]: { ...server, context } } })
+      }
+    }),
+    toError,
+  )
+
 /**
  * Record `pending` as the server's accepted policies and clear its issue, if the issue still waits on those policies.
  * Resolves to whether it did.

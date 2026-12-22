@@ -110,7 +110,7 @@ const scenarios: Record<string, Scenario> = {
     summary:
       "Fifty languages into English, eleven into other languages, twelve sources, and it takes sentences.",
     expect:
-      "Languages are grouped by the language they translate into. The list scrolls, Select all shows, and Sentences sits below it with All sites except blocked ones picked. Edit shows the choice that was saved. Sources show three, then 9 more sources.",
+      "Languages are grouped by the language they translate into. The list scrolls, Select all shows, and Sentences sits below it with All sites except blocked ones picked. Edit does not ask again, and Sentences in settings shows the choice that was saved. Sources show three, then 9 more sources.",
   },
   overlap: {
     name: "German and Polish",

@@ -31,8 +31,9 @@ export class ServerSetup {
   dialogState = $state<DialogState>("closed")
   draft = $state.raw<HandshakeOk | null>(null)
   selected = $state<Record<string, boolean>>({})
-  /** Asked only when the draft lists the `context` feature. */
   context = $state<ContextSending>("unblocked")
+  /** Whether the review asks for `context`. Once it was asked, it is changed under Sentences. */
+  asksContext = $state(false)
   genericError = $state("")
   removeTarget = $state.raw<ServerRow | null>(null)
   removing = $state(false)
@@ -224,7 +225,10 @@ export class ServerSetup {
     this.context = bound === undefined ? "unblocked" : contextSending(bound)
     this.accepted = bound?.legal
     // A testing server the user already accepted does not warn again.
-    if (result.meta.legal === undefined && bound?.legal !== null) {
+    const warns = result.meta.legal === undefined && bound?.legal !== null
+    this.asksContext =
+      result.meta.features.includes("context") && (warns || bound?.features?.includes("context") !== true)
+    if (warns) {
       this.legalLock.start()
       // Without policies, sentences go only once the user turns them on in this warning.
       this.context = "none"

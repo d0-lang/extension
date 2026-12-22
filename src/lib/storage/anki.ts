@@ -76,6 +76,12 @@ export const setAnkiDeck = async (language: SourceLanguage, deck: string): Promi
   await browser.storage.local.set({ ankiDecks: { ...(await getAnkiDecks()), [language]: deck } })
 }
 
+/** Back to the default deck. Cards already in the picked one stay there. */
+export const removeAnkiDeck = async (language: SourceLanguage): Promise<void> => {
+  const { [language]: _old, ...ankiDecks } = await getAnkiDecks()
+  await browser.storage.local.set({ ankiDecks })
+}
+
 /** The deck a language's cards go to until the user picks one, like `DaDict::German`. */
 export const defaultDeck = (language: SourceLanguage): string => `DaDict::${languageName(language)}`
 

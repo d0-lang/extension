@@ -1,5 +1,6 @@
 /** Sites whose players download a subtitle file and draw it themselves, without a track the browser holds. */
 import type { SubtitleSite } from "$lib/storage"
+import { SUBTITLE_HOSTS } from "$lib/subtitle-sites"
 import type { Host } from "$lib/subtitles/host"
 import { VIDEO_HOST } from "../video/player"
 import type { SiteFile } from "./fetch"
@@ -69,7 +70,7 @@ const ARD_HOST: SiteFiles["host"] = {
  */
 const ARD: SiteFiles = {
   id: "ard",
-  hosts: /(?:^|\.)(?:ardmediathek|tagesschau)\.de$/u,
+  hosts: SUBTITLE_HOSTS.ard,
   file: /^https:\/\/(?:api\.ardmediathek\.de\/player-service\/subtitle\/ebutt\/|www\.tagesschau\.de\/.+\/ut-\d+\.xml$)/u,
   format: "ttml",
   isOn: (video) => video.closest(".ardplayer")?.querySelector(".ardplayer-icon-utactive") != null,
@@ -116,7 +117,7 @@ const ARTE_VERSIONS: Record<string, string> = { VA: "de", VOA: "de", VF: "fr", V
  */
 const ARTE: SiteFiles = {
   id: "arte",
-  hosts: /(?:^|\.)arte\.tv$/u,
+  hosts: SUBTITLE_HOSTS.arte,
   file: /^https:\/\/arte-cmafhls\.akamaized\.net\/.+_st_[^/]+\.vtt$/u,
   format: "webvtt",
   lang: (url) => {
@@ -152,7 +153,7 @@ const ZDF_HOST: SiteFiles["host"] = {
 /** ZDF's player downloads EBU-TT once its subtitles are picked in its language settings. */
 const ZDF: SiteFiles = {
   id: "zdf",
-  hosts: /(?:^|\.)zdf\.de$/u,
+  hosts: SUBTITLE_HOSTS.zdf,
   file: /^https:\/\/utstreaming\.zdf\.de\/mtt\/.+\.xml$/u,
   format: "ttml",
   player: (video) => video.closest<HTMLElement>(".zdfplayer-app") ?? undefined,
@@ -192,7 +193,7 @@ const RTVE_HOST: SiteFiles["host"] = {
 /** RTVE Play's player is THEOplayer, in a video.js skin, which streams the subtitles picked in its menu in pieces. */
 const RTVE: SiteFiles = {
   id: "rtve",
-  hosts: /(?:^|\.)rtve\.es$/u,
+  hosts: SUBTITLE_HOSTS.rtve,
   file: RTVE_PIECE,
   format: "webvtt",
   wholeFile: rtveFileOf,
@@ -223,7 +224,7 @@ const DW_HOST: SiteFiles["host"] = {
  */
 const DW: SiteFiles = {
   id: "dw",
-  hosts: /^learngerman\.dw\.com$/u,
+  hosts: SUBTITLE_HOSTS.dw,
   file: /^https:\/\/static\.dw\.com\/binaries\/subtitles\/.+\.vtt$/u,
   format: "webvtt",
   lang: () => "de",

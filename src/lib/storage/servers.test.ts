@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { getChipNames } from "./languages"
-import { bindServer, getServerByLang, removeServer, saveCheckedServer, type BoundServer } from "./servers"
+import {
+  bindServer,
+  getServerByLang,
+  removeServer,
+  saveCheckedServer,
+  setServerContext,
+  type BoundServer,
+} from "./servers"
 
 vi.mock("./lock", () => ({ updateServers: <T>(update: () => Promise<T>) => update() }))
 
@@ -47,6 +54,17 @@ describe("getServerByLang", () => {
     expect(await getServerByLang()).toEqual({})
     stored.serverByLang = null
     expect(await getServerByLang()).toEqual({})
+  })
+})
+
+describe("setServerContext", () => {
+  it("changes only that server's choice, and does not bring back a removed one", async () => {
+    stored.servers = { [A]: server(A), [B]: server(B) }
+    await setServerContext(A, "none")
+    expect(stored.servers).toEqual({ [A]: { ...server(A), context: "none" }, [B]: server(B) })
+    await removeServer(A)
+    await setServerContext(A, "all")
+    expect(stored.servers).toEqual({ [B]: server(B) })
   })
 })
 

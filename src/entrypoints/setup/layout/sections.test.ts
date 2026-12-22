@@ -20,7 +20,7 @@ describe("sectionGroups", () => {
     ).toEqual([
       ["Welcome", ["start"]],
       ["Dictionaries", ["servers"]],
-      ["Sites", ["integrations", "sites"]],
+      ["Sites", ["integrations", "sentences"]],
       ["Display", ["appearance", "subtitles", "hotkeys"]],
       ["Flashcards", ["anki"]],
     ])

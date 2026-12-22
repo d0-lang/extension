@@ -20,9 +20,15 @@ const covers = (blocked: string, host: string): boolean => host === blocked || h
 const blockedSites = (sites: ContextSites, keep: (blocked: string) => boolean): ContextSites =>
   Object.fromEntries(Object.entries(sites).filter(([blocked, on]) => on === false && keep(blocked)))
 
+/** The blocked entry `host` falls under: itself or a parent domain. The widest one when there are several. */
+export const blockedSiteOf = async (host: string): Promise<string | undefined> =>
+  Object.keys(blockedSites(await getContextSites(), (blocked) => covers(blocked, host))).sort(
+    (a, b) => a.length - b.length,
+  )[0]
+
 /** Whether `host` or a parent domain of it is blocked. */
 export const isSiteBlocked = async (host: string): Promise<boolean> =>
-  Object.keys(blockedSites(await getContextSites(), (blocked) => covers(blocked, host))).length > 0
+  (await blockedSiteOf(host)) !== undefined
 
 /** Blocks `host` without `www.`, replacing the entries it covers. */
 export const blockContextSite = async (host: string): Promise<void> => {
@@ -32,6 +38,13 @@ export const blockContextSite = async (host: string): Promise<void> => {
       ...blockedSites(await getContextSites(), (blocked) => !covers(site, blocked)),
       [site]: false,
     },
+  })
+}
+
+/** Unblocks `host`, by removing every entry it falls under. */
+export const unblockSite = async (host: string): Promise<void> => {
+  await browser.storage.local.set({
+    contextSites: blockedSites(await getContextSites(), (blocked) => !covers(blocked, host)),
   })
 }
 

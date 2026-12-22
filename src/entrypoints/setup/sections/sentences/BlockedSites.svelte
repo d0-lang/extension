@@ -4,7 +4,6 @@
   import { Button } from "$lib/components/ui/button"
   import { Input } from "$lib/components/ui/input"
   import { blockContextSite, getContextSites, removeContextSite } from "$lib/storage"
-  import SectionTitle from "../../layout/SectionTitle.svelte"
   import { siteHost } from "./site-host"
 
   /** Unset until storage answers, so "No blocked sites" does not flash. */
@@ -49,12 +48,11 @@
   }
 </script>
 
-<section class="flex max-w-2xl flex-col gap-5">
+<div class="flex flex-col gap-3">
   <div class="flex flex-col gap-1">
-    <SectionTitle title="Blocked sites" />
+    <h2 class="text-sm font-medium">Blocked sites</h2>
     <p class="text-muted-foreground text-sm">
-      Only the looked up word is sent from these sites, unless a server is set to get sentences from all
-      sites.
+      From these, servers set to “Except blocked sites” get only the word.
     </p>
   </div>
   <form class="flex gap-2" onsubmit={(event) => void addBlocked(event)}>
@@ -92,4 +90,4 @@
       {/each}
     </ul>
   {/if}
-</section>
+</div>

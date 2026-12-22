@@ -1,10 +1,9 @@
 /** Reads the YouTube player from its DOM, since its API lives in the page's own world. */
+import { SUBTITLE_HOSTS } from "$lib/subtitle-sites"
 import type { Host } from "$lib/subtitles/host"
 
-const HOSTS = new Set(["www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"])
-
 /** Whether the page is YouTube or one of its embedded players. */
-export const isYouTube = (hostname: string): boolean => HOSTS.has(hostname)
+export const isYouTube = (hostname: string): boolean => SUBTITLE_HOSTS.youtube.test(hostname)
 
 /** The video a page plays: `/watch?v=`, `/shorts/` or `/embed/`. */
 export const videoIdOf = (url: URL): string | undefined => {
