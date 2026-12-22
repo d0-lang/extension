@@ -1,30 +1,51 @@
 <script lang="ts">
   import { prefersReducedMotion } from "svelte/motion"
-  import { inHand, lean, toss, tossWait } from "./hand"
+  import { flight, lean, toss, tossLeft, tossWait } from "./hand"
 
-  /** A hand of the cards to send, drawn like the finale's card. It fans out as it shows, and each one sent flies off. */
-  let { count }: { count: number } = $props()
-
-  const cards = $derived(inHand(count))
+  /** A hand of `shown` cards, drawn like the finale's card. It fans out as it shows, and the ones it loses fly off. */
+  let { shown }: { shown: number } = $props()
 
   /** When the last card tossed leaves. */
-  let left = -Infinity
+  let last = -Infinity
 
-  const leave = (card: HTMLElement) => {
-    if (prefersReducedMotion.current) {
-      return { duration: 0 }
-    }
+  let hand = $state<HTMLElement>()
+  const tossed = new Set<Element>()
+
+  const next = (card: Element, degrees: number) => {
     const now = performance.now()
-    const wait = tossWait(now, left)
-    left = now + wait
-    return { duration: toss(card, wait) }
+    const wait = tossWait(now, last)
+    last = now + wait
+    tossed.add(card)
+    return toss(degrees, wait)
+  }
+
+  const leave = (card: HTMLElement, degrees: number) =>
+    prefersReducedMotion.current ? { duration: 0 } : next(card, degrees)
+
+  /**
+   * Sends off the cards still held, for a screen that goes as the last one is sent. Returns how long until all are
+   * gone. Svelte no longer updates a screen that goes, so the cards cannot leave by themselves.
+   */
+  export const empty = (): number => {
+    const held = [...(hand?.children ?? [])].filter((card) => !tossed.has(card)).reverse()
+    for (const card of held) {
+      const degrees = Number(card.getAttribute("data-lean"))
+      const { delay, duration } = next(card, degrees)
+      card.animate([flight(degrees, 0), flight(degrees, 1)], {
+        delay,
+        duration,
+        easing: "ease-in",
+        fill: "forwards",
+      })
+    }
+    return tossLeft(performance.now(), last)
   }
 </script>
 
-<div class="hand" data-hand aria-hidden="true">
-  {#each cards as card, index (card)}
-    {@const degrees = lean(index, cards.length)}
-    <div class="card" data-lean={degrees} style:--lean="{degrees}deg" out:leave>
+<div bind:this={hand} class="hand" data-hand aria-hidden="true">
+  {#each { length: shown }, index (index)}
+    {@const degrees = lean(index, shown)}
+    <div class="card" data-lean={degrees} style:--lean="{degrees}deg" out:leave={degrees}>
       <i></i><i></i><i></i><i></i>
     </div>
   {/each}
@@ -56,7 +77,7 @@
     transform-origin: 50% 150%;
     transform: rotate(var(--lean));
     transition: transform 240ms cubic-bezier(0.3, 1.3, 0.5, 1);
-    animation: fan 520ms backwards;
+    animation: fan 360ms backwards;
   }
 
   /* The word, and the sentence under it. */

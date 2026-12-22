@@ -1,16 +1,19 @@
 <script lang="ts">
-  import { onMount } from "svelte"
+  import { onMount, untrack } from "svelte"
   import { prefersReducedMotion } from "svelte/motion"
   import Keycap from "$lib/components/Keycap.svelte"
   import { PAGE_LEAVE_MS } from "../motion"
   import { jump, MIDDLE } from "./jump"
 
-  /** Played once, when this page sent the last kept word: its card jumps off to Anki, and a ring and a tick draw. */
-  let { count }: { count: number } = $props()
+  /**
+   * Played once, when this page sent the last kept word: its card jumps off to Anki, and a ring and a tick draw.
+   * `flew` leaves the jump out, for cards already seen flying off.
+   */
+  let { count, flew = false }: { count: number; flew?: boolean } = $props()
 
   let stage = $state<HTMLElement>()
   /** Whether the card has left, so the circle and the text come in. */
-  let flown = $state(prefersReducedMotion.current)
+  let flown = $state(untrack(() => flew) || prefersReducedMotion.current)
 
   onMount(() => {
     if (flown || stage === undefined) {
@@ -40,6 +43,7 @@
 -->
 <div
   bind:this={stage}
+  class:quick={flew}
   class="relative -mx-4 -my-6 h-[calc(100svh-3.5rem-1px)] min-h-[34rem] overflow-hidden md:-mx-6"
   style:--middle="{MIDDLE * 100}%"
 >
@@ -84,6 +88,18 @@
   .tick {
     animation-duration: 300ms;
     animation-delay: 470ms;
+  }
+
+  /* With no jump before it there is less to wait for. */
+  @media (prefers-reduced-motion: no-preference) {
+    .quick .tick {
+      animation-delay: 300ms;
+    }
+
+    .quick .words {
+      animation-duration: 260ms;
+      animation-delay: 200ms;
+    }
   }
 
   /* Just under the circle. */
