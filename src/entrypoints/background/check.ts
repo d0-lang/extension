@@ -74,7 +74,6 @@ const checkNow = (server: BoundServer): ResultAsync<CheckResult, Error> =>
           languages: meta.languages,
           verificationUrls: meta.verification_urls,
           features: meta.features,
-          context: current.context,
           legal: changed ? current.legal : acceptedLegal(meta.legal),
           // Not a policy change, so a new list is saved without asking.
           sources: creditSources(meta.sources),

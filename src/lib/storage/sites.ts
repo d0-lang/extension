@@ -15,7 +15,11 @@ export const getContextSites = async (): Promise<ContextSites> => {
     : empty.contextSites
 }
 
-const covers = (blocked: string, host: string): boolean => host === blocked || host.endsWith(`.${blocked}`)
+/** `example.com.` is the same site as `example.com`. */
+const withoutDot = (host: string): string => host.replace(/\.$/, "")
+
+const covers = (blocked: string, host: string): boolean =>
+  `.${withoutDot(host)}`.endsWith(`.${withoutDot(blocked)}`)
 
 /** Blocked hosts, without what `keep` rejects. */
 const blockedSites = (sites: ContextSites, keep: (blocked: string) => boolean): ContextSites =>

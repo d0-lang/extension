@@ -23,6 +23,14 @@ describe("canWrite", () => {
     expect(canWrite("ru", "нра́вится")).toBe(true)
   })
 
+  it("takes Greek letters for symbols on their own or next to Latin ones", () => {
+    for (const word of ["α", "TNFα", "μm", "β-carotene"]) {
+      expect(writers(word)).toHaveLength(9)
+    }
+    expect(writers("σκύλος")).toEqual(["el"])
+    expect(canWrite("de", "β線 CT")).toBe(false)
+  })
+
   it("rules out neither a language it does not know nor a code that is not one", () => {
     expect(canWrite("qqq", "собака")).toBe(true)
     expect(canWrite("not a code", "собака")).toBe(true)

@@ -31,6 +31,11 @@ describe("blockedSitesOf", () => {
     expect(await blockedSitesOf("notgoogle.com")).toEqual([])
     expect(await blockedSitesOf("example.com")).toEqual([])
   })
+
+  it("takes a host with a dot at its end for the same site", async () => {
+    stored.contextSites = { "google.com": false }
+    expect(await isSiteBlocked("mail.google.com.")).toBe(true)
+  })
 })
 
 describe("unblockSites", () => {

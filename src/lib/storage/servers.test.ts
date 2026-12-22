@@ -134,6 +134,30 @@ describe("bindServer", () => {
 })
 
 describe("saveCheckedServer", () => {
+  it("sends none to a server that starts taking sentences, unless it is not known whether it did", async () => {
+    const taking = (current: BoundServer) => ({ server: { ...current, features: ["context"] } })
+    stored.servers = {
+      [A]: { ...server(A), features: [], context: "unblocked" },
+      [B]: { ...server(B), context: "all" },
+    }
+    await saveCheckedServer(server(A), taking)
+    await saveCheckedServer(server(B), taking)
+    expect(stored.servers).toMatchObject({ [A]: { context: "none" }, [B]: { context: "all" } })
+  })
+
+  it("keeps the choice and languages of a server already bound where another one moves", async () => {
+    const takes = { features: ["context"] }
+    stored.servers = {
+      [A]: { ...server(A), ...takes, context: "all" },
+      [MOVED]: { ...server(MOVED), ...takes, context: "none" },
+    }
+    stored.serverByLang = { de_en: [A], fr_en: [MOVED] }
+    await saveCheckedServer(server(A), (current) => ({ server: { ...current, url: MOVED } }))
+    expect(stored.servers).toMatchObject({ [MOVED]: { context: "none" } })
+    expect(Object.keys(stored.servers as object)).toEqual([MOVED])
+    expect(stored.serverByLang).toEqual({ de_en: [MOVED], fr_en: [MOVED] })
+  })
+
   it("saves the new record and its issue in one write, on the languages mapped now", async () => {
     stored.servers = { [A]: server(A) }
     stored.serverByLang = { ja_en: [B, A] }
