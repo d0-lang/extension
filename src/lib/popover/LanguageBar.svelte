@@ -3,6 +3,7 @@
   import type { BoundRoute } from "$lib/dict/lookup"
   import { pairName } from "$lib/languages"
   import { WHEEL_LINE_PX } from "../page/hold"
+  import { dip, glider } from "./motion"
 
   /** `shown` is the key of the route in use. `pick` gets the key of the one picked. */
   let {
@@ -14,6 +15,14 @@
     shown: string | undefined
     pick: (key: string) => void
   } = $props()
+
+  let previous = $state<HTMLElement | null>(null)
+  let next = $state<HTMLElement | null>(null)
+
+  /** Sinks the keycap of a real Z or C. */
+  export const press = (step: 1 | -1) => dip(step === 1 ? next : previous)
+
+  const glide = glider()
 
   /** Faded at an end with more languages past it, wide enough that a language there shows it is cut off. */
   const FADE_PX = 32
@@ -157,14 +166,14 @@
 </script>
 
 <div class="mt-auto flex shrink-0 items-center gap-2 border-t p-2 select-none">
-  <Keycap class="touch:hidden shrink-0" title="Previous language">Z</Keycap>
+  <Keycap bind:ref={previous} class="touch:hidden shrink-0" title="Previous language">Z</Keycap>
   <div
     bind:this={strip}
     {@attach wheelScrolls}
     {@attach dragScrolls}
     data-popover-sideways
     class={[
-      "flex min-w-0 flex-1 justify-center-safe gap-1 overflow-x-auto [scrollbar-width:none]",
+      "relative isolate flex min-w-0 flex-1 justify-center-safe gap-1 overflow-x-auto [scrollbar-width:none]",
       more.start && more.end
         ? "mask-x-from-[calc(100%-2rem)] mask-x-to-100%"
         : more.start
@@ -181,9 +190,9 @@
         type="button"
         data-code={key}
         class={[
-          "h-6 min-w-8 shrink-0 cursor-pointer rounded-md border px-2 text-xs font-medium",
+          "relative h-6 min-w-8 shrink-0 cursor-pointer rounded-md border px-2 text-xs font-medium",
           active
-            ? "bg-muted text-foreground border-foreground/25"
+            ? "text-foreground border-transparent"
             : "text-muted-foreground hover:bg-accent hover:text-foreground",
         ]}
         aria-pressed={active}
@@ -192,9 +201,17 @@
         )} from {serverName} on this page. Change the order and names under Appearance in settings."
         onclick={() => pick(key)}
       >
+        {#if active}
+          <!-- Behind every button, so it glides under their names. -->
+          <span
+            {@attach glide}
+            class="bg-muted border-foreground/25 absolute -inset-y-px -left-px -z-10 w-[calc(100%+2px)] rounded-md border"
+            aria-hidden="true"
+          ></span>
+        {/if}
         {name}
       </button>
     {/each}
   </div>
-  <Keycap class="touch:hidden shrink-0" title="Next language">C</Keycap>
+  <Keycap bind:ref={next} class="touch:hidden shrink-0" title="Next language">C</Keycap>
 </div>

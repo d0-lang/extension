@@ -27,6 +27,7 @@
     type Split,
   } from "./reply"
   import { fadeMore } from "./fade"
+  import { sideOf, slideIn, type Side as From } from "./motion"
   import LegalReview from "./LegalReview.svelte"
   import SegmentTabs from "./SegmentTabs.svelte"
   import SourceList from "$lib/popover/SourceList.svelte"
@@ -86,7 +87,8 @@
 
   /**
    * `followed` shows only the entries whose lemma is `word`. `scrollTop` and `tab` are where Back left it.
-   * `sources` shows those links instead of the entries. `again` asks for `reply` once more.
+   * `sources` shows those links instead of the entries. `again` asks for `reply` once more. `from` is the side it
+   * slides in from.
    */
   type View = {
     word: string
@@ -96,6 +98,7 @@
     scrollTop?: number
     tab?: number
     sources?: Array<SourceLink>
+    from?: From
   }
 
   let view = $state.raw<View>(
@@ -223,6 +226,8 @@
   let languages = $state.raw<Array<BoundRoute>>([])
   /** The route key the footer marks: the one being looked up, then the one that answered. */
   let footerLanguage = $state<string>()
+  /** The route key that answered, which the footer moves off as another language is picked. */
+  let shownKey: string | undefined
   const audio = new AudioPlayer()
   onDestroy(audio.stop)
   /** How far the word has moved, which the popover moves with. */
@@ -325,6 +330,7 @@
       followed: true,
       reply: follow(target, language),
       again: () => follow(target, language),
+      from: "right",
     }
     tab = undefined
   }
@@ -333,28 +339,30 @@
     dropSwitch()
     lockPlace()
     history = [...history, { ...view, scrollTop: scroller?.scrollTop, tab }]
-    view = { ...view, scrollTop: undefined, sources: links }
+    view = { ...view, scrollTop: undefined, sources: links, from: "right" }
   }
 
   const pickTab = (next: number) => {
     lockPlace()
+    const from = tab ?? keySplit?.opens
     tab = next
     const target = shownScroller()
     if (target !== undefined) {
       target.scrollTop = 0
+      slideIn(target, from === undefined ? undefined : sideOf(from, next))
     }
   }
 
   /** Looks the shown view's word up once more, as after the user answered a server's policy change. */
   const askAgain = () => {
     dropSwitch()
-    view = { ...view, reply: view.again?.(), scrollTop: undefined }
+    view = { ...view, reply: view.again?.(), scrollTop: undefined, from: undefined }
     tab = undefined
   }
 
   const goBack = () => {
     dropSwitch()
-    view = history.at(-1) ?? view
+    view = { ...(history.at(-1) ?? view), from: "left" }
     tab = view.tab
     history = history.slice(0, -1)
   }
@@ -363,25 +371,50 @@
   let switches = 0
   /** Set while a picked language loads, so a reply that lands meanwhile does not mark another one in the footer. */
   let switching = false
+  /**
+   * Set once a picked language takes a moment to load. The footer marks it already, so the reply still shown dims, or
+   * it would pass for its answer.
+   */
+  let outdated = $state(false)
+  const OUTDATED_MS = 150
+  let outdatedTimer: ReturnType<typeof setTimeout> | undefined
+
+  const endSwitch = () => {
+    switching = false
+    outdated = false
+    clearTimeout(outdatedTimer)
+  }
+  onDestroy(() => clearTimeout(outdatedTimer))
 
   /** Another view replaces the shown one, so a switch still loading no longer does. */
   const dropSwitch = () => {
     switches++
-    switching = false
+    endSwitch()
   }
 
   /** The shown reply stays until the new one is in, so the popover does not flash "Looking up…" in between. */
   const switchLanguage = (target: string) => {
-    footerLanguage = target
-    switching = true
     const from = view
+    const index = (key: string | undefined) => languages.findIndex((route) => route.key === key)
+    footerLanguage = target
+    // One already dimmed stays so, as the language picked before never came.
+    if (!switching) {
+      outdatedTimer = setTimeout(() => (outdated = true), OUTDATED_MS)
+    }
+    switching = true
     const reply = search?.(target, from.word)
     const switch_ = ++switches
     void reply?.then(() => {
       if (switch_ === switches) {
-        switching = false
+        endSwitch()
         tab = undefined
-        view = { ...from, reply, again: () => search?.(target, from.word), scrollTop: undefined }
+        view = {
+          ...from,
+          reply,
+          again: () => search?.(target, from.word),
+          scrollTop: undefined,
+          from: sideOf(index(shownKey), index(target)),
+        }
       }
     })
   }
@@ -407,6 +440,7 @@
         return
       }
       languages = result.languages
+      shownKey = shownLanguage(result)
       if (!switching) {
         footerLanguage = shownLanguage(result)
       }
@@ -427,6 +461,16 @@
     }
   })
 
+  let languageBar = $state<LanguageBar>()
+  let segmentTabs = $state<SegmentTabs>()
+
+  /** Slides a view's content in as it shows. */
+  const arrive = (content: HTMLElement) =>
+    slideIn(
+      content,
+      untrack(() => view.from),
+    )
+
   /** Wraps around. False while the footer is not shown, so the key reaches the page. */
   const stepLanguage = (step: 1 | -1): boolean => {
     const next = steppedLanguage(languages, footerLanguage, step)
@@ -438,6 +482,7 @@
     ) {
       return false
     }
+    languageBar?.press(step)
     switchLanguage(next.key)
     return true
   }
@@ -451,6 +496,7 @@
     if (next === undefined) {
       return false
     }
+    segmentTabs?.press(step)
     pickTab(next)
     return true
   }
@@ -497,93 +543,105 @@
         : "That selection is too long. Select a word or a short phrase."}
     </p>
   {:else}
-    <!-- Every view gets its own scroller, starting from its own position. -->
-    {#key view}
-      {#await view.reply}
-        <p class="text-muted-foreground px-2.5 py-2" role="status">
-          Looking up {view.word}…
-        </p>
-      {:then result}
-        {@const entries = shownEntries(result, view.word, view.followed)}
-        {@const split = shownSplit(result, view.word, view.followed, marks?.offsetIn)}
-        {@const shownTab = split === undefined ? undefined : (tab ?? split.opens)}
-        {#if view.sources !== undefined}
-          <div
-            {@attach restoreScroll}
-            {@attach fadeMore}
-            data-popover-scroll
-            class="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2.5 py-2"
-          >
-            <SourceList links={view.sources} />
-          </div>
-        {:else if !result.ok && result.review !== undefined}
-          <LegalReview review={result.review} again={askAgain} scroller={restoreScroll} />
-        {:else if !result.ok}
-          <p class="text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
-            {errorText(result.error)}
+    <div
+      class={[
+        "flex min-h-0 flex-col",
+        outdated && "opacity-40 transition-opacity duration-120 motion-reduce:transition-none",
+      ]}
+      aria-busy={outdated || undefined}
+    >
+      <!-- Every view gets its own scroller, starting from its own position. -->
+      {#key view}
+        {#await view.reply}
+          <p class="text-muted-foreground px-2.5 py-2" role="status">
+            Looking up {view.word}…
           </p>
-        {:else if entries.length === 0}
-          <p class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
-            {missText(
-              view.word,
-              result.languages.filter(({ key }) => result.tried.includes(key)),
-              [...result.languages, ...result.paused],
-            )}
-          </p>
-          {#if result.paused.length > 0}
-            {@const note = pausedNote(result.paused)}
-            <div class="flex items-center gap-3 px-2.5 pb-2">
-              <p class="text-muted-foreground min-w-0 flex-1 wrap-anywhere">
-                Not checked in {note.languages}, paused until you review {note.servers}.
-              </p>
-              <button
-                type="button"
-                class="hover:bg-accent inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium"
-                onclick={() => openServers(note.review)}
-              >
-                Review
-              </button>
+        {:then result}
+          {@const entries = shownEntries(result, view.word, view.followed)}
+          {@const split = shownSplit(result, view.word, view.followed, marks?.offsetIn)}
+          {@const shownTab = split === undefined ? undefined : (tab ?? split.opens)}
+          {#if view.sources !== undefined}
+            <div
+              {@attach restoreScroll}
+              {@attach fadeMore}
+              {@attach arrive}
+              data-popover-scroll
+              class="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-2.5 py-2"
+            >
+              <SourceList links={view.sources} />
+            </div>
+          {:else if !result.ok && result.review !== undefined}
+            <LegalReview review={result.review} again={askAgain} scroller={restoreScroll} />
+          {:else if !result.ok}
+            <p {@attach arrive} class="text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
+              {errorText(result.error)}
+            </p>
+          {:else if entries.length === 0}
+            <p {@attach arrive} class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
+              {missText(
+                view.word,
+                result.languages.filter(({ key }) => result.tried.includes(key)),
+                [...result.languages, ...result.paused],
+              )}
+            </p>
+            {#if result.paused.length > 0}
+              {@const note = pausedNote(result.paused)}
+              <div class="flex items-center gap-3 px-2.5 pb-2">
+                <p class="text-muted-foreground min-w-0 flex-1 wrap-anywhere">
+                  Not checked in {note.languages}, paused until you review {note.servers}.
+                </p>
+                <button
+                  type="button"
+                  class="hover:bg-accent inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium"
+                  onclick={() => openServers(note.review)}
+                >
+                  Review
+                </button>
+              </div>
+            {/if}
+          {:else}
+            {@const tabEntries =
+              split === undefined || shownTab === undefined
+                ? entries
+                : (split.parts[shownTab]?.entries ?? [])}
+            {@const links = sourceLinks(tabEntries, result.sources, result.lang)}
+            {#if split !== undefined && shownTab !== undefined}
+              <SegmentTabs bind:this={segmentTabs} {split} tab={shownTab} pick={pickTab} />
+            {/if}
+            <div
+              {@attach restoreScroll}
+              {@attach fadeMore}
+              {@attach arrive}
+              data-popover-scroll
+              role={split === undefined ? undefined : "tabpanel"}
+              class="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
+            >
+              <EntryList
+                entries={tabEntries}
+                language={shownLanguage(result)}
+                server={result.server}
+                labels={result.labels}
+                showIpa={isShownIn(shownIpa, result.lang)}
+                showLabels={isShownIn(shownLabels, result.lang)}
+                {audio}
+                follow={followLink}
+                sources={links.length > 0 ? () => openSources(links) : undefined}
+                whole={split === undefined || shownTab === undefined ? 0 : wholeOnTop(split, shownTab)}
+                keep={keeping === undefined
+                  ? undefined
+                  : {
+                      state: (entry) => keepState(kept, inAnki, entry.lemma),
+                      toggle: (listed, index) => void toggleKeep(result, listed, index),
+                    }}
+              />
             </div>
           {/if}
-        {:else}
-          {@const tabEntries =
-            split === undefined || shownTab === undefined ? entries : (split.parts[shownTab]?.entries ?? [])}
-          {@const links = sourceLinks(tabEntries, result.sources, result.lang)}
-          {#if split !== undefined && shownTab !== undefined}
-            <SegmentTabs {split} tab={shownTab} pick={pickTab} />
-          {/if}
-          <div
-            {@attach restoreScroll}
-            {@attach fadeMore}
-            data-popover-scroll
-            role={split === undefined ? undefined : "tabpanel"}
-            class="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
-          >
-            <EntryList
-              entries={tabEntries}
-              language={shownLanguage(result)}
-              server={result.server}
-              labels={result.labels}
-              showIpa={isShownIn(shownIpa, result.lang)}
-              showLabels={isShownIn(shownLabels, result.lang)}
-              {audio}
-              follow={followLink}
-              sources={links.length > 0 ? () => openSources(links) : undefined}
-              whole={split === undefined || shownTab === undefined ? 0 : wholeOnTop(split, shownTab)}
-              keep={keeping === undefined
-                ? undefined
-                : {
-                    state: (entry) => keepState(kept, inAnki, entry.lemma),
-                    toggle: (listed, index) => void toggleKeep(result, listed, index),
-                  }}
-            />
-          </div>
-        {/if}
-      {/await}
-    {/key}
+        {/await}
+      {/key}
+    </div>
     <!-- Outside the view, so it stays while another language loads and scrolls from where it was. -->
     {#if languages.length > 1 && view.sources === undefined}
-      <LanguageBar {languages} shown={footerLanguage} pick={switchLanguage} />
+      <LanguageBar bind:this={languageBar} {languages} shown={footerLanguage} pick={switchLanguage} />
     {/if}
   {/if}
 </div>

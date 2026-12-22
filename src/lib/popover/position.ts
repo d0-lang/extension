@@ -45,8 +45,9 @@ export const placePopover = (
   const height = Math.min(size.height, maxHeight)
   const top = side === "below" ? anchor.bottom + GAP_PX : anchor.top - GAP_PX - height
   return {
-    top: clamp(top, height, viewport.height),
-    left: clamp(anchor.left, size.width, viewport.width),
+    // On whole pixels: Firefox draws text that slides between them, and it would hop to one as the slide ends.
+    top: Math.round(clamp(top, height, viewport.height)),
+    left: Math.round(clamp(anchor.left, size.width, viewport.width)),
     side,
     maxHeight,
   }
