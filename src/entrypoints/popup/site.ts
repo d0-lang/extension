@@ -5,6 +5,7 @@ import {
   getServerByLang,
   getServers,
   sentenceServers,
+  withoutWww,
   type BoundServer,
 } from "$lib/storage"
 import { getSubtitleSwitch, switchedSiteOf, type SwitchedSite } from "$lib/subtitle-sites"
@@ -47,7 +48,7 @@ export const readSite = async (url: string | undefined): Promise<SiteSwitches | 
     ? undefined
     : {
         host,
-        name: (sentences === undefined ? undefined : blocks[0]) ?? host.replace(/^www\./, ""),
+        name: (sentences === undefined ? undefined : blocks[0]) ?? withoutWww(host),
         blocks,
         sentences,
         subtitles,

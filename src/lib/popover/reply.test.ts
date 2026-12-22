@@ -238,13 +238,18 @@ describe("missText", () => {
   const de = route("de_en", "de")
 
   it("names the language when only one was asked", () => {
-    expect(missText("dog", de, [de, route("fr_en", "fr")])).toBe("No German entry for dog.")
-    expect(missText("dog", undefined, [de])).toBe("No entries for dog.")
+    expect(missText("dog", [de], [de, route("fr_en", "fr")])).toBe("No German entry for dog.")
+    expect(missText("dog", [], [de])).toBe("No entries for dog.")
+    expect(missText("dog", [de, route("fr_en", "fr")], [de, route("fr_en", "fr")])).toBe(
+      "No entries for dog.",
+    )
   })
 
   it("adds the footer's name when the language is there more than once", () => {
     const lv = route("lv_lv", "lv→lv")
-    expect(missText("dog", lv, [lv, route("lv_en", "lv→en")])).toBe("No Latvian entry for dog in lv→lv.")
+    const both = [lv, route("lv_en", "lv→en")]
+    expect(missText("dog", [lv], both)).toBe("No Latvian entry for dog in lv→lv.")
+    expect(missText("dog", both, both)).toBe("No Latvian entry for dog.")
   })
 })
 

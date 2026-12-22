@@ -505,7 +505,6 @@
         </p>
       {:then result}
         {@const entries = shownEntries(result, view.word, view.followed)}
-        {@const shown = result.languages.find(({ key }) => key === shownLanguage(result))}
         {@const split = shownSplit(result, view.word, view.followed, marks?.offsetIn)}
         {@const shownTab = split === undefined ? undefined : (tab ?? split.opens)}
         {#if view.sources !== undefined}
@@ -525,7 +524,11 @@
           </p>
         {:else if entries.length === 0}
           <p class="text-muted-foreground px-2.5 py-2 wrap-anywhere">
-            {missText(view.word, shown, result.languages)}
+            {missText(
+              view.word,
+              result.languages.filter(({ key }) => result.tried.includes(key)),
+              result.languages,
+            )}
           </p>
           {#if result.paused.length > 0}
             {@const note = pausedNote(result.paused)}

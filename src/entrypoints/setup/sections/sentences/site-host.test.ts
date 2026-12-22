@@ -11,6 +11,11 @@ describe("siteHost", () => {
     expect(siteHost(" WWW.Example.org ")).toBe("example.org")
   })
 
+  it("keeps the www. of a site right under a top-level domain", () => {
+    expect(siteHost("https://www.de/")).toBe("www.de")
+    expect(siteHost("www.de.")).toBe("www.de.")
+  })
+
   it("is unset for a bare word, but keeps localhost", () => {
     expect(siteHost("gmail")).toBeUndefined()
     expect(siteHost("localhost")).toBe("localhost")

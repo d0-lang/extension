@@ -130,6 +130,11 @@ export class ServerSetup {
     ])
     this.servers = servers
     this.serverByLang = nextServerByLang
+    const edited = servers[this.draft?.url ?? ""] ?? servers[this.draft?.movedFrom ?? ""]
+    if (this.#keepsContext && edited !== undefined && edited.key === this.draft?.key) {
+      // Another tab can change the choice and then remove the server, and the save has to bring back the last one.
+      this.context = contextSending(edited)
+    }
     this.rows = Object.values(servers).map((server) => {
       const languages = pairsOn(nextServerByLang, server.url)
       return {

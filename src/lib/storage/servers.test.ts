@@ -158,6 +158,34 @@ describe("saveCheckedServer", () => {
     expect(stored.serverByLang).toEqual({ de_en: [MOVED], fr_en: [MOVED] })
   })
 
+  it("keeps the choice through a check in which the server does not list sentences", async () => {
+    const listing = (features: Array<string>) => (current: BoundServer) => ({
+      server: { ...current, features },
+    })
+    stored.servers = { [A]: { ...server(A), features: ["context"], context: "all" } }
+    await saveCheckedServer(server(A), listing([]))
+    await saveCheckedServer(server(A), listing([]))
+    await saveCheckedServer(server(A), listing(["context"]))
+    expect(stored.servers).toEqual({ [A]: { ...server(A), features: ["context"], context: "all" } })
+  })
+
+  it("keeps the policies accepted at the new address, and the old choice when none was made there", async () => {
+    const legal = (hash: string) => ({ privacyLink: "p", privacyHash: hash, tosLink: "t", tosHash: "t" })
+    const takes = { features: ["context"] }
+    stored.servers = {
+      [A]: { ...server(A), ...takes, context: "none", legal: legal("old") },
+      [MOVED]: { ...server(MOVED), ...takes, legal: legal("new") },
+    }
+    await saveCheckedServer(server(A), (current) => ({
+      server: { ...current, url: MOVED },
+      issue: current.legal?.privacyHash === "new" ? undefined : { kind: "legal" },
+    }))
+    expect(stored.servers).toEqual({
+      [MOVED]: { ...server(MOVED), ...takes, context: "none", legal: legal("new") },
+    })
+    expect(stored.serverIssues).toEqual({})
+  })
+
   it("saves the new record and its issue in one write, on the languages mapped now", async () => {
     stored.servers = { [A]: server(A) }
     stored.serverByLang = { ja_en: [B, A] }

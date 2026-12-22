@@ -94,6 +94,17 @@ describe("ServerSetup, on which sites a server gets sentences from", () => {
     expect((await saved())?.context).toBe("none")
   })
 
+  it("keeps the last choice when it was changed and the server removed while the edit was open", async () => {
+    await (await review(["context"])).save()
+    const editing = await review(["context"])
+    await setServerContext({ url: URL_A, key: "key" }, "none")
+    await editing.load()
+    await removeServer(URL_A)
+    await editing.load()
+    await editing.save()
+    expect((await saved())?.context).toBe("none")
+  })
+
   it("asks again for another key at the same address, and saves the choice shown", async () => {
     await (await review(["context"])).save()
     await setServerContext({ url: URL_A, key: "key" }, "none")

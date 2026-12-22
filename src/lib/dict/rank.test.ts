@@ -76,6 +76,12 @@ describe("rankRoutes, with a pick from an earlier word", () => {
     expect(ranked({ ...remembered, detected: ["de"] })).toEqual([`ja_en ${B}`])
   })
 
+  it("tries it alone there for a word in another script than the page's too", () => {
+    expect(ranked({ ...remembered, detected: ["ja"] }, "猫")).toEqual([`ja_en ${B}`])
+    expect(ranked({ ...remembered, detected: ["de"] }, "猫")).toEqual([`ja_en ${B}`])
+    expect(ranked({ ...remembered, detected: ["en"] }, "猫")).toEqual([`ja_en ${B}`, `ja_en ${A}`])
+  })
+
   it("goes by the other hints once its language is gone", () => {
     expect(ranked({ pinned: "fr_en", remembered: true, detected: ["de"] })).toEqual([`de_en ${A}`])
   })

@@ -18,6 +18,9 @@ export const getContextSites = async (): Promise<ContextSites> => {
 /** `example.com.` is the same site as `example.com`. */
 const withoutDot = (host: string): string => host.replace(/\.$/, "")
 
+/** `host` without a leading `www.`, unless only a top-level domain would be left, as with `www.de`. */
+export const withoutWww = (host: string): string => host.replace(/^www\.(?=[^.]+\.[^.])/, "")
+
 const covers = (blocked: string, host: string): boolean =>
   `.${withoutDot(host)}`.endsWith(`.${withoutDot(blocked)}`)
 

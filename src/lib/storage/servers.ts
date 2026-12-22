@@ -23,6 +23,8 @@ export type BoundServer = {
   features?: Array<string>
   /** Whose sentences it gets, if it lists the `context` feature. Missing on records stored before it was asked. */
   context?: ContextSending
+  /** Set while it does not list `context` but did before, so `context` counts again once it does. */
+  tookContext?: boolean
   /**
    * The policies the user last accepted. `null` is a server without them, accepted for testing.
    * Missing on records stored before policies were read.
@@ -237,6 +239,8 @@ const placed = (
   return renamed.includes(server) ? renamed : [...renamed, server]
 }
 
+const takesContext = (server: BoundServer): boolean => server.features?.includes("context") === true
+
 /** Writes `server` as `bindServer` describes, with `issue` as its issue if set. Only inside `updateServers`. */
 const writeServer = async (
   server: BoundServer,
@@ -263,12 +267,18 @@ const writeServer = async (
     ),
   )
 
-  const stored = servers[server.url] ?? servers[movedFrom ?? ""]
-  const context =
-    keepsContext && stored?.key === server.key ? (stored.context ?? server.context) : server.context
+  const stored = [servers[server.url], servers[movedFrom ?? ""]].find((one) => one?.key === server.key)
+  const context = keepsContext ? (stored?.context ?? server.context) : server.context
+  const tookContext =
+    !takesContext(server) && stored !== undefined && (takesContext(stored) || stored.tookContext === true)
+  const { tookContext: _before, ...record } = server
   const nextServers = {
     ...servers,
-    [server.url]: { ...server, ...(context === undefined ? {} : { context }) },
+    [server.url]: {
+      ...record,
+      ...(context === undefined ? {} : { context }),
+      ...(tookContext ? { tookContext } : {}),
+    },
   }
   if (movedFrom !== undefined) {
     delete nextServers[movedFrom]
@@ -320,11 +330,12 @@ export const bindServer = (
   )
 
 /**
- * The choice for `next`, going by the one the user made for `bound`. A server that starts taking sentences was never
- * asked about, so it gets none until the user turns them on. One bound before features were stored keeps the default.
+ * The choice for `next`, going by the one the user made for `bound`. A server that takes sentences for the first time was
+ * never asked about, so it gets none until the user turns them on. One bound before features were stored keeps the
+ * default.
  */
 const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined =>
-  bound.features?.includes("context") === false && next.features?.includes("context") === true
+  bound.features !== undefined && !takesContext(bound) && bound.tookContext !== true && takesContext(next)
     ? "none"
     : bound.context
 
@@ -332,7 +343,8 @@ const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending |
  * Save what a check of `checked` found. `update` gets the record as it is now, since the user can accept policies or
  * change settings while the check waits for the server, and returns the new one, with the issue to pause it for if any.
  * Its languages and its sentence choice stay the ones stored now, and a changed URL is a move. When the user has bound
- * the new URL too, the choice made there wins, and its languages stay as well.
+ * the new URL too, `update` runs again on the record there, so the choice and the policies accepted there win, and its
+ * languages stay as well.
  * Resolves to whether it saved: a server removed meanwhile, or bound again with another key, is left alone.
  */
 export const saveCheckedServer = (
@@ -346,10 +358,11 @@ export const saveCheckedServer = (
       if (current === undefined || current.key !== checked.key) {
         return false
       }
-      const { server, issue } = update(current)
-      const movedFrom = server.url === checked.url ? undefined : checked.url
-      const there = servers[server.url]
-      const bound = there?.key === checked.key ? there : current
+      const found = update(current)
+      const movedFrom = found.server.url === checked.url ? undefined : checked.url
+      const there = movedFrom === undefined ? undefined : servers[found.server.url]
+      const bound = there?.key === checked.key ? { ...current, ...there } : current
+      const { server, issue } = bound === current ? found : update(bound)
       await writeServer(
         { ...server, context: checkedContext(bound, server) },
         [...new Set([checked.url, bound.url].flatMap((url) => pairsOn(serverByLang, url)))],

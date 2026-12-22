@@ -22,8 +22,8 @@ const baseLanguage = (code: string): string => code.toLowerCase().split(/[-_]/, 
 /**
  * Bound routes to try for `word`, in order. A pair's routes stay in the order given, so one server is the fallback of
  * another. A language picked for this word is the only one tried. So is a remembered pick, or else the detected
- * language, on a page in a bound language. Unless the user picked it, a language with another script than the word's is
- * left out.
+ * language, on a page in a bound language, whatever script the word is in. Unless the user picked it for this word, a
+ * language with another script than the word's is left out.
  */
 export const rankRoutes = <T extends Route>(
   word: string,
@@ -44,15 +44,20 @@ export const rankRoutes = <T extends Route>(
   if (picked.length > 0 && remembered !== true) {
     return picked
   }
+  const pairs = new Set(bound.map(({ lang }) => lang))
+  const spokenIn = (routes: ReadonlyArray<T>) =>
+    (pairs.size > 1 ? detected : [])
+      .map((code) => routes.filter(({ lang }) => baseLanguage(lang) === baseLanguage(code)))
+      .find((matches) => matches.length > 0)
   const written = bound.filter(({ lang }) => canWrite(sourceOf(lang), word))
   const fitting = written.length > 0 ? written : bound
-  const pairs = new Set(fitting.map(({ lang }) => lang))
-  const spoken = (pairs.size > 1 ? detected : [])
-    .map((code) => fitting.filter(({ lang }) => baseLanguage(lang) === baseLanguage(code)))
-    .find((matches) => matches.length > 0)
   const first = pick(fitting)
+  if (first.length > 0 && spokenIn(bound) !== undefined) {
+    return first
+  }
+  const spoken = spokenIn(fitting)
   if (spoken !== undefined) {
-    return first.length > 0 ? first : spoken
+    return spoken
   }
   const ahead = first.length > 0 ? first : named(fitting, lastWorked)
   return [...ahead, ...fitting.filter((route) => !ahead.includes(route))]

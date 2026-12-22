@@ -112,20 +112,21 @@ export const shownSplit = (
 }
 
 /**
- * What a miss for `word` says. `asked` is the only route it was looked up in, when there was just one. It goes by the
- * footer's name too when `bound` has others for its language.
+ * What a miss for `word` says. `asked` are the routes it was looked up in. When they share a language it is named, with
+ * their names in the footer when `bound` has others for it.
  */
 export const missText = (
   word: string,
-  asked: BoundRoute | undefined,
+  asked: ReadonlyArray<BoundRoute>,
   bound: ReadonlyArray<BoundRoute>,
 ): string => {
-  if (asked === undefined) {
+  const [source, ...others] = new Set(asked.map(({ lang }) => sourceOf(lang)))
+  if (source === undefined || others.length > 0) {
     return `No entries for ${word}.`
   }
-  const source = sourceOf(asked.lang)
-  const alone = bound.filter(({ lang }) => sourceOf(lang) === source).length < 2
-  return `No ${languageName(source)} entry for ${word}${alone ? "" : ` in ${asked.name}`}.`
+  const all = bound.filter(({ lang }) => sourceOf(lang) === source).length <= asked.length
+  const names = asked.map(({ name }) => name).join(", ")
+  return `No ${languageName(source)} entry for ${word}${all ? "" : ` in ${names}`}.`
 }
 
 /**
