@@ -20,17 +20,18 @@ export const createSession = () => {
   let clears = 0
 
   /**
-   * `language` defaults to the pinned one. Without either, servers rank by `known`, the language the text is known to be in,
-   * or else by the language detected around `element`.
+   * `language` is the only one asked. Without it, servers rank by the pinned one and by `known`, the language the text is
+   * known to be in, or else by the language detected around `element`.
    */
   const search = async (
     word: string,
     element: Element | null,
-    language: string | undefined = pinned,
+    language: string | undefined,
     context?: LookupContext,
     known?: string,
   ): Promise<LookupReply> => {
-    const key = JSON.stringify([language, word, context, known])
+    const remembered = language === undefined ? pinned : undefined
+    const key = JSON.stringify([language, remembered, word, context, known])
     const cached = replies.get(key)
     if (cached !== undefined) {
       return cached
@@ -39,7 +40,8 @@ export const createSession = () => {
     const reply = await requestLookup(
       word,
       {
-        pinned: language,
+        pinned: language ?? remembered,
+        ...(remembered === undefined ? {} : { remembered: true }),
         detected:
           language !== undefined
             ? []
@@ -68,10 +70,9 @@ export const createSession = () => {
 
   return {
     search,
-    /** Make `language` the default for the rest of this page. Unset keeps the current one. */
-    pin: (language: string | undefined): string | undefined => {
-      pinned = language ?? pinned
-      return pinned
+    /** Make `language` the first asked for the rest of this page. */
+    pin: (language: string): void => {
+      pinned = language
     },
     // `de_en` is read as German. Unset until a language has answered on this page.
     locale: (): string | undefined =>

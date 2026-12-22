@@ -17,7 +17,8 @@ export const languageName = (code: string): string => {
 /** `de_en` → "German → English". */
 export const pairName = (pair: LanguagePair): string => pair.split("_").map(languageName).join(" → ")
 
-const sourceOf = (pair: LanguagePair): string => pair.split("_", 1)[0] ?? pair
+/** `de_en` → `de`. */
+export const sourceOf = (pair: LanguagePair): string => pair.split("_", 1)[0] ?? pair
 
 /** The word languages of `routes`, each once, in the user's language order. */
 export const sourceLanguages = (

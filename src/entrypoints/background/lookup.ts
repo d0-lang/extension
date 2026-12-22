@@ -21,7 +21,7 @@ export const answer = async (
   host: string | undefined,
 ): Promise<LookupReply> => {
   const [plan, siteBlocked] = await Promise.all([
-    planLookup(hints),
+    planLookup(word, hints),
     host === undefined ? true : isSiteBlocked(host),
   ])
   if (plan.isErr()) {
