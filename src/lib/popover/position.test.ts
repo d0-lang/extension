@@ -10,6 +10,11 @@ describe("placePopover", () => {
     expect(placePopover(at(100), size(300), viewport)).toMatchObject({ top: 126, side: "below" })
   })
 
+  it("sits on whole pixels when the word does not", () => {
+    const word = { top: 100.4, bottom: 120.4, left: 100.6, right: 140.6 }
+    expect(placePopover(word, size(300), viewport)).toMatchObject({ top: 126, left: 101 })
+  })
+
   it("goes above when below is too small and above is roomier", () => {
     expect(placePopover(at(600), size(300), viewport)).toMatchObject({ top: 294, side: "above" })
   })

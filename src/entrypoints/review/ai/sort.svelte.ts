@@ -147,6 +147,8 @@ export class AiSort {
   )
   /** Whether the end has nothing left on the list, so the page plays the finale. */
   allSent = $derived.by(() => this.view === "done" && this.sent > 0 && this.review.seeds.length === 0)
+  /** Whether Send all got to the end, rather than a card sent by itself. */
+  sentTogether = $derived.by(() => this.step === "done" && this.sentAll > 0)
 
   private begin = (step: Step) => {
     this.session++

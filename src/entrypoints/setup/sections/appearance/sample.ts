@@ -68,11 +68,13 @@ export const SAMPLE_SOURCES: Array<CreditSource> = [
   { name: "Wikimedia Commons", url: "https://commons.wikimedia.org/", license: "CC BY-SA 3.0" },
 ]
 
-/** Shown in the footer while fewer than two languages are bound, so there is something to switch between. */
-export const SAMPLE_LANGUAGES: Array<BoundRoute> = ["en_en", "de_en", "fr_en", "es_en"].map((lang) => ({
-  lang,
-  url: "",
-  key: lang,
-  name: lang.split("_", 1)[0] ?? lang,
-  serverName: "your server",
-}))
+/** The footer's languages: English from three servers, named as the popover numbers them, as the words are English. */
+export const SAMPLE_LANGUAGES: Array<BoundRoute> = ["one server", "another", "a third"].map(
+  (serverName, index) => ({
+    lang: "en_en",
+    url: "",
+    key: `en_en ${index}`,
+    name: `en${index + 1}`,
+    serverName,
+  }),
+)

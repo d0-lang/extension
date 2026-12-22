@@ -34,7 +34,7 @@
 {:else if sort.view === "ready"}
   <Ready {sort} />
 {:else if sort.allSent}
-  <AllSent count={sort.sent} />
+  <AllSent count={sort.sent} flew={sort.sentTogether} />
 {:else if sort.view === "done"}
   <Done {sort} />
 {:else if sort.view === "cards" && review.current !== undefined && review.draft !== undefined && fields !== undefined}

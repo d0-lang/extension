@@ -29,3 +29,15 @@
 html body {
   font-family: var(--font-sans);
 }
+
+/* Menus, dialogs and notes only fade then. Set here, as Tailwind puts the keyframes that read these last. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+  }
+}
