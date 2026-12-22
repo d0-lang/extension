@@ -82,8 +82,11 @@ export const removeAnkiDeck = async (language: SourceLanguage): Promise<void> =>
   await browser.storage.local.set({ ankiDecks })
 }
 
+/** What every default deck is a subdeck of. */
+export const DECK_ROOT = "DaDict"
+
 /** The deck a language's cards go to until the user picks one, like `DaDict::German`. */
-export const defaultDeck = (language: SourceLanguage): string => `DaDict::${languageName(language)}`
+export const defaultDeck = (language: SourceLanguage): string => `${DECK_ROOT}::${languageName(language)}`
 
 /** The deck `language`'s cards go to, the default one until the user picks one. */
 export const deckFor = (decks: AnkiDecks, language: SourceLanguage): string =>

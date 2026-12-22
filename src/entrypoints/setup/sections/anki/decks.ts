@@ -4,7 +4,7 @@ import { deckFor, defaultDeck, type AnkiDecks, type SourceLanguage } from "$lib/
 /** Up to this many languages each get a row. With more, only the ones with a deck of the user's own do. */
 export const MAX_ROWS = 3
 
-/** `own` get a row each. `rest` go to their default decks, which one row says for all of them. */
+/** `own` get a row each. `rest` go to their default decks, which one row shows the pattern of. */
 export const splitDecks = (
   languages: ReadonlyArray<SourceLanguage>,
   decks: AnkiDecks,
@@ -19,14 +19,4 @@ export const splitDecks = (
     own: languages.filter(hasRow),
     rest: languages.filter((language) => !hasRow(language)),
   }
-}
-
-/** The default decks of `languages`, the first two by name. */
-export const defaultDecksText = (languages: ReadonlyArray<SourceLanguage>): string => {
-  const [first = "", second, ...more] = languages.map(defaultDeck)
-  return second === undefined
-    ? first
-    : more.length === 0
-      ? `${first} and ${second}`
-      : `${first}, ${second} and ${more.length} more`
 }

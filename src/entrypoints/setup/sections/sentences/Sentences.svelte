@@ -8,8 +8,7 @@
   <div class="flex flex-col gap-1">
     <SectionTitle title="Sentences" />
     <p class="text-muted-foreground mt-2 text-sm">
-      With the sentence around a word, a server can pick the meaning that fits, or find the phrase it is in.
-      Choose which servers get it, and from where.
+      Servers answer better with the whole sentence. Choose who gets it.
     </p>
   </div>
   <ServerSentences />

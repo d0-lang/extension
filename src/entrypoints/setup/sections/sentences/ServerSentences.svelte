@@ -17,7 +17,7 @@
 
   const choices: Array<{ value: ContextSending; label: string }> = [
     { value: "all", label: "From all sites" },
-    { value: "unblocked", label: "Except blocked sites" },
+    { value: "unblocked", label: "Except sites below" },
     { value: "none", label: "Never" },
   ]
 
@@ -66,23 +66,18 @@
   {:else}
     <ul class="flex flex-col divide-y rounded-lg border">
       {#each rows as { url, name, sending } (url)}
-        <li class="grid items-center gap-x-4 gap-y-2 px-4 py-3 @min-[32rem]:grid-cols-[minmax(0,1fr)_14rem]">
+        <li class="flex items-center justify-between gap-4 px-4 py-3">
           <span class="min-w-0 truncate text-sm font-medium" title={url}>{name}</span>
           <DropdownMenu>
             <DropdownMenuTrigger>
               {#snippet child({ props })}
-                <Button
-                  {...props}
-                  variant="outline"
-                  class="w-full min-w-0 justify-between"
-                  aria-label="Sentences for {name}"
-                >
+                <Button {...props} variant="outline" class="shrink-0" aria-label="Sentences for {name}">
                   <span class="truncate">{choices.find(({ value }) => value === sending)?.label}</span>
                   <ChevronsUpDownIcon class="text-muted-foreground" />
                 </Button>
               {/snippet}
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" class="min-w-56">
+            <DropdownMenuContent align="end" class="min-w-48">
               <DropdownMenuRadioGroup value={sending} onValueChange={(value) => void pick(url, value)}>
                 {#each choices as { value, label } (value)}
                   <DropdownMenuRadioItem {value} closeOnSelect>{label}</DropdownMenuRadioItem>

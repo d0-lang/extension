@@ -2,17 +2,27 @@
   import { onMount } from "svelte"
   import XIcon from "@lucide/svelte/icons/x"
   import { Button } from "$lib/components/ui/button"
-  import { Input } from "$lib/components/ui/input"
-  import { blockContextSite, getContextSites, removeContextSite } from "$lib/storage"
+  import {
+    blockContextSite,
+    contextSending,
+    getContextSites,
+    getServers,
+    removeContextSite,
+  } from "$lib/storage"
   import { siteHost } from "./site-host"
 
-  /** Unset until storage answers, so "No blocked sites" does not flash. */
+  /** Unset until storage answers, so an empty list does not flash. */
   let blocked = $state<Array<string>>()
+  /** Names of the servers that get sentences from every site, these too. */
+  let everywhere = $state.raw<Array<string>>([])
   let draft = $state("")
   let draftError = $state<string>()
 
   const load = async () => {
-    const sites = await getContextSites()
+    const [sites, servers] = await Promise.all([getContextSites(), getServers()])
+    everywhere = Object.values(servers)
+      .filter((server) => server.features?.includes("context") === true && contextSending(server) === "all")
+      .map(({ name }) => name)
     blocked = Object.keys(sites)
       .filter((host) => sites[host] === false)
       .sort()
@@ -20,9 +30,9 @@
 
   onMount(() => {
     void load()
-    // Another settings tab can change the blocked sites.
+    // Another settings tab can change the blocked sites, and the choices above which servers go by them.
     const onChanged = (changes: Record<string, unknown>, area: string) => {
-      if (area === "local" && "contextSites" in changes) {
+      if (area === "local" && ("contextSites" in changes || "servers" in changes)) {
         void load()
       }
     }
@@ -48,46 +58,57 @@
   }
 </script>
 
-<div class="flex flex-col gap-3">
-  <div class="flex flex-col gap-1">
-    <h2 class="text-sm font-medium">Blocked sites</h2>
-    <p class="text-muted-foreground text-sm">
-      From these, servers set to “Except blocked sites” get only the word.
-    </p>
-  </div>
-  <form class="flex gap-2" onsubmit={(event) => void addBlocked(event)}>
-    <Input
-      bind:value={draft}
-      placeholder="mail.google.com, docs.google.com"
-      aria-label="Sites to block, separated by commas"
-      aria-invalid={draftError !== undefined}
-      oninput={() => (draftError = undefined)}
-    />
-    <Button type="submit" variant="outline" disabled={draft.trim() === ""}>Block</Button>
-  </form>
+<div class="flex flex-col gap-2">
+  <h2 class="text-muted-foreground text-sm font-medium">Never send sentences from</h2>
+  <!-- Not before the sites are read, so the row to add one does not move. -->
+  <ul class={["flex flex-col divide-y rounded-lg border", blocked === undefined && "invisible"]}>
+    {#each blocked ?? [] as host (host)}
+      <li class="flex items-center justify-between gap-4 py-1.5 pr-1.5 pl-4">
+        <span class="min-w-0 truncate text-sm" title={host}>{host}</span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Unblock {host}"
+          title="Unblock"
+          onclick={() => void removeContextSite(host)}
+        >
+          <XIcon />
+        </Button>
+      </li>
+    {/each}
+    <li>
+      <form
+        class="focus-within:ring-ring flex h-11 items-center gap-2 rounded-lg pr-1.5 pl-4 focus-within:ring-2"
+        onsubmit={(event) => void addBlocked(event)}
+      >
+        <input
+          bind:value={draft}
+          class="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm"
+          placeholder="Add a site…"
+          title="Several at once work too, separated by commas"
+          aria-label="Sites to block, separated by commas"
+          aria-invalid={draftError !== undefined}
+          inputmode="url"
+          autocapitalize="off"
+          autocomplete="off"
+          spellcheck="false"
+          oninput={() => (draftError = undefined)}
+        />
+        {#if draft.trim() !== ""}
+          <Button type="submit" variant="outline" size="sm">Add</Button>
+        {/if}
+      </form>
+    </li>
+  </ul>
   {#if draftError !== undefined}
-    <p class="text-destructive text-sm">{draftError}</p>
+    <p class="text-destructive text-sm" role="alert">{draftError}</p>
   {/if}
-  {#if blocked === undefined}
-    <!-- Not read yet. -->
-  {:else if blocked.length === 0}
-    <p class="text-muted-foreground text-sm">No blocked sites.</p>
-  {:else}
-    <ul class="flex flex-col divide-y rounded-lg border">
-      {#each blocked as host (host)}
-        <li class="flex items-center justify-between gap-4 py-1.5 pr-1.5 pl-4">
-          <span class="min-w-0 truncate text-sm" title={host}>{host}</span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Unblock {host}"
-            title="Unblock"
-            onclick={() => void removeContextSite(host)}
-          >
-            <XIcon />
-          </Button>
-        </li>
-      {/each}
-    </ul>
+  {#if everywhere.length > 0}
+    <p class="text-muted-foreground text-sm">
+      {everywhere.join(", ")}
+      {everywhere.length === 1
+        ? "is set to all sites, so it still gets"
+        : "are set to all sites, so they still get"} them.
+    </p>
   {/if}
 </div>
