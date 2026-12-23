@@ -120,7 +120,7 @@
   let tab = $state<number>()
   /** The shown view's split word, for A and D. The template splits the reply it renders on its own. */
   let keySplit = $state.raw<Split>()
-  /** The parts of the sentence the first context entry covers, while the looked-up word is shown. */
+  /** The parts of the sentence the first entry covers, while the looked-up word is shown; one further down marks nothing. */
   let matched = $state.raw<Array<Range>>([])
 
   $effect(() => {
@@ -131,7 +131,7 @@
     }
     let current = true
     void reply.then((result) => {
-      const match = result.ok ? result.entries.find((entry) => entry.match !== undefined)?.match : undefined
+      const match = result.ok ? result.entries[0]?.match : undefined
       if (current && match !== undefined) {
         matched = marks.rangesOf(match)
       }
