@@ -69,3 +69,10 @@ export const canWrite = (code: string, word: string): boolean => {
   const letters = (word.replace(GREEK_SYMBOL, "").match(TELLING_LETTERS) ?? []).join("")
   return letters === "" || scriptsOf(code)?.test(letters) !== false
 }
+
+const RIGHT_TO_LEFT =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u
+
+/** Whether `text` is written from right to left, by its first letter that has a script of its own. */
+export const isRightToLeft = (text: string): boolean =>
+  RIGHT_TO_LEFT.test(/[^\P{L}\p{Script=Common}\p{Script=Inherited}]/u.exec(text)?.[0] ?? "")

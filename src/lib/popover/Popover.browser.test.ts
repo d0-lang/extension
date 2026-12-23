@@ -1,0 +1,112 @@
+import { flushSync, mount, unmount } from "svelte"
+import { afterEach, expect, it, vi } from "vitest"
+import type { LookupReply } from "$lib/messages"
+import Popover from "./Popover.svelte"
+
+const mounted: Array<() => void> = []
+afterEach(() => {
+  mounted.splice(0).forEach((unmountIt) => unmountIt())
+  document.body.replaceChildren()
+  document.documentElement.removeAttribute("dir")
+})
+
+const REPLIES = {
+  لابنه: [
+    { text: "ل", entries: [1] },
+    { text: "ابن", entries: [0] },
+    { text: "ه", entries: [2] },
+  ],
+  "l'homme": [
+    { text: "l'", entries: [1] },
+    { text: "homme", entries: [0] },
+  ],
+}
+
+const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl") => {
+  document.documentElement.dir = dir
+  const segments = REPLIES[word]
+  const reply: LookupReply = {
+    ok: true,
+    languages: [],
+    paused: [],
+    tried: [],
+    lang: "xx_en",
+    server: undefined,
+    sources: [],
+    labels: {},
+    entries: segments.map((_, index) => {
+      const part = segments.find(({ entries }) => entries[0] === index)
+      return { lemma: part?.text ?? "", pos: "X", senses: [{ glosses: ["a meaning"] }] }
+    }),
+    segments,
+  }
+  const target = document.body.appendChild(document.createElement("div"))
+  const app = mount(Popover, {
+    target,
+    props: {
+      word,
+      anchor: { top: 10, bottom: 30, left: 10, right: 50 },
+      dark: false,
+      shownIpa: { on: true, off: [] },
+      shownLabels: { on: true, off: [] },
+      markStyle: "background",
+      highlight: undefined,
+      marks: undefined,
+      search: () => Promise.resolve(reply),
+      follow: () => Promise.resolve(reply),
+      shown: () => {},
+    } as never,
+  })
+  mounted.push(() => void unmount(app))
+  await vi.waitFor(() => {
+    flushSync()
+    expect(target.querySelector("[role=tab]")).not.toBeNull()
+  })
+  const tabs = () => [...target.querySelectorAll<HTMLElement>("[role=tab]")]
+  return {
+    popover: target.querySelector<HTMLElement>("[role=dialog]")!,
+    /** The parts as they lie on the screen, from the left. */
+    fromLeft: () =>
+      tabs()
+        .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+        .map((tab) => tab.textContent!.trim()),
+    picked: () =>
+      tabs()
+        .find((tab) => tab.ariaSelected === "true")
+        ?.textContent!.trim(),
+    press: (code: string) => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { code, key: code.at(-1)!.toLowerCase(), bubbles: true }),
+      )
+      flushSync()
+    },
+  }
+}
+
+it.each(["ltr", "rtl"] as const)(
+  "shows an Arabic word's parts from right to left on a %s page",
+  async (dir) => {
+    const { popover, fromLeft } = await open("لابنه", dir)
+    expect(getComputedStyle(popover).direction).toBe("ltr")
+    expect(fromLeft()).toEqual(["ه", "ابن", "ل"])
+  },
+)
+
+it.each(["ltr", "rtl"] as const)(
+  "shows a French word's parts from left to right on a %s page",
+  async (dir) => {
+    const { popover, fromLeft } = await open("l'homme", dir)
+    expect(getComputedStyle(popover).direction).toBe("ltr")
+    expect(fromLeft()).toEqual(["l'", "homme"])
+  },
+)
+
+it("goes to the part on the left with A, and on the right with D", async () => {
+  const { picked, press } = await open("لابنه", "rtl")
+  expect(picked()).toBe("ابن")
+  press("KeyA")
+  expect(picked()).toBe("ه")
+  press("KeyD")
+  press("KeyD")
+  expect(picked()).toBe("ل")
+})

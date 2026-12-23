@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { canWrite } from "./script"
+import { canWrite, isRightToLeft } from "./script"
 
 const writers = (word: string): Array<string> =>
   ["de", "ru", "uk", "ja", "zh", "ko", "ar", "el", "hi"].filter((code) => canWrite(code, word))
@@ -51,5 +51,16 @@ describe("canWrite", () => {
   it("goes by a script the code names", () => {
     expect(canWrite("sr-Latn", "собака")).toBe(false)
     expect(canWrite("zh-Hant", "貓")).toBe(true)
+  })
+})
+
+describe("isRightToLeft", () => {
+  it("goes by the first letter with a script of its own", () => {
+    expect(isRightToLeft("كتاب")).toBe(true)
+    expect(isRightToLeft("ספר")).toBe(true)
+    expect(isRightToLeft("ـه")).toBe(true)
+    expect(isRightToLeft("l'homme")).toBe(false)
+    expect(isRightToLeft("食べました")).toBe(false)
+    expect(isRightToLeft("+ 1")).toBe(false)
   })
 })
