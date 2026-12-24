@@ -59,6 +59,7 @@ describe("isRightToLeft", () => {
     expect(isRightToLeft("كتاب")).toBe(true)
     expect(isRightToLeft("ספר")).toBe(true)
     expect(isRightToLeft("ـه")).toBe(true)
+    expect(isRightToLeft("\u{10D00}\u{10D01}")).toBe(true)
     expect(isRightToLeft("l'homme")).toBe(false)
     expect(isRightToLeft("食べました")).toBe(false)
     expect(isRightToLeft("+ 1")).toBe(false)
