@@ -3,6 +3,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert"
   import Play from "@lucide/svelte/icons/play"
   import VolumeX from "@lucide/svelte/icons/volume-x"
+  import type { Snippet } from "svelte"
   import type { KeepState } from "$lib/anki/keep"
   import Deck from "$lib/components/Deck.svelte"
   import { playDeck } from "$lib/components/deck"
@@ -12,6 +13,7 @@
   import type { AudioPlayer } from "./audio.svelte"
   import LabelTag from "./LabelTag.svelte"
   import SenseExamples from "./SenseExamples.svelte"
+  import SenseList from "./SenseList.svelte"
   import { isUserKeep } from "./keyboard"
   import { explanationOf, posName } from "./labels"
   import SourcesButton from "./SourcesButton.svelte"
@@ -166,36 +168,32 @@
         </p>
       {/if}
     </div>
-    <!-- Two-digit numbers need the wider indent, or they run into the bar beside the whole word's entries. -->
-    <ol class={["flex list-decimal flex-col gap-1", entry.senses.length < 10 ? "ps-5" : "ps-7"]} dir="auto">
-      {#each entry.senses as sense, senseIndex (senseIndex)}
-        {@const linked = linkSense(sense.glosses.join("; "), sense.see ?? [])}
-        {@const end =
-          sources !== undefined && index === entries.length - 1 && senseIndex === entry.senses.length - 1
-            ? sourcesLink
-            : undefined}
-        <!-- Clears the Sources link floating in it, as a list item cannot be a flow root and keep its number. -->
-        <li class="wrap-anywhere after:clear-both after:block">
-          {#each linked.parts as part, partIndex (partIndex)}{#if part.target === undefined}{part.text}{:else}{@render seeLink(
-                part.text,
-                part.target,
-                language,
-              )}{/if}{/each}{#if linked.unfound.length > 0}; see {#each linked.unfound as target, targetIndex (target)}{targetIndex >
-              0
-                ? ", "
-                : ""}{@render seeLink(target, target, language)}{/each}{/if}
-          {#if sense.examples !== undefined && sense.examples.length > 0}
-            <SenseExamples examples={sense.examples} {end} />
-          {:else}
-            {@render end?.()}
-          {/if}
-        </li>
-      {/each}
-    </ol>
+    <SenseList
+      senses={entry.senses}
+      item={senseItem}
+      end={sources !== undefined && index === entries.length - 1 ? sourcesLink : undefined}
+    />
     {#if entry.senses.length === 0 && index === entries.length - 1}
       <div class="flow-root">{@render sourcesLink()}</div>
     {/if}
   </section>
+{/snippet}
+
+{#snippet senseItem(sense: LookupEntry["senses"][number], end: Snippet | undefined)}
+  {@const linked = linkSense(sense.glosses.join("; "), sense.see ?? [])}
+  {#each linked.parts as part, partIndex (partIndex)}{#if part.target === undefined}{part.text}{:else}{@render seeLink(
+        part.text,
+        part.target,
+        language,
+      )}{/if}{/each}{#if linked.unfound.length > 0}; see {#each linked.unfound as target, targetIndex (target)}{targetIndex >
+      0
+        ? ", "
+        : ""}{@render seeLink(target, target, language)}{/each}{/if}
+  {#if sense.examples !== undefined && sense.examples.length > 0}
+    <SenseExamples examples={sense.examples} {end} />
+  {:else}
+    {@render end?.()}
+  {/if}
 {/snippet}
 
 {#snippet sourcesLink()}
