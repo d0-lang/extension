@@ -61,9 +61,12 @@ const PULLED = 0.5
 const LET_GO = 0.25
 
 /** How far the right stick is pushed across and down, from -1 to 1. */
-const rightStickOn = ({ axes, ...pad }: Pad): { x: number; y: number } => {
-  const at = isLinuxOrder({ ...pad, axes }) ? 3 : pad.mapping === "standard" ? 2 : -1
-  return { x: axes[at] ?? 0, y: at === -1 ? 0 : (axes[at + 1] ?? 0) }
+const rightStickOn = (pad: Pad): { x: number; y: number } => {
+  if (!isReadable(pad)) {
+    return { x: 0, y: 0 }
+  }
+  const [x = 0, y = 0] = pad.axes.slice(isLinuxOrder(pad) ? 3 : 2)
+  return { x, y }
 }
 
 /** How far a stick is pushed sideways. Pushed more up or down than that, it is not. */
