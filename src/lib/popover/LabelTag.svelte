@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { LabelExplanation } from "$lib/storage"
+  import { DISMISS_TAG } from "./keyboard"
   import StickHint from "./StickHint.svelte"
 
   let {
@@ -25,10 +26,24 @@
   let focused = $state(false)
   /** Set by a click, so the tooltip stays and takes the pointer, for selecting its text. */
   let pinned = $state(false)
-  /** Set by the click that closes it, so the pointer still over the tag doesn't open it again until it leaves. */
+  /** Set by what closes it under the pointer, so the pointer still over the tag doesn't open it again until it leaves. */
   let dismissed = false
   let place = $state<{ top: number; left: number }>()
   const open = $derived(hovered || focused || pinned)
+  const hinted = $derived(byPad && (hovered || pinned))
+
+  // However it was opened, a gamepad closes it. See `DISMISS_TAG`.
+  $effect(() => {
+    const target = tag
+    const dismiss = () => {
+      dismissed = hovered
+      hovered = false
+      pinned = false
+      target?.blur()
+    }
+    target?.addEventListener(DISMISS_TAG, dismiss)
+    return () => target?.removeEventListener(DISMISS_TAG, dismiss)
+  })
 
   // A press anywhere but the tag or the tooltip lets a pinned tooltip go. The tag's own click toggles it.
   $effect(() => {
@@ -52,6 +67,8 @@
       place = undefined
       return
     }
+    // The hint makes it taller, so it may fit elsewhere.
+    void hinted
     const shown = tip
     shown.showPopover()
     const anchor = tag.getBoundingClientRect()
@@ -93,6 +110,7 @@
     aria-describedby={tipId}
     class="bg-muted align-baseline leading-[normal] text-muted-foreground hover:text-foreground focus-visible:text-foreground cursor-help rounded px-1 text-xs whitespace-nowrap underline decoration-dotted underline-offset-2"
     data-label
+    data-open={open ? "" : undefined}
     onclick={(event) => {
       pinned = !pinned
       // A second click closes it. Focus from a click would keep it open, but focus from the keyboard stays.
@@ -124,7 +142,7 @@
     ><span class="font-medium wrap-anywhere">{explanation.name}</span
     >{#if explanation.text !== undefined}<span class="text-muted-foreground whitespace-pre-line wrap-anywhere"
         >{explanation.text}</span
-      >{/if}{#if byPad && (hovered || pinned)}<span
+      >{/if}{#if hinted}<span
         class="text-muted-foreground mt-1 flex items-center gap-1 border-t pt-1.5"
         data-pad-hint
         ><StickHint stick="R" side={-1} /><StickHint stick="R" side={1} />Right stick opens these too</span

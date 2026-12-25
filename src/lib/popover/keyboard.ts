@@ -52,6 +52,9 @@ export type KeyActions = {
   report?: () => void
 }
 
+/** Sent to a tag to close its explanation, whether the focus, the pointer or a click opened it. */
+export const DISMISS_TAG = "dict-dismiss"
+
 /** The open popover's actions, for what is not a key, like a gamepad. */
 export type PopoverControls = {
   play: () => void
@@ -63,7 +66,7 @@ export type PopoverControls = {
   stepLanguage: (step: 1 | -1) => void
   /** Opens the explanation of the next tag that has one, or of the one before. Past either end it closes. */
   stepTag: (step: 1 | -1) => void
-  /** Closes the explanation `stepTag` opened. False when there is none. */
+  /** Closes a tag's explanation. False when there is none. */
   closeTag: () => boolean
 }
 
@@ -167,6 +170,17 @@ export const listenForKeys = ({
     return button !== undefined
   }
 
+  const OPEN_TAG = ":is(:focus, [data-open])"
+
+  const closeTag = (): boolean => {
+    const open = [...(scroller()?.querySelectorAll<HTMLElement>(`button[data-label]${OPEN_TAG}`) ?? [])]
+    for (const tag of open) {
+      tag.dispatchEvent(new Event(DISMISS_TAG))
+      tag.blur()
+    }
+    return open.length > 0
+  }
+
   const stepTag = (step: 1 | -1) => {
     const target = scroller()
     if (target === undefined) {
@@ -174,7 +188,7 @@ export const listenForKeys = ({
     }
     // The ones that explain themselves are buttons, which open while they have the focus.
     const tags = [...target.querySelectorAll<HTMLElement>("button[data-label]")]
-    const from = tags.findIndex((tag) => tag.matches(":focus"))
+    const from = tags.findIndex((tag) => tag.matches(OPEN_TAG))
     const { top, bottom } = target.getBoundingClientRect()
     const next =
       from === -1
@@ -183,19 +197,13 @@ export const listenForKeys = ({
             return box.top >= top && box.bottom <= bottom
           }) ?? tags[0])
         : tags[from + step]
+    closeTag()
     if (next === undefined) {
-      tags[from]?.blur()
       return
     }
     next.scrollIntoView({ block: "nearest" })
     // Once the scroll was told of, as it closes an open explanation.
     requestAnimationFrame(() => next.focus({ preventScroll: true }))
-  }
-
-  const closeTag = (): boolean => {
-    const tag = scroller()?.querySelector<HTMLElement>("button[data-label]:focus")
-    tag?.blur()
-    return tag instanceof HTMLElement
   }
 
   const handleKey = (event: KeyboardEvent): boolean => {

@@ -144,3 +144,27 @@ it("goes through the tags that have an explanation, and past the last one closes
     })
   }
 })
+
+it("closes an explanation the mouse holds open too, when stepping on and going back", async () => {
+  const { popover } = await open("l'homme", "ltr", true)
+  const explained = () =>
+    [...popover.querySelectorAll("[role=tooltip]:not(.invisible) > :first-child")].map((tip) =>
+      tip.textContent.trim(),
+    )
+  const [first] = popover.querySelectorAll<HTMLElement>("button[data-label]")
+  const settle = (names: Array<string>) =>
+    vi.waitFor(() => {
+      flushSync()
+      expect(explained()).toEqual(names)
+    })
+  first!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }))
+  await settle(["masculine"])
+  openControls()!.stepTag(1)
+  await settle(["feminine"])
+  first!.dispatchEvent(new PointerEvent("pointerleave"))
+  first!.click()
+  await settle(["masculine", "feminine"])
+  expect(openControls()!.closeTag()).toBe(true)
+  await settle([])
+  expect(openControls()!.closeTag()).toBe(false)
+})

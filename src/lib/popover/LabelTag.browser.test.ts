@@ -86,4 +86,27 @@ describe("LabelTag", () => {
       unmount(app)
     }
   })
+
+  it("stays in the window when the hint makes it taller", () => {
+    const target = document.body.appendChild(document.createElement("div"))
+    target.style.cssText = "position: fixed; left: 0"
+    const props = { label: "m", explanation: { name: "masculine" }, byPad: true }
+    const app = mount(LabelTag, { target, props })
+    const tag = target.querySelector("button")!
+    const tip = target.querySelector("[role=tooltip]")!
+    tag.focus()
+    flushSync()
+    // Just enough room under the tag for the explanation alone.
+    const alone = tip.getBoundingClientRect().height
+    tag.blur()
+    flushSync()
+    target.style.bottom = `${alone + 14}px`
+    tag.focus()
+    flushSync()
+    expect(tip.getBoundingClientRect().top).toBeGreaterThan(tag.getBoundingClientRect().top)
+    tag.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }))
+    flushSync()
+    expect(tip.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
+    unmount(app)
+  })
 })
