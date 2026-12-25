@@ -7,6 +7,7 @@ import {
   type SegmentPart,
 } from "$lib/dict/entries"
 import type { DictError } from "$lib/dict/errors"
+import { isRightToLeft } from "$lib/dict/script"
 import type { LookupEntry, LookupSegment } from "$lib/dict/types"
 import type { BoundRoute } from "$lib/dict/lookup"
 import { languageName, sourceOf } from "$lib/languages"
@@ -40,13 +41,20 @@ const mainSegment = (segments: ReadonlyArray<LookupSegment>): number => {
 export const pickableParts = (split: Split): Array<number> =>
   split.parts.flatMap((part, index) => (part.entries.length > 0 ? [index] : []))
 
-/** The part to pick after `tab` in the direction of `step`, wrapping around. Unset with fewer than two parts to pick. */
+/** Whether the parts are shown from right to left, as an Arabic word is written. */
+export const partsRunLeft = (split: Split): boolean =>
+  isRightToLeft(split.parts.map(({ text }) => text).join(""))
+
+/**
+ * The part to pick after `tab`, wrapping around: with `step` 1 the one to its right on the screen, with -1 to its left.
+ * Unset with fewer than two parts to pick.
+ */
 export const steppedTab = (split: Split, tab: number, step: 1 | -1): number | undefined => {
   const pickable = pickableParts(split)
   if (pickable.length < 2) {
     return undefined
   }
-  return step === 1
+  return (step === 1) !== partsRunLeft(split)
     ? (pickable.find((index) => index > tab) ?? pickable[0])
     : (pickable.findLast((index) => index < tab) ?? pickable.at(-1))
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Keycap from "$lib/components/Keycap.svelte"
   import { dip, glider } from "./motion"
-  import { pickableParts, type Split } from "./reply"
+  import { partsRunLeft, pickableParts, type Split } from "./reply"
 
   let {
     split,
@@ -16,11 +16,14 @@
   /** A and D only step when there is another part to go to. */
   const stepping = $derived(pickableParts(split).length > 1)
 
-  let previous = $state<HTMLElement | null>(null)
-  let next = $state<HTMLElement | null>(null)
+  /** An Arabic word starts on the right. A stays the key for left, so there it goes to the next part. */
+  const runLeft = $derived(partsRunLeft(split))
+
+  let left = $state<HTMLElement | null>(null)
+  let right = $state<HTMLElement | null>(null)
 
   /** Sinks the keycap of a real A or D. */
-  export const press = (step: 1 | -1) => dip(step === 1 ? next : previous)
+  export const press = (step: 1 | -1) => dip(step === 1 ? right : left)
 
   const glide = glider()
 
@@ -33,9 +36,19 @@
 <!-- Outside the scroller, so it stays in view while the entries scroll. -->
 <div class="flex shrink-0 items-center gap-2 border-b px-2.5 py-1.5">
   {#if stepping}
-    <Keycap bind:ref={previous} class="touch:hidden shrink-0" title="Previous part">A</Keycap>
+    <Keycap bind:ref={left} class="touch:hidden shrink-0" title={runLeft ? "Next part" : "Previous part"}
+      >A</Keycap
+    >
   {/if}
-  <div class="relative isolate flex min-w-0 flex-1 flex-wrap items-center gap-x-0.5 gap-y-0.5" role="tablist">
+  <!-- Right to left, the row's end is its left, where the entries under it start. -->
+  <div
+    class={[
+      "relative isolate flex min-w-0 flex-1 flex-wrap items-center gap-x-0.5 gap-y-0.5",
+      runLeft && "justify-end",
+    ]}
+    dir={runLeft ? "rtl" : undefined}
+    role="tablist"
+  >
     {#each split.parts as part, partIndex (partIndex)}
       {@const clicked = split.clicked.includes(partIndex)}
       {#if partIndex > 0}<span class="text-muted-foreground" aria-hidden="true">+</span>{/if}
@@ -66,6 +79,8 @@
     {/each}
   </div>
   {#if stepping}
-    <Keycap bind:ref={next} class="touch:hidden shrink-0" title="Next part">D</Keycap>
+    <Keycap bind:ref={right} class="touch:hidden shrink-0" title={runLeft ? "Previous part" : "Next part"}
+      >D</Keycap
+    >
   {/if}
 </div>

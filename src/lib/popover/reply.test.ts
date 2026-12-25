@@ -170,6 +170,21 @@ describe("steppedTab", () => {
     expect(steppedTab(rettungsfonds(), 0, -1)).toBe(2)
   })
 
+  it("goes the other way through a word written from right to left, as it is shown", () => {
+    const shown = split(
+      ["كتاب", "و", "ه"],
+      [
+        { text: "و", entries: [1] },
+        { text: "كتاب", entries: [0] },
+        { text: "ه", entries: [2] },
+      ],
+      "وكتابه",
+    )
+    expect(steppedTab(shown, 1, -1)).toBe(2)
+    expect(steppedTab(shown, 1, 1)).toBe(0)
+    expect(steppedTab(shown, 2, -1)).toBe(0)
+  })
+
   it("is unset with only one part to pick", () => {
     const shown = split(["食べる"], [{ text: "食べ", entries: [0] }, { text: "ました" }], "食べました")
     expect(steppedTab(shown, 0, 1)).toBeUndefined()

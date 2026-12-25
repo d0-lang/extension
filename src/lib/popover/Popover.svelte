@@ -17,6 +17,7 @@
   import {
     errorText,
     missText,
+    partsRunLeft,
     pausedNote,
     shownEntries,
     shownLanguage,
@@ -363,7 +364,8 @@
     const target = shownScroller()
     if (target !== undefined) {
       target.scrollTop = 0
-      slideIn(target, from === undefined ? undefined : sideOf(from, next))
+      const runLeft = keySplit !== undefined && partsRunLeft(keySplit)
+      slideIn(target, from === undefined ? undefined : runLeft ? sideOf(next, from) : sideOf(from, next))
     }
   }
 
@@ -527,8 +529,10 @@
   )
 </script>
 
+<!-- Its own direction, as the page's would mirror half of it. Text in another direction says so itself. -->
 <div
   bind:this={element}
+  dir="ltr"
   class={[
     "dict-popover bg-popover text-popover-foreground fixed flex flex-col rounded-lg border font-sans text-sm shadow-lg",
     !ready && "dict-popover-waiting",
