@@ -26,13 +26,7 @@ const hitOn = (node: Text, word: string, left: number): WordHit => {
   const range = document.createRange()
   range.setStart(node, 0)
   range.setEnd(node, word.length)
-  return {
-    word,
-    anchor: { top: 10, bottom: 30, left, right: left + 40 },
-    element: node.parentElement,
-    range,
-    letter: 0,
-  }
+  return { word, anchor: { top: 10, bottom: 30, left, right: left + 40 }, element: node.parentElement, range }
 }
 
 /**
@@ -56,7 +50,6 @@ describe("watchAltHold", () => {
   let show: ReturnType<typeof vi.fn<(hit: WordHit) => void>>
 
   let close: ReturnType<typeof vi.fn<() => void>>
-  let isOpenOn: (hit: WordHit) => boolean
 
   /** Hold with the cursor on whatever `hits` returns for each move, in turn. */
   const hold = (hits: Array<WordHit>, { cursorFromUser = true, altFromUser = true } = {}) => {
@@ -67,7 +60,6 @@ describe("watchAltHold", () => {
       isOverPopover: () => false,
       popoverScroller: () => undefined,
       show,
-      isOpenOn: (hit) => isOpenOn(hit),
       close,
     })
     movePointer(0, cursorFromUser)
@@ -79,7 +71,6 @@ describe("watchAltHold", () => {
     aborts = new AbortController()
     show = vi.fn<(hit: WordHit) => void>()
     close = vi.fn<() => void>()
-    isOpenOn = () => true
     // happy-dom lays nothing out, so a range is drawn while its text is in the page and not hidden.
     vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
       const shown = this.startContainer.isConnected && this.startContainer.parentElement?.hidden === false
@@ -129,7 +120,6 @@ describe("watchAltHold", () => {
       popoverScroller: () => scroller,
       popoverSideways: () => sideways,
       show,
-      isOpenOn,
       close,
     })
     pressAlt()
@@ -156,33 +146,6 @@ describe("watchAltHold", () => {
     movePointer(1)
     movePointer(2)
     expect(show).toHaveBeenCalledTimes(1)
-  })
-
-  it("looks a piece up again once the cursor is on a letter of its other word", () => {
-    const [first] = texts()
-    const on = (letter: number) => ({ ...hitOn(first!, "Kaiser", 10), letter })
-    // Opened on the letters from the third.
-    isOpenOn = ({ letter }) => letter >= 2
-    hold([on(3), on(2), on(1)])
-    movePointer(1)
-    expect(show).toHaveBeenCalledTimes(1)
-    movePointer(2)
-    expect(show).toHaveBeenCalledTimes(2)
-    expect(show.mock.calls[1]![0].letter).toBe(1)
-  })
-
-  it("looks up the letter the cursor settles on", () => {
-    const [first, second] = texts()
-    const on = (letter: number) => ({ ...hitOn(second!, "Kaiser", 10), letter })
-    hold([hitOn(first!, "Kaiser", 10), on(0), on(4)])
-    // Both moves land before the wait is over.
-    for (const x of [1, 2]) {
-      send(new MouseEvent("pointermove", { clientX: x, clientY: 20 }), true)
-      vi.advanceTimersByTime(20)
-    }
-    vi.advanceTimersByTime(SETTLED_MS)
-    expect(show).toHaveBeenCalledTimes(2)
-    expect(show.mock.calls[1]![0].letter).toBe(4)
   })
 
   it("looks up the same word again in another text node, even at the same place", () => {

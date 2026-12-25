@@ -15,8 +15,6 @@ type HoldOptions = {
   /** The part of the popover that scrolls sideways, which takes the wheel itself while the cursor is on it. */
   popoverSideways?: () => Element | undefined
   show: (hit: WordHit) => void
-  /** Whether the word the popover opened on holds the letter of `hit`, as it may be only one of those `hit.word` cuts. */
-  isOpenOn: (hit: WordHit) => boolean
   close: () => void
 }
 
@@ -73,7 +71,7 @@ const isGone = (hit: WordHit): boolean => hit.range.collapsed || hit.range.getCl
  */
 export const watchAltHold = (
   ctx: ContentScriptContext,
-  { isEnabled, wordAt, isOverPopover, popoverScroller, popoverSideways, show, isOpenOn, close }: HoldOptions,
+  { isEnabled, wordAt, isOverPopover, popoverScroller, popoverSideways, show, close }: HoldOptions,
 ) => {
   let pointer: { x: number; y: number } | undefined
   let holding = false
@@ -109,17 +107,15 @@ export const watchAltHold = (
       cancelPending()
       return
     }
-    if (sameHit(shown, hit) && isOpenOn(hit)) {
+    if (sameHit(shown, hit)) {
       cancelPending()
     } else if (immediate) {
       showNow(hit)
-    } else if (sameHit(pending, hit)) {
-      // Moving within one word must not restart the wait, but the letter is the last one.
-      pending = hit
-    } else {
+    } else if (!sameHit(pending, hit)) {
+      // Moving within one word must not restart the wait.
       cancelPending()
       pending = hit
-      timer = ctx.setTimeout(() => pending !== undefined && showNow(pending), SETTLE_MS)
+      timer = ctx.setTimeout(() => showNow(hit), SETTLE_MS)
     }
   }
 

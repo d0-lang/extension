@@ -265,18 +265,3 @@ export const textRects = (range: Range): Array<DOMRect> => {
     return [...part.getClientRects()]
   })
 }
-
-/** Which letter of `[start, end)` of the run is at `x`, `y`, or nearest to it, counted from `start`. */
-export const letterAt = (run: TextRun, start: number, end: number, x: number, y: number): number => {
-  let nearest = { letter: 0, distance: Infinity }
-  for (let index = start; index < end; index++) {
-    const range = rangeIn(run, index, index + 1)
-    for (const { left, right, top, bottom } of range === undefined ? [] : textRects(range)) {
-      const distance = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom))
-      if (distance < nearest.distance) {
-        nearest = { letter: index - start, distance }
-      }
-    }
-  }
-  return nearest.letter
-}

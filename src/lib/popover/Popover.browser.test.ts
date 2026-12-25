@@ -1,6 +1,5 @@
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, it, vi } from "vitest"
-import { userEvent } from "vitest/browser"
 import type { LookupReply } from "$lib/messages"
 import { openControls } from "./keyboard"
 import Popover from "./Popover.svelte"
@@ -168,85 +167,4 @@ it("closes an explanation the mouse holds open too, when stepping on and going b
   expect(openControls()!.closeTag()).toBe(true)
   await settle([])
   expect(openControls()!.closeTag()).toBe(false)
-})
-
-it("opens a piece cut across two words on the clicked one, and marks and keeps only that", async () => {
-  const text = document.body.appendChild(document.createElement("p"))
-  text.textContent = "彼はまだ来ない"
-  const node = text.firstChild!
-  const over = (start: number, end: number) => {
-    const range = document.createRange()
-    range.setStart(node, start)
-    range.setEnd(node, end)
-    return range
-  }
-  const reply: LookupReply = {
-    ok: true,
-    languages: [],
-    paused: [],
-    tried: [],
-    lang: "ja_en",
-    server: "https://a.example",
-    sources: [],
-    labels: {},
-    entries: [
-      { lemma: "まだ", pos: "ADV", senses: [{ glosses: ["still"] }], match: ["はまだ"] },
-      { lemma: "は", pos: "PART", senses: [{ glosses: ["topic"] }] },
-    ],
-    segments: [
-      { text: "は", entries: [1] },
-      { text: "まだ", entries: [0], word: 1 },
-    ],
-  }
-  for (const [letter, gloss, other, marked, span] of [
-    [0, "topic", "still", "は", { from: 0, to: 1 }],
-    [1, "still", "topic", "まだ", { from: 1, to: 3 }],
-  ] as const) {
-    const paint = vi.fn((_ranges: ReadonlyArray<Range>) => () => {})
-    const openedOn = vi.fn()
-    const toggle = vi.fn(async () => {})
-    const target = document.body.appendChild(document.createElement("div"))
-    const app = mount(Popover, {
-      target,
-      props: {
-        word: "はま",
-        letter,
-        anchor: { top: 10, bottom: 30, left: 10, right: 50 },
-        dark: false,
-        shownIpa: { on: true, off: [] },
-        shownLabels: { on: true, off: [] },
-        markStyle: "background",
-        highlight: { range: over(1, 3), dark: false },
-        marks: {
-          rangesOf: () => [over(1, 4)],
-          offsetIn: () => 0,
-          partAt: (from: number, to: number) => {
-            const range = over(1 + from, 1 + to)
-            return { text: String(range), at: 1, range }
-          },
-          dark: false,
-        },
-        search: () => Promise.resolve(reply),
-        follow: () => Promise.resolve(reply),
-        shown: () => {},
-        openedOn,
-        paint,
-        keeping: { kept: async () => ({}), inAnki: async () => [], toggle },
-      } as never,
-    })
-    mounted.push(() => void unmount(app))
-    await vi.waitFor(() => {
-      flushSync()
-      expect(target.textContent).toContain(gloss)
-    })
-    expect(target.textContent).not.toContain(other)
-    expect(target.querySelector("[role=tab]")).toBeNull()
-    expect(openedOn).toHaveBeenLastCalledWith(span)
-    await vi.waitFor(() => expect(paint.mock.lastCall![0].map(String)).toEqual([marked]))
-    // A click of the browser's own, since only the user keeps a word.
-    await userEvent.click(target.querySelector("button[aria-pressed]")!)
-    expect(toggle).toHaveBeenCalledWith(expect.objectContaining({ word: marked, at: 1, entry: 0 }))
-    // The next one opens in the same place.
-    mounted.pop()!()
-  }
 })

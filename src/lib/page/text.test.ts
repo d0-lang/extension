@@ -112,19 +112,6 @@ describe("sentenceAround", () => {
     expect(sentence?.rangesOf(["Weltschmerz"]).map(String)).toEqual(["Weltschmerz"])
   })
 
-  it("finds letters by where they are from the start of the word", () => {
-    render(`<p>まだ朝。彼はまだ来ない、まだ。</p>`)
-    const run = runAround(textNode("まだ朝。彼はまだ来ない、まだ。"), 64)
-    const at = run.text.indexOf("はま")
-    const sentence = sentenceAround(rangeIn(run, at, at + 2)!, "はま", "ja")
-    expect(sentence?.text).toBe("彼はまだ来ない、まだ。")
-    const part = sentence?.partAt(1, 3)
-    expect([part?.text, part?.at, String(part?.range)]).toEqual(["まだ", 1, "まだ"])
-    expect(sentence?.partAt(-1, 1)?.text).toBe("彼は")
-    expect(sentence?.partAt(-2, 1)).toBeUndefined()
-    expect(sentence?.partAt(0, 20)).toBeUndefined()
-  })
-
   it("sends the clauses around the word of a sentence over 500 characters", () => {
     const long = "uno, ".repeat(110)
     render(`<p>Antes. ${long}así como un plan, ${long}fin. Después.</p>`)

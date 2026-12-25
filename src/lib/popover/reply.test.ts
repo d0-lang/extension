@@ -4,7 +4,7 @@ import {
   missText,
   pausedNote,
   shownLanguage,
-  openedReply,
+  shownSplit,
   steppedLanguage,
   steppedTab,
   wholeOnTop,
@@ -14,7 +14,7 @@ const entry = (lemma: string) => ({ lemma, pos: "X", senses: [{ glosses: [lemma]
 
 const reply = (
   lemmas: Array<string>,
-  segments: Array<{ text: string; entries?: Array<number>; word?: number | undefined }>,
+  segments: Array<{ text: string; entries?: Array<number> }>,
 ): LookupReply => ({
   ok: true,
   languages: [],
@@ -32,12 +32,12 @@ const split = (
   lemmas: Array<string>,
   segments: Array<{ text: string; entries?: Array<number> }>,
   word: string,
-) => openedReply(reply(lemmas, segments), word, false, undefined, undefined).split!
+) => shownSplit(reply(lemmas, segments), word, false, undefined)!
 
 const lemmasOf = (parts: ReturnType<typeof split>["parts"]) =>
   parts.map((part) => part.entries.map((e) => e.lemma))
 
-describe("the split of openedReply", () => {
+describe("shownSplit", () => {
   it("opens on the segment with the lowest entry index, keeping written order", () => {
     const shown = split(
       ["-pend-", "ni-", "-na-", "-ku-"],
@@ -94,13 +94,12 @@ describe("the split of openedReply", () => {
         throw new Error("unreachable")
       }
       const [first, ...rest] = result.entries
-      return openedReply(
+      return shownSplit(
         { ...result, entries: [{ ...first!, match: [match] }, ...rest] },
         word,
         false,
         undefined,
-        undefined,
-      ).split!
+      )!
     }
 
     it("marks the parts the clicked piece covers when the segments split the match", () => {
@@ -292,80 +291,5 @@ describe("pausedNote", () => {
       servers: "their servers",
       review: undefined,
     })
-  })
-})
-
-describe("openedReply on a piece cut across words", () => {
-  /** `はま` of `彼はまだ来ない`, which is `は` and the start of `まだ`. */
-  const hama = (numbers: [number | undefined, number | undefined] = [undefined, 1]): LookupReply => {
-    const result = reply(
-      ["まだ", "は"],
-      [
-        { text: "は", entries: [1], word: numbers[0] },
-        { text: "まだ", entries: [0], word: numbers[1] },
-      ],
-    )
-    return result.ok
-      ? { ...result, entries: result.entries.map((e, i) => (i === 0 ? { ...e, match: ["はまだ"] } : e)) }
-      : result
-  }
-  const lemmas = (result: LookupReply, letter: number | undefined, word = "はま") =>
-    openedReply(result, word, false, undefined, letter).entries.map((e) => e.lemma)
-
-  it("opens the word the clicked letter is in, alone", () => {
-    const first = openedReply(hama(), "はま", false, undefined, 0)
-    expect(first.entries.map((e) => e.lemma)).toEqual(["は"])
-    expect(first.split).toBeUndefined()
-    expect(first.span).toEqual({ from: 0, to: 1 })
-    const second = openedReply(hama(), "はま", false, undefined, 1)
-    // No `match` of both words left on it, which the page would mark.
-    expect(second.entries).toEqual([entry("まだ")])
-    expect(second.span).toEqual({ from: 1, to: 3 })
-  })
-
-  it("counts from where the piece starts in the words", () => {
-    const result = reply(
-      ["いる", "ます", "か"],
-      [
-        { text: "い", entries: [0] },
-        { text: "ます", entries: [1] },
-        { text: "か", entries: [2], word: 1 },
-      ],
-    )
-    if (!result.ok) {
-      throw new Error("unreachable")
-    }
-    const [first, ...rest] = result.entries
-    const whole = { ...result, entries: [{ ...first!, match: ["いますか"] }, ...rest] }
-    // The す of ます, so the word before, which keeps its own parts and shows which one the piece is in.
-    const shown = openedReply(whole, "すか", false, () => 2, 0)
-    expect(shown.split?.parts.map((part) => part.text)).toEqual(["い", "ます"])
-    expect(shown.split?.opens).toBe(0)
-    expect(shown.split?.clicked).toEqual([1])
-    expect(shown.span).toEqual({ from: -2, to: 1 })
-    expect(openedReply(whole, "すか", false, () => 2, 1).span).toEqual({ from: 1, to: 2 })
-  })
-
-  it("keeps the entries in no segment", () => {
-    const result = hama()
-    const more = result.ok ? { ...result, entries: [...result.entries, entry("phrase")] } : result
-    expect(lemmas(more, 0)).toEqual(["は", "phrase"])
-  })
-
-  it("shows every word for a selection, without numbers, and when they don't count up", () => {
-    const all = ["まだ", "は"]
-    expect(lemmas(hama(), undefined)).toEqual(all)
-    expect(lemmas(hama([undefined, undefined]), 0)).toEqual(all)
-    expect(lemmas(hama([0, 2]), 0)).toEqual(all)
-    expect(lemmas(hama([1, 1]), 0)).toEqual(all)
-    expect(lemmas(hama([0, -1]), 0)).toEqual(all)
-    expect(openedReply(hama([0, 2]), "はま", false, undefined, 0).split?.parts).toHaveLength(2)
-  })
-
-  it("shows every word when the clicked one has no entries", () => {
-    const result = reply(["まだ"], [{ text: "は" }, { text: "まだ", entries: [0], word: 1 }])
-    const shown = openedReply(result, "はまだ", false, undefined, 0)
-    expect(shown.split?.opens).toBe(1)
-    expect(shown.span).toBeUndefined()
   })
 })

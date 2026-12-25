@@ -4,7 +4,7 @@ import { DEFAULT_SUBTITLE_SETTINGS } from "$lib/storage"
 import type { WordHit } from "../page/pick"
 import { sentenceAround } from "../page/sentence"
 import type { Host } from "./host"
-import { createOverlay, hitOn, removeLeftovers } from "./overlay"
+import { createOverlay, removeLeftovers } from "./overlay"
 
 /** Whether the test's input counts as the user's. Only the browser marks events as trusted, so it is stood in for. */
 const input = vi.hoisted(() => ({ fromUser: true }))
@@ -81,27 +81,6 @@ describe("createOverlay", () => {
     expect(hit?.word).toContain("遠国")
     expect(hit?.word).not.toContain("おんごく")
     expect(sentenceAround(hit!.range, hit!.word, "ja")?.text).toBe("どこか遠国にでも移封となるのか。")
-  })
-
-  it("tells which letter of a word was clicked, also under a reading", () => {
-    let hit: WordHit | undefined
-    const overlay = createOverlay(ctx(), player(), HOST, (picked) => (hit = picked), SETTINGS)
-    // The reading joins the pieces it is over into one.
-    overlay.show({ text: "彼はまだ来ない", ruby: [{ from: 1, to: 3, text: "ハマ" }] }, "ja")
-    const base = document.querySelector<HTMLElement>("[data-ruby]")!
-    const word = base.closest<HTMLElement>("[data-word]")!
-    const { left, width, top, height } = base.getBoundingClientRect()
-    const start = word.textContent!.indexOf("はま")
-    for (const [share, letter] of [
-      [0.25, 0],
-      [0.75, 1],
-    ] as const) {
-      const at = { clientX: left + width * share, clientY: top + height / 2 }
-      base.dispatchEvent(new MouseEvent("click", { ...at, bubbles: true }))
-      expect(hit?.letter).toBe(start + letter)
-    }
-    // A gamepad picks the word without a point in it.
-    expect(hitOn(word)?.letter).toBe(0)
   })
 
   it("keeps a click on a word from the player", () => {

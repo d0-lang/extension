@@ -27,13 +27,11 @@ describe("lookupResultSchema", () => {
     expect(parsed.segments).toEqual([{ text: "ssa", entries: [0] }])
   })
 
-  it("keeps a segment whose word is no number, as one that breaks the count", () => {
-    const segments = [{ text: "は" }, { text: "まだ", word: 1 }]
-    expect(lookupResultSchema.parse({ entries: [], segments }).segments).toEqual(segments)
-    const broken = [{ text: "は", word: "one" }]
-    expect(lookupResultSchema.parse({ entries: [], segments: broken }).segments).toEqual([
-      { text: "は", word: -1 },
-    ])
+  it("keeps the number of a segment's word, unless it is none", () => {
+    const parse = (word: unknown) =>
+      lookupResultSchema.parse({ entries: [], segments: [{ text: "まだ", word }] }).segments
+    expect(parse(1)).toEqual([{ text: "まだ", word: 1 }])
+    expect(parse("one")).toEqual([{ text: "まだ" }])
   })
 
   it("drops malformed segments but keeps the entries", () => {

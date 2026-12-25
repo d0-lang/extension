@@ -7,7 +7,6 @@
   import { openServers, type LookupReply } from "$lib/messages"
   import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
   import type { AnchorRect } from "../page/pick"
-  import type { SentencePart } from "../page/sentence"
   import { AudioPlayer } from "$lib/popover/audio.svelte"
   import BackBar from "$lib/popover/BackBar.svelte"
   import EntryList from "$lib/popover/EntryList.svelte"
@@ -18,15 +17,14 @@
   import {
     errorText,
     missText,
-    openedReply,
     partsRunLeft,
     pausedNote,
     shownEntries,
     shownLanguage,
+    shownSplit,
     steppedLanguage,
     steppedTab,
     wholeOnTop,
-    type LetterSpan,
     type Split,
   } from "./reply"
   import { fadeMore } from "./fade"
@@ -37,7 +35,6 @@
 
   let {
     word,
-    letter,
     anchor,
     moved,
     dark,
@@ -51,14 +48,11 @@
     search,
     follow,
     shown,
-    openedOn,
     paint = highlightRanges,
     keeping,
     report,
   }: {
     word: string
-    /** Which letter of `word` was pointed at, from 0, which picks the word to show when `word` was cut across several. */
-    letter?: number | undefined
     anchor: AnchorRect
     /**
      * How far the word has moved since the lookup opened, for text that moves under the popover, like a subtitle line
@@ -81,8 +75,6 @@
           rangesOf: (match: ReadonlyArray<string>) => Array<Range>
           /** Where `word` starts inside the copy of a part of the sentence that covers it. */
           offsetIn: (part: string) => number | undefined
-          /** The letters `[from, to)` of the sentence, counted from the start of `word`. */
-          partAt: (from: number, to: number) => SentencePart | undefined
           dark: boolean
         }
       | undefined
@@ -92,8 +84,6 @@
     follow: (target: string, language: string | undefined) => Promise<LookupReply>
     /** Called with each reply once it is the one on screen, cached or not. */
     shown: (word: string, reply: LookupReply) => void
-    /** Called with the letters of `word` it opened on, when `word` was cut across several words. */
-    openedOn?: (span: LetterSpan | undefined) => void
     /** Marks the word and the sentence's matched parts. Text the extension draws itself marks them its own way. */
     paint?: Paint
     /** Keeping entries for Anki, while it is on. */
@@ -143,20 +133,17 @@
   $effect(() => {
     const { word: target, reply, followed } = view
     matched = []
-    if (reply === undefined || followed) {
+    if (reply === undefined || followed || marks === undefined) {
       return
     }
     let current = true
     void reply.then((result) => {
-      if (!current) {
-        return
+      const split = shownSplit(result, target, followed, marks.offsetIn)
+      const entries = split?.parts[split.opens]?.entries ?? (result.ok ? result.entries : [])
+      const match = entries[0]?.match
+      if (current && match !== undefined) {
+        matched = marks.rangesOf(match)
       }
-      const { entries, split, span } = openedReply(result, target, followed, marks?.offsetIn, letter)
-      openedOn?.(span)
-      const match = (split?.parts[split.opens]?.entries ?? entries)[0]?.match
-      const ranges = match === undefined ? [] : (marks?.rangesOf(match) ?? [])
-      const part = span === undefined ? undefined : marks?.partAt(span.from, span.to)
-      matched = ranges.length === 0 && part !== undefined ? [part.range] : ranges
     })
     return () => {
       current = false
@@ -214,20 +201,13 @@
     }
   })
 
-  const toggleKeep = async (
-    result: LookupReply,
-    span: LetterSpan | undefined,
-    entries: Array<LookupEntry>,
-    entry: number,
-  ) => {
+  const toggleKeep = async (result: LookupReply, entries: Array<LookupEntry>, entry: number) => {
     if (keeping === undefined || !result.ok || result.lang === undefined || result.server === undefined) {
       return
     }
     const shownView = view
-    const part = span === undefined ? undefined : marks?.partAt(span.from, span.to)
     await keeping.toggle({
-      // The card is of the word shown, not of the piece it was cut from.
-      ...(part?.at === undefined ? { word: shownView.word } : { word: part.text, at: part.at }),
+      word: shownView.word,
       followed: shownView.followed,
       lang: result.lang,
       server: result.server,
@@ -492,7 +472,7 @@
     let current = true
     void reply?.then((result) => {
       if (current) {
-        keySplit = openedReply(result, target, followed, marks?.offsetIn, letter).split
+        keySplit = shownSplit(result, target, followed, marks?.offsetIn)
       }
     })
     return () => {
@@ -599,13 +579,8 @@
             Looking up {view.word}…
           </p>
         {:then result}
-          {@const { entries, split, span } = openedReply(
-            result,
-            view.word,
-            view.followed,
-            marks?.offsetIn,
-            letter,
-          )}
+          {@const entries = shownEntries(result, view.word, view.followed)}
+          {@const split = shownSplit(result, view.word, view.followed, marks?.offsetIn)}
           {@const shownTab = split === undefined ? undefined : (tab ?? split.opens)}
           {#if view.sources !== undefined}
             <div
@@ -679,7 +654,7 @@
                   ? undefined
                   : {
                       state: (entry) => keepState(kept, inAnki, entry.lemma),
-                      toggle: (listed, index) => void toggleKeep(result, span, listed, index),
+                      toggle: (listed, index) => void toggleKeep(result, listed, index),
                     }}
               />
             </div>

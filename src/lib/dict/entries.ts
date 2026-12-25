@@ -146,32 +146,6 @@ export const partsCovering = (texts: ReadonlyArray<string>, start: number, end: 
     return from < end && from + text.length > start ? [index] : []
   })
 
-/**
- * In a split over several words, the one whose segments hold `letter` of the text they join to: its segments
- * `[first, end)` and its letters `[from, to)`. Undefined when the split is one word, when that word has no entries,
- * and when the numbers don't count up one at a time from 0.
- */
-export const wordAtLetter = (
-  segments: ReadonlyArray<LookupSegment>,
-  letter: number,
-): { first: number; end: number; from: number; to: number } | undefined => {
-  const words = segments.map(({ word }) => word ?? 0)
-  const countsUp = words.every((word, index) =>
-    index === 0 ? word === 0 : word === words[index - 1] || word === words[index - 1]! + 1,
-  )
-  const texts = segments.map(({ text }) => text)
-  const [clicked] = partsCovering(texts, letter, letter + 1)
-  if (!countsUp || words.at(-1) === 0 || clicked === undefined) {
-    return undefined
-  }
-  const first = words.indexOf(words[clicked]!)
-  const end = words.lastIndexOf(words[clicked]!) + 1
-  if (segments.slice(first, end).every(({ entries }) => (entries ?? []).length === 0)) {
-    return undefined
-  }
-  return { first, end, from: texts.slice(0, first).join("").length, to: texts.slice(0, end).join("").length }
-}
-
 /** True only for `https` URLs on the host of `server`, the server that answered, or on the allowlist. */
 export const isAllowedAudioUrl = (value: string, server: string | undefined): boolean => {
   const url = URL.parse(value)

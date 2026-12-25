@@ -12,6 +12,7 @@ import {
 } from "$lib/storage"
 import { isDark } from "$lib/theme"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
+import { createCuts, isSamePlace } from "./page/cuts"
 import { watchAltHold } from "./page/hold"
 import { listenWhileValid } from "./listen"
 import { MAX_WORD_CHARS, selectedText, wordAt, type AnchorRect, type WordHit } from "./page/pick"
@@ -19,7 +20,6 @@ import { isDarkBehind } from "./page/scheme"
 import { watchTouchSelection } from "./page/select"
 import { sentenceAround, type Sentence } from "./page/sentence"
 import { createPopoverHost } from "./popover/mount"
-import type { LetterSpan } from "./popover/reply"
 import { createSession } from "./session"
 import type { Subtitles, SubtitlesOptions } from "./subtitles/controller"
 
@@ -49,17 +49,13 @@ export type LookupOptions = {
 export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: LookupOptions) => {
   /** Covers the word the popover is open on, when it is the one under the cursor. */
   let shownRange: Range | undefined
-  /** The letters of that word the popover opened on, when it was cut across several words. */
-  let shownSpan: LetterSpan | undefined
   let subtitles: Subtitles | undefined
   const session = createSession()
+  const cuts = createCuts(ctx)
   const popover = createPopoverHost(ctx, css)
   popover.onClose(() => {
     shownRange = undefined
-    shownSpan = undefined
   })
-  const isOpenOn = ({ letter }: WordHit) =>
-    shownSpan === undefined || (shownSpan.from <= letter && letter < shownSpan.to)
 
   const open = (
     word: string,
@@ -67,8 +63,6 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     element: Element | null,
     /** Covers `word` when it is the one under the cursor, to mark it on the page. */
     range: Range | undefined,
-    /** Which letter of `word` was pointed at, from 0. Unset for a selection. */
-    letter: number | undefined,
     context: Sentence | undefined,
     /** The language the text is known to be in, like a subtitle track's. */
     known?: string,
@@ -76,7 +70,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     byPad = false,
   ) => {
     shownRange = range
-    shownSpan = undefined
+    const letter = range === undefined || byPad ? 0 : cuts.pointedLetter({ word, range })
     // Measured now, as the popover opens only once the settings are read, and subtitles can move by then.
     const moved = range === undefined ? undefined : movesOf(range)
     return popover.show(async () => {
@@ -90,7 +84,6 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
       ])
       return {
         word,
-        letter,
         anchor,
         dark: isDark(theme),
         textScale,
@@ -102,23 +95,22 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
         marks:
           context === undefined
             ? undefined
-            : {
-                rangesOf: context.rangesOf,
-                offsetIn: context.offsetIn,
-                partAt: context.partAt,
-                dark: isDarkBehind(element),
-              },
-        openedOn: (span: LetterSpan | undefined) => {
-          shownSpan = span
-        },
+            : { rangesOf: context.rangesOf, offsetIn: context.offsetIn, dark: isDarkBehind(element) },
         search:
           word === "" || word.length > MAX_WORD_CHARS
             ? undefined
-            : (language?: string, target: string = word) => {
+            : async (language?: string, target: string = word) => {
                 if (language !== undefined) {
                   session.pin(language)
                 }
-                return session.search(
+                const answered =
+                  range === undefined || language !== undefined || target !== word
+                    ? undefined
+                    : cuts.answerTo({ word, range })
+                if (answered !== undefined) {
+                  return answered
+                }
+                const reply = await session.search(
                   target,
                   element,
                   language,
@@ -128,6 +120,15 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
                     : undefined,
                   known,
                 )
+                if (target === word && range !== undefined && range === shownRange) {
+                  cuts.learn({ word, range }, reply, context)
+                  const own = cuts.corrected({ word, range }, letter)
+                  if (own.range !== range) {
+                    const around = sentenceAround(own.range, own.word, known ?? session.locale())
+                    void open(own.word, anchor, element, own.range, around, known, byPad)
+                  }
+                }
+                return reply
               },
         follow: (target: string, language: string | undefined) =>
           session.search(target, element, language, undefined, known),
@@ -145,23 +146,18 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
 
   const subtitleOptions: SubtitlesOptions = {
     isEnabled,
-    lookUp: ({ word, anchor, element, range, letter }: WordHit, lang: string, byPad: boolean) =>
+    lookUp: ({ word, anchor, element, range }: WordHit, lang: string, byPad: boolean) =>
       // A track may not say its language.
       void open(
         word,
         anchor,
         element,
         range,
-        letter,
         sentenceAround(range, word, lang),
         lang.split("-")[0] || undefined,
         byPad,
       ),
-    isShown: (hit: WordHit) =>
-      popover.isOpen() &&
-      shownRange?.startContainer === hit.range.startContainer &&
-      shownRange.startOffset === hit.range.startOffset &&
-      isOpenOn(hit),
+    isShown: ({ range }: WordHit) => popover.isOpen() && isSamePlace(shownRange, range),
     isOpen: () => popover.isOpen() || popover.isOpening(),
     close: popover.close,
   }
@@ -195,13 +191,19 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
   )
   watchAltHold(ctx, {
     isEnabled,
-    wordAt: (x, y) => wordAt(x, y, session.locale()),
+    wordAt: (x, y) => {
+      const hit = wordAt(x, y, session.locale())
+      return hit && cuts.corrected(hit)
+    },
     isOverPopover: popover.isAt,
     popoverScroller: popover.scroller,
     popoverSideways: popover.sideways,
-    show: ({ word, anchor, element, range, letter }) =>
-      void open(word, anchor, element, range, letter, sentenceAround(range, word, session.locale())),
-    isOpenOn,
+    show: ({ word, anchor, element, range }) => {
+      // It is open already on the word of the piece the hold started on.
+      if (!popover.isOpen() || !isSamePlace(shownRange, range)) {
+        void open(word, anchor, element, range, sentenceAround(range, word, session.locale()))
+      }
+    },
     close: popover.close,
   })
   watchTouchSelection(ctx, {
@@ -209,8 +211,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     isOnPopover: popover.contains,
     selected: () => selectedText(session.locale()),
     textScale: getTextScale,
-    show: ({ word, element, context }, anchor) =>
-      void open(word, anchor, element, undefined, undefined, context),
+    show: ({ word, element, context }, anchor) => void open(word, anchor, element, undefined, context),
   })
   listenWhileValid(ctx, browser.storage.onChanged, (changes) => {
     // A server's sentence setting and the blocked sites decide what an answer was based on. The order decides which
@@ -221,6 +222,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
       )
     ) {
       session.clearReplies()
+      cuts.forget()
     }
   })
 

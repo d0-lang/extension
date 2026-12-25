@@ -12,8 +12,6 @@ export type KeepState = Kept & { anki: boolean }
 /** What the popover shows when a word is kept. `entries` are the ones on screen, `entry` the one kept. */
 export type Shown = {
   word: string
-  /** Which copy of `word` in the sentence it is, when `word` is only part of the looked-up one. */
-  at?: number
   followed: boolean
   lang: string
   server: string
@@ -83,7 +81,7 @@ export const createKeeping = (sentence: { text: string; at?: number } | undefine
   kept: async (lang, lemmas, followed) =>
     keptStates(await getSeeds(), lang, lemmas, followed ? undefined : sentence?.text),
   inAnki: askInAnki,
-  toggle: async ({ word, at, followed, lang, server, entries, entry }) => {
+  toggle: async ({ word, followed, lang, server, entries, entry }) => {
     const shownSentence = followed ? undefined : sentence
     const { here } = keptSeeds(await getSeeds(), lang, entries[entry]?.lemma, shownSentence?.text)
     if (here.length > 0) {
@@ -98,7 +96,7 @@ export const createKeeping = (sentence: { text: string; at?: number } | undefine
       server,
       entries,
       entry,
-      sentence: shownSentence === undefined || at === undefined ? shownSentence : { ...shownSentence, at },
+      sentence: shownSentence,
       page: { url: location.href, title: document.title },
     })
   },

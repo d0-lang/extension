@@ -84,32 +84,3 @@ describe("wordAt anchor", () => {
     expect(hit.anchor.top).toBe(textTop)
   })
 })
-
-describe("wordAt letter", () => {
-  /** Which letter of the word `wordAt` finds with the cursor at `share` of the way across the `index`th letter. */
-  const letterAcross = (text: Text, index: number, share: number, locale: string) => {
-    const range = document.createRange()
-    range.setStart(text, index)
-    range.setEnd(text, index + 1)
-    const { left, width, top, height } = range.getBoundingClientRect()
-    const hit = wordAt(left + width * share, top + height / 2, locale)
-    return hit === undefined ? undefined : [hit.word, hit.letter]
-  }
-
-  it("is the one under the cursor, in either half of it", () => {
-    render(`<p lang="ja" style="font-size: 26px">私は毎日勉強しています。</p>`)
-    const text = document.querySelector("p")!.firstChild as Text
-    for (const share of [0.1, 0.9]) {
-      expect(letterAcross(text, 4, share, "ja")).toEqual(["勉強", 0])
-      expect(letterAcross(text, 5, share, "ja")).toEqual(["勉強", 1])
-    }
-  })
-
-  it("counts across ruby, without the readings", () => {
-    render(
-      `<p lang="ja" style="font-size: 26px">私は毎日<ruby>勉<rt>べん</rt>強<rt>きょう</rt></ruby>しています。</p>`,
-    )
-    const second = document.querySelector("ruby")!.childNodes[2] as Text
-    expect(letterAcross(second, 0, 0.5, "ja")).toEqual(["勉強", 1])
-  })
-})
