@@ -18,7 +18,7 @@ export type Picked = {
 }
 
 /** How far a click may land outside the word's box and still count as on it. */
-const HIT_SLOP_PX = 2
+export const HIT_SLOP_PX = 2
 
 /** A longer selection is a passage, which should not go to a server as a word. */
 export const MAX_WORD_CHARS = 64
@@ -68,7 +68,7 @@ const tokenUnderCursor = (
 }
 
 /** The box around the text in `range`. Not `range.getBoundingClientRect()`, which takes in ruby readings and padding. */
-const textBox = (range: Range): AnchorRect => {
+export const textBox = (range: Range): AnchorRect => {
   const rects = textRects(range).filter(({ width }) => width > 0)
   if (rects.length === 0) {
     return range.getBoundingClientRect()

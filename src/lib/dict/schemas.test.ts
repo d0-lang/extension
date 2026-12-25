@@ -27,6 +27,13 @@ describe("lookupResultSchema", () => {
     expect(parsed.segments).toEqual([{ text: "ssa", entries: [0] }])
   })
 
+  it("keeps the number of a segment's word, unless it is none", () => {
+    const parse = (word: unknown) =>
+      lookupResultSchema.parse({ entries: [], segments: [{ text: "まだ", word }] }).segments
+    expect(parse(1)).toEqual([{ text: "まだ", word: 1 }])
+    expect(parse("one")).toEqual([{ text: "まだ" }])
+  })
+
   it("drops malformed segments but keeps the entries", () => {
     const parsed = lookupResultSchema.parse({
       ...body({ glosses: ["in"] }),
