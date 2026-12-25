@@ -13,6 +13,9 @@ const markStyles: ReadonlyArray<string> = ["tint", "underline"] satisfies Array<
 /** How much larger than usual the popover is drawn, with its text. */
 export const TEXT_SCALES: ReadonlyArray<number> = [1, 1.15, 1.3, 1.5]
 
+/** The same for a popover opened with a gamepad, which is likely read from further away. */
+export const PAD_TEXT_SCALES: ReadonlyArray<number> = [1, 1.25, 1.5, 1.75, 2]
+
 /** Where subtitles start in the player, before a drag moves them. */
 export type SubtitlePosition = "bottom" | "top"
 
@@ -48,6 +51,7 @@ const empty = {
   theme: "system" as Theme,
   markStyle: "tint" as MarkStyle,
   textScale: 1,
+  padTextScale: 1.5,
 }
 
 export const getLookupEnabled = async (): Promise<boolean> => {
@@ -183,4 +187,16 @@ export const getTextScale = async (): Promise<number> => {
 
 export const setTextScale = async (textScale: number): Promise<void> => {
   await browser.storage.local.set({ textScale })
+}
+
+/** One of `PAD_TEXT_SCALES`. */
+export const getPadTextScale = async (): Promise<number> => {
+  const { padTextScale } = await browser.storage.local.get("padTextScale")
+  return typeof padTextScale === "number" && PAD_TEXT_SCALES.includes(padTextScale)
+    ? padTextScale
+    : empty.padTextScale
+}
+
+export const setPadTextScale = async (padTextScale: number): Promise<void> => {
+  await browser.storage.local.set({ padTextScale })
 }

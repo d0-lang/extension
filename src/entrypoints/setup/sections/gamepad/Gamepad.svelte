@@ -2,8 +2,11 @@
   import { onMount } from "svelte"
   import Keycap from "$lib/components/Keycap.svelte"
   import { KbdGroup } from "$lib/components/ui/kbd"
+  import { ToggleGroupItem } from "$lib/components/ui/toggle-group"
   import { reportPagePath } from "$lib/report-page"
+  import { getPadTextScale, PAD_TEXT_SCALES, setPadTextScale } from "$lib/storage"
   import type { PadButton } from "$lib/subtitles/gamepad"
+  import Choice from "../../controls/Choice.svelte"
   import SectionTitle from "../../layout/SectionTitle.svelte"
   import { LivePads } from "./live.svelte"
   import PadDrawing from "./PadDrawing.svelte"
@@ -21,10 +24,10 @@
       name: "In subtitles",
       rows: [
         {
-          action: "Pick a word and move between words",
+          action: "Pick the word being said, then move between words",
           buttons: [
-            { button: "left", label: "◀", does: "Pick a word, or go to the one on the left" },
-            { button: "right", label: "▶", does: "Pick a word, or go to the one on the right" },
+            { button: "left", label: "◀", does: "Pick the word being said, or go to the one on the left" },
+            { button: "right", label: "▶", does: "Pick the word being said, or go to the one on the right" },
           ],
         },
         {
@@ -95,6 +98,17 @@
   const live = new LivePads()
   onMount(live.watch)
 
+  /** Unset until it is read, so the default does not show first and then change. */
+  let textScale = $state<number>()
+  onMount(async () => {
+    textScale = await getPadTextScale()
+  })
+
+  const onTextScale = async (next: string) => {
+    textScale = Number(next)
+    await setPadTextScale(textScale)
+  }
+
   const pads = $derived(live.shown.pads)
   const readable = $derived(pads.some((pad) => pad.readable))
   const names = $derived([...new Set(pads.map((pad) => pad.name))].join(", "))
@@ -154,6 +168,24 @@
         {said}
       {/if}
     </p>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
+    <div class="flex flex-col gap-0.5">
+      <p class="text-sm font-medium">Popover size</p>
+      <p class="text-muted-foreground text-sm">For words you look up with the gamepad.</p>
+    </div>
+    <Choice
+      variant="outline"
+      size="sm"
+      class={[textScale === undefined && "invisible"]}
+      value={String(textScale)}
+      onPick={(next) => void onTextScale(next)}
+      aria-label="Popover size"
+    >
+      {#each PAD_TEXT_SCALES as scale (scale)}
+        <ToggleGroupItem value={String(scale)}>{Math.round(scale * 100)}%</ToggleGroupItem>
+      {/each}
+    </Choice>
   </div>
   {#each groups as { name, rows } (name)}
     <div class="flex flex-col gap-2">

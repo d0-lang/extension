@@ -201,6 +201,19 @@ describe("cuesOf for auto captions", () => {
   })
 })
 
+it("keeps when each auto caption word is said, by the letters before it", () => {
+  const json3 = asr([
+    ["Ala", 0],
+    [" ma", 400],
+    [" kota", 900],
+  ])
+  expect(cuesOf(json3, true)[0]!.words).toEqual([
+    { letters: 0, startMs: 0 },
+    { letters: 3, startMs: 400 },
+    { letters: 5, startMs: 900 },
+  ])
+})
+
 describe("cuesOf for auto captions without word timings", () => {
   it("cuts YouTube's cues into short ones, timing each word by where it sits", () => {
     const json3 = creator([
@@ -208,7 +221,7 @@ describe("cuesOf for auto captions without word timings", () => {
       0,
       8000,
     ])
-    expect(cuesOf(json3, true)).toEqual([
+    expect(cuesOf(json3, true).map(({ words: _words, ...cue }) => cue)).toEqual([
       { startMs: 0, endMs: 4558, text: "Wczoraj wieczorem gotowaliśmy\ndla całej rodziny." },
       { startMs: 4558, endMs: 9163, text: "Potem zjedliśmy ciasto przy świecach." },
     ])

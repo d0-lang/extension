@@ -13,7 +13,7 @@ let popoverOpen = false
 let subtitles: Subtitles | undefined
 const options = {
   isEnabled: () => true,
-  lookUp: vi.fn((_hit: WordHit) => {
+  lookUp: vi.fn((_hit: WordHit, _lang: string, _byPad: boolean) => {
     popoverOpen = true
   }),
   isShown: () => false,
@@ -102,6 +102,7 @@ describe("the keys", () => {
     const video = {
       currentTime: ms / 1000,
       paused: true,
+      playbackRate: 1,
       play: vi.fn(async () => {
         video.paused = false
       }),
@@ -187,8 +188,28 @@ describe("the keys", () => {
 
   const picked = () => document.querySelector("[data-cursor]")?.textContent
 
+  it("pick the word being said, or the one heard a moment ago while the video plays", async () => {
+    const video = await showOver(2400)
+    for (const [ms, paused, word] of [
+      [2400, true, "lub"],
+      [2000, true, "Dwa"],
+      [2400, false, "Dwa"],
+      [2700, false, "lub"],
+      // The line changed before the viewer could press.
+      [2100, false, "jeszcze"],
+    ] as const) {
+      video.currentTime = ms / 1000
+      video.paused = paused
+      press("ArrowLeft")
+      expect(picked()).toBeUndefined()
+      press("KeyW")
+      expect(picked()).toBe(word)
+      press("Escape")
+    }
+  })
+
   it("pick a word, move between words into the line before, and look one up", async () => {
-    const video = await showOver(2500)
+    const video = await showOver(2950)
     video.paused = false
     expect(press("KeyW")).toBe(false)
     expect(video.paused).toBe(true)
@@ -202,11 +223,11 @@ describe("the keys", () => {
     expect(picked()).toBe("Dwa")
     press("KeyW")
     expect(options.lookUp.mock.calls.map(([hit]) => hit.word)).toEqual(["Dwa"])
-    expect(video.currentTime).toBe(2.5)
+    expect(video.currentTime).toBe(2.95)
   })
 
   it("go back a step at a time, and play a video on only when the word paused it", async () => {
-    const video = await showOver(2500)
+    const video = await showOver(2950)
     video.paused = false
     press("KeyW")
     press("Enter")
@@ -225,7 +246,7 @@ describe("the keys", () => {
   })
 
   it("go on to the next word from an open popover with the arrows", async () => {
-    await showOver(2500)
+    await showOver(2950)
     press("KeyW")
     press("KeyW")
     expect(press("KeyA")).toBe(true)
@@ -235,7 +256,7 @@ describe("the keys", () => {
   })
 
   it("let go of the word when the video plays by other means, or the line is played again", async () => {
-    const video = await showOver(2500)
+    const video = await showOver(2950)
     press("KeyW")
     video.paused = false
     await vi.waitFor(() => expect(picked()).toBeUndefined())
@@ -247,14 +268,14 @@ describe("the keys", () => {
   })
 
   it("are only the user's, so a page cannot look a word up", async () => {
-    await showOver(2500)
+    await showOver(2950)
     input.fromUser = false
     expect(press("KeyW")).toBe(true)
     expect(picked()).toBeUndefined()
   })
 
   it("let go of a word that no longer shows, and leave the video paused", async () => {
-    const video = await showOver(2500)
+    const video = await showOver(2950)
     video.paused = false
     press("KeyW")
     // Into the silence, where nothing shows.
@@ -266,7 +287,7 @@ describe("the keys", () => {
   })
 
   it("leave Enter to a focused button, and every key to an open menu", async () => {
-    await showOver(2500)
+    await showOver(2950)
     const button = document.createElement("button")
     document.body.append(button)
     button.focus()
@@ -283,7 +304,7 @@ describe("the keys", () => {
   })
 
   it("outline one piece of a word that a mark cut", async () => {
-    await showOver(2500)
+    await showOver(2950)
     press("KeyW")
     const word = document.querySelector<HTMLElement>("[data-cursor]")!
     const range = document.createRange()
@@ -304,9 +325,12 @@ describe("the keys", () => {
     } as unknown as Gamepad
     vi.spyOn(navigator, "getGamepads").mockReturnValue([pad])
     vi.spyOn(document, "hasFocus").mockReturnValue(true)
-    await showOver(2500)
+    await showOver(2950)
     pressed = 14
     await vi.waitFor(() => expect(picked()).toBe("trzy"))
+    pressed = 0
+    await vi.waitFor(() => expect(options.lookUp).toHaveBeenCalledOnce())
+    expect(options.lookUp.mock.calls[0]?.slice(1)).toEqual(["pl", true])
     vi.restoreAllMocks()
   })
 

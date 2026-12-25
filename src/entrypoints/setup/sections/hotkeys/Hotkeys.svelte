@@ -39,7 +39,7 @@
       hotkeys: [
         { action: "Go to the line before or after", keys: ["A", "D"] },
         { action: "Play the line again", keys: ["S"] },
-        { action: "Pick a word, then look it up", keys: ["W"] },
+        { action: "Pick the word being said, then look it up", keys: ["W"] },
         { action: "Move to the word before or after, with one picked", keys: ["A", "D"] },
         { action: "Go back to the word, then to the video", keys: ["Esc"] },
       ],

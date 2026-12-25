@@ -28,7 +28,7 @@ To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, F
 - **Phrases.** With the sentence around the word, a server can find the phrase it belongs to and highlight its pieces.
 - **Several languages.** The page's language is detected, so the right server answers. The language you pick in the popover stays the default for that page.
 - **Keyboard.** <kbd>W</kbd> / <kbd>S</kbd> scroll the popover, <kbd>A</kbd> / <kbd>D</kbd> move between the parts of a split word, like _Rettung_ and _Fonds_ in _Rettungsfonds_, <kbd>E</kbd> plays the pronunciation, <kbd>Esc</kbd> closes it.
-- **Subtitles without a mouse.** On YouTube and in the video player, <kbd>A</kbd> / <kbd>D</kbd> move between lines, <kbd>S</kbd> plays the line again and <kbd>W</kbd> picks a word. A gamepad works too: try yours under **Gamepad** in the settings.
+- **Subtitles without a mouse.** On YouTube and in the video player, <kbd>A</kbd> / <kbd>D</kbd> move between lines, <kbd>S</kbd> plays the line again and <kbd>W</kbd> picks the word being said. A gamepad works too: try yours under **Gamepad** in the settings.
 - **Grammar labels explained.** Hover or tab to a label like _pf_ to see what it stands for, when the server explains its labels.
 - **Sources.** The settings credit the material a server's answers are built from, and the popover links each entry and recording to its page.
 - **Light and dark themes**, following the system or set by hand.
