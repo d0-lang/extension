@@ -48,8 +48,10 @@ describe("watchTouchSelection", () => {
   let aborts: AbortController
   let show: ReturnType<typeof vi.fn<(selected: Selected, anchor: AnchorRect) => void>>
   let onPopover: Element | undefined
+  let textScale: number
 
   beforeEach(() => {
+    textScale = 1
     document.body.innerHTML = "<p>Ala ma kota, a kot ma Alę.</p><aside>Popover</aside>"
     aborts = new AbortController()
     show = vi.fn()
@@ -58,6 +60,7 @@ describe("watchTouchSelection", () => {
       isEnabled: () => true,
       isOnPopover: (event) => event.composedPath().includes(onPopover!),
       selected: () => selectedText("pl"),
+      textScale: () => Promise.resolve(textScale),
       show,
     })
   })
@@ -87,6 +90,18 @@ describe("watchTouchSelection", () => {
     expect(anchor.bottom).toBeGreaterThan(selected.anchor.bottom)
     expect(button()).toBeUndefined()
     expect(window.getSelection()!.toString()).toBe("kota")
+  })
+
+  it("draws the button larger for larger text", async () => {
+    press("touch")
+    select("kota")
+    await settle()
+    const usual = button()!.getBoundingClientRect().height
+    textScale = 1.5
+    select("ma")
+    await settle()
+    expect(button()!.getBoundingClientRect().height).toBeCloseTo(usual * 1.5, 0)
+    button()!.click()
   })
 
   it("hides the button while the selection changes, and offers where it stops", async () => {

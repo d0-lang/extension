@@ -1,4 +1,4 @@
-/** Lookup toggle, YouTube subtitles and how subtitles show, theme and how the looked-up word is marked. */
+/** Lookup toggle, YouTube subtitles and how subtitles show, theme, text size and how the looked-up word is marked. */
 
 /** `system` follows the OS colour scheme. */
 export type Theme = "system" | "light" | "dark"
@@ -9,6 +9,9 @@ const themes: ReadonlyArray<string> = ["system", "light", "dark"] satisfies Arra
 export type MarkStyle = "tint" | "underline"
 
 const markStyles: ReadonlyArray<string> = ["tint", "underline"] satisfies Array<MarkStyle>
+
+/** How much larger than usual the popover is drawn, with its text. */
+export const TEXT_SCALES: ReadonlyArray<number> = [1, 1.15, 1.3, 1.5]
 
 /** Where subtitles start in the player, before a drag moves them. */
 export type SubtitlePosition = "bottom" | "top"
@@ -44,6 +47,7 @@ const empty = {
   } as SubtitleSettings,
   theme: "system" as Theme,
   markStyle: "tint" as MarkStyle,
+  textScale: 1,
 }
 
 export const getLookupEnabled = async (): Promise<boolean> => {
@@ -169,4 +173,14 @@ export const getMarkStyle = async (): Promise<MarkStyle> => {
 
 export const setMarkStyle = async (markStyle: MarkStyle): Promise<void> => {
   await browser.storage.local.set({ markStyle })
+}
+
+/** One of `TEXT_SCALES`. */
+export const getTextScale = async (): Promise<number> => {
+  const { textScale } = await browser.storage.local.get("textScale")
+  return typeof textScale === "number" && TEXT_SCALES.includes(textScale) ? textScale : empty.textScale
+}
+
+export const setTextScale = async (textScale: number): Promise<void> => {
+  await browser.storage.local.set({ textScale })
 }

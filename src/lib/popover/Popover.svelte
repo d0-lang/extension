@@ -37,6 +37,7 @@
     anchor,
     moved,
     dark,
+    textScale,
     shownIpa,
     shownLabels,
     markStyle,
@@ -57,6 +58,8 @@
      */
     moved?: () => { x: number; y: number } | undefined
     dark: boolean
+    /** How much larger than usual it is drawn. */
+    textScale: number
     shownIpa: Shown
     shownLabels: Shown
     markStyle: MarkStyle
@@ -261,13 +264,19 @@
       height: root?.clientHeight ?? window.innerHeight,
     }
     if (moved !== undefined) {
-      movingSide ??= pickSide(shownAnchor, { width: element.offsetWidth, height: Infinity }, viewport)
+      movingSide ??= pickSide(
+        shownAnchor,
+        { width: element.offsetWidth, height: Infinity },
+        viewport,
+        textScale,
+      )
     }
     place = placePopover(
       shownAnchor,
       { width: element.offsetWidth, height: Math.max(height, lock?.minHeight ?? 0) },
       viewport,
       lock?.side ?? movingSide,
+      textScale,
     )
     if (place.maxHeight !== undefined && height > place.maxHeight) {
       wide = true
@@ -524,6 +533,7 @@
     dark && "dark",
     wide && "wide",
   ]}
+  style:--popover-scale={textScale}
   style:top="{place.top}px"
   style:left="{place.left}px"
   style:transform-origin="{(shownAnchor.left + shownAnchor.right) / 2 - place.left}px {place.side === 'below'

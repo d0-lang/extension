@@ -13,11 +13,11 @@ const CSS = `
 button {
   all: initial;
   display: block;
-  padding: 8px 14px;
+  padding: calc(8px * var(--scale)) calc(14px * var(--scale));
   border-radius: 999px;
   background: #1c1c1c;
   color: #fff;
-  font: 500 14px/1 system-ui, sans-serif;
+  font: 500 calc(14px * var(--scale))/1 system-ui, sans-serif;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
   cursor: pointer;
 }
@@ -35,11 +35,12 @@ export const createLookUpButton = (ctx: ContentScriptContext, onPress: () => voi
     host = undefined
   }
 
-  /** Shows the button centred under `anchor`, inside the viewport. */
-  const show = (anchor: AnchorRect) => {
+  /** Shows the button centred under `anchor`, inside the viewport, drawn `scale` times its usual size. */
+  const show = (anchor: AnchorRect, scale: number) => {
     hide()
     host = document.createElement("dadict-look-up")
     host.style.cssText = "all: initial; position: absolute; z-index: 2147483647"
+    host.style.setProperty("--scale", String(scale))
     const shadow = host.attachShadow({ mode: "open" })
     const style = document.createElement("style")
     style.textContent = CSS

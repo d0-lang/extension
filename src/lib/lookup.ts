@@ -1,7 +1,14 @@
 /** Word lookup on a page: the popover, the session it searches with, and the subtitles that open it. */
 import { createKeeping } from "$lib/anki/keep"
 import { openReport, sendShownLookup } from "$lib/messages"
-import { getAnkiEnabled, getMarkStyle, getShownIpa, getShownLabels, getTheme } from "$lib/storage"
+import {
+  getAnkiEnabled,
+  getMarkStyle,
+  getShownIpa,
+  getShownLabels,
+  getTextScale,
+  getTheme,
+} from "$lib/storage"
 import { isDark } from "$lib/theme"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { watchAltHold } from "./page/hold"
@@ -61,8 +68,9 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     // Measured now, as the popover opens only once the settings are read, and subtitles can move by then.
     const moved = range === undefined ? undefined : movesOf(range)
     return popover.show(async () => {
-      const [theme, shownIpa, shownLabels, markStyle, ankiEnabled] = await Promise.all([
+      const [theme, textScale, shownIpa, shownLabels, markStyle, ankiEnabled] = await Promise.all([
         getTheme(),
+        getTextScale(),
         getShownIpa(),
         getShownLabels(),
         getMarkStyle(),
@@ -72,6 +80,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
         word,
         anchor,
         dark: isDark(theme),
+        textScale,
         shownIpa,
         shownLabels,
         markStyle,
@@ -172,6 +181,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     isEnabled,
     isOnPopover: popover.contains,
     selected: () => selectedText(session.locale()),
+    textScale: getTextScale,
     show: ({ word, element, context }, anchor) => void open(word, anchor, element, undefined, context),
   })
   listenWhileValid(ctx, browser.storage.onChanged, (changes) => {

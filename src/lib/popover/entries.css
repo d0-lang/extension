@@ -1,4 +1,13 @@
-/* The stress mark and the playing dots, drawn in the popover and in the settings preview of it. */
+/* The sizes, the stress mark and the playing dots, for the popover and the settings preview of it. */
+
+/* A page can set any root font size, so nothing here may scale with rem. The text size setting sets the scale. */
+.dict-popover {
+  --popover-scale: 1;
+  --spacing: calc(4px * var(--popover-scale));
+  --text-xs: calc(12px * var(--popover-scale));
+  --text-sm: calc(14px * var(--popover-scale));
+  --text-base: calc(16px * var(--popover-scale));
+}
 
 .dict-stress {
   position: relative;

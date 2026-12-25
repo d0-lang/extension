@@ -9,13 +9,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* A page can set any root font size, so nothing here may scale with rem. */
 @theme {
   --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --spacing: 4px;
-  --text-xs: 12px;
-  --text-sm: 14px;
-  --text-base: 16px;
 }
 
 @layer base {
@@ -29,14 +24,14 @@
 
 .dict-popover {
   --radius: 7px;
-  width: min(340px, calc(100vw - 16px));
+  width: min(340px * var(--popover-scale), calc(100vw - 16px));
   /* Until the first measure sets the real cap. */
   max-height: calc(100vh - 16px);
   z-index: 2147483647;
 }
 
 .dict-popover.wide {
-  width: min(420px, calc(100vw - 16px));
+  width: min(420px * var(--popover-scale), calc(100vw - 16px));
 }
 
 /* More to scroll to. Light, so the last line can still be read. */

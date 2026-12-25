@@ -19,12 +19,13 @@ const clamp = (value: number, size: number, viewport: number): number =>
 export const roomOn = (side: Side, anchor: AnchorRect, viewport: Size): number =>
   side === "below" ? viewport.height - anchor.bottom - GAP_PX - MARGIN_PX : anchor.top - GAP_PX - MARGIN_PX
 
-const heightCap = (viewport: Size): number => Math.min(MAX_HEIGHT_PX, viewport.height * MAX_HEIGHT_SHARE)
+const heightCap = (viewport: Size, scale: number): number =>
+  Math.min(MAX_HEIGHT_PX * scale, viewport.height * MAX_HEIGHT_SHARE)
 
-/** Below the anchor if `size` fits there, otherwise the roomier side. */
-export const pickSide = (anchor: AnchorRect, size: Size, viewport: Size): Side => {
+/** Below the anchor if `size` fits there, otherwise the roomier side. `scale` is the text size setting. */
+export const pickSide = (anchor: AnchorRect, size: Size, viewport: Size, scale = 1): Side => {
   const roomBelow = roomOn("below", anchor, viewport)
-  return Math.min(size.height, heightCap(viewport)) <= roomBelow ||
+  return Math.min(size.height, heightCap(viewport, scale)) <= roomBelow ||
     roomBelow >= roomOn("above", anchor, viewport)
     ? "below"
     : "above"
@@ -33,15 +34,19 @@ export const pickSide = (anchor: AnchorRect, size: Size, viewport: Size): Side =
 /**
  * Below the anchor if it fits, otherwise on the roomier side, always inside the viewport.
  * `size.height` is the height the content wants. `maxHeight` keeps the popover off the anchor, so the rest scrolls.
- * A `side` keeps the popover there, so its edge next to the anchor stays put while it changes size.
+ * A `lockedSide` keeps the popover there, so its edge next to the anchor stays put while it changes size.
+ * `scale` is the text size setting, which lets larger text take more height.
  */
 export const placePopover = (
   anchor: AnchorRect,
   size: Size,
   viewport: Size,
-  side: Side = pickSide(anchor, size, viewport),
+  lockedSide?: Side,
+  scale = 1,
 ): { top: number; left: number; side: Side; maxHeight: number } => {
-  const maxHeight = Math.min(heightCap(viewport), Math.max(roomOn(side, anchor, viewport), MIN_ROOM_PX))
+  const side = lockedSide ?? pickSide(anchor, size, viewport, scale)
+  const room = Math.max(roomOn(side, anchor, viewport), MIN_ROOM_PX * scale)
+  const maxHeight = Math.min(heightCap(viewport, scale), room)
   const height = Math.min(size.height, maxHeight)
   const top = side === "below" ? anchor.bottom + GAP_PX : anchor.top - GAP_PX - height
   return {
