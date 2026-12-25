@@ -124,7 +124,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
       popover.isOpen() &&
       shownRange?.startContainer === range.startContainer &&
       shownRange.startOffset === range.startOffset,
-    isOpen: popover.isOpen,
+    isOpen: () => popover.isOpen() || popover.isOpening(),
     close: popover.close,
   }
 

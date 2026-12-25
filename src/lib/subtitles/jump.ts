@@ -18,7 +18,7 @@ export const jumpTime = (cues: ReadonlyArray<Cue>, ms: number, jump: Jump): numb
   const last = lastStarted(cues, ms)
   const back = jump === -1 && indexShowing(cues, ms) === undefined ? 0 : jump
   const cue = cues[last + back]
-  return cue === undefined ? undefined : cue.startMs + INTO_LINE_MS
+  return cue === undefined ? undefined : cue.startMs + Math.min(INTO_LINE_MS, (cue.endMs - cue.startMs) / 2)
 }
 
 /** Where going back leads while the video plays: to the start of this line, or from its start to the one before. */

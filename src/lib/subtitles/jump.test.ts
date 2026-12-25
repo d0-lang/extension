@@ -27,6 +27,11 @@ describe("jumpTime", () => {
     expect(jumpTime(cues, 8000, 1)).toBe(9005)
   })
 
+  it("stays inside a line shorter than the step into it", () => {
+    const short = [cue("Raz", 1000, 1004), cue("Dwa", 1004, 2000)]
+    expect(jumpTime(short, 1500, -1)).toBe(1002)
+  })
+
   it("leads nowhere past either end", () => {
     expect(jumpTime(cues, 1500, -1)).toBeUndefined()
     expect(jumpTime(cues, 9500, 1)).toBeUndefined()
