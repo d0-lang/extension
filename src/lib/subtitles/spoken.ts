@@ -22,6 +22,9 @@ export const lettersSaid = ({ text, startMs, endMs, words }: Cue, ms: number): n
   }
   const next = words[index + 1]
   const letters = (next?.letters ?? lettersIn(text)) - word.letters
+  if (letters === 0) {
+    return word.letters
+  }
   const spanMs = Math.min((next?.startMs ?? endMs) - word.startMs, letters * LETTER_MS)
   // Short of the next word, which has a time of its own.
   return word.letters + Math.min(letters - 1, (letters * (ms - word.startMs)) / spanMs)
