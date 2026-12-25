@@ -383,4 +383,33 @@ describe("the keys", () => {
     await vi.waitFor(() => expect(video.currentTime).toBe(7.5))
     vi.restoreAllMocks()
   })
+
+  it("close a tag's explanation with B, and the popover with the next one", async () => {
+    let pressed = -1
+    const pad = {
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      get buttons() {
+        return Array.from({ length: 17 }, (_, index) => ({ pressed: index === pressed, value: 0 }))
+      },
+    } as unknown as Gamepad
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([pad])
+    vi.spyOn(document, "hasFocus").mockReturnValue(true)
+    await showOver(2500)
+    const scroller = document.body.appendChild(document.createElement("div"))
+    const tag = scroller.appendChild(document.createElement("button"))
+    tag.dataset.label = ""
+    tag.focus()
+    const stop = listenForKeys({ scroller: () => scroller, stepSegment: () => false, play: () => {} })
+    popoverOpen = true
+    pressed = 1
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(tag))
+    expect(popoverOpen).toBe(true)
+    pressed = -1
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    pressed = 1
+    await vi.waitFor(() => expect(popoverOpen).toBe(false))
+    stop()
+    vi.restoreAllMocks()
+  })
 })

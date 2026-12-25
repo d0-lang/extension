@@ -63,6 +63,8 @@ export type PopoverControls = {
   stepLanguage: (step: 1 | -1) => void
   /** Opens the explanation of the next tag that has one, or of the one before. Past either end it closes. */
   stepTag: (step: 1 | -1) => void
+  /** Closes the explanation `stepTag` opened. False when there is none. */
+  closeTag: () => boolean
 }
 
 let controls: PopoverControls | undefined
@@ -190,6 +192,12 @@ export const listenForKeys = ({
     requestAnimationFrame(() => next.focus({ preventScroll: true }))
   }
 
+  const closeTag = (): boolean => {
+    const tag = scroller()?.querySelector<HTMLElement>("button[data-label]:focus")
+    tag?.blur()
+    return tag instanceof HTMLElement
+  }
+
   const handleKey = (event: KeyboardEvent): boolean => {
     const segmentStep = segmentSteps[event.code]
     if (segmentStep !== undefined) {
@@ -261,6 +269,7 @@ export const listenForKeys = ({
     stepSegment: (step) => void stepSegment(step),
     stepLanguage: (step) => void stepLanguage?.(step),
     stepTag,
+    closeTag,
     scroll: (amount, elapsedMs) => {
       const target = scroller()
       if (target !== undefined) {
