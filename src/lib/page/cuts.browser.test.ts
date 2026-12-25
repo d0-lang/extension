@@ -3,6 +3,7 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import type { LookupSegment } from "$lib/dict/types"
 import type { LookupReply } from "$lib/messages"
 import { createCuts, wordsOf } from "./cuts"
+import type { WordHit } from "./pick"
 import { sentenceAround } from "./sentence"
 
 const page = new AbortController()
@@ -21,6 +22,11 @@ const over = (from: number, to: number) => {
   range.setEnd(text, to)
   return range
 }
+
+const hitOver = (word: string, range: Range): WordHit => ({
+  ...{ word, range, element: null },
+  anchor: { top: 0, bottom: 0, left: 0, right: 0 },
+})
 
 const render = (html: string) => {
   document.body.innerHTML = `<p lang="ja" style="font-size: 26px">${html}</p>`
@@ -77,6 +83,7 @@ describe("wordsOf", () => {
     expect(wordsOf(entries, segments())).toEqual([])
     expect(wordsOf(entries, segments(0, 0, 2))).toEqual([])
     expect(wordsOf(entries, segments(0, 1, 0))).toEqual([])
+    expect(wordsOf(entries, segments(1, 1, 2))).toEqual([])
     const words = wordsOf(entries, [{ text: "は" }, { text: "まだ", entries: [0], word: 1 }])
     expect(words.map(({ from, to }) => [from, to])).toEqual([[1, 3]])
   })
@@ -100,6 +107,43 @@ describe("createCuts", () => {
     expect(cuts.pointedLetter(hit)).toBe(1)
   })
 
+  it("takes the nearest letter just outside them, and for a press on a reading above", () => {
+    render("彼はまだ来ない")
+    const cuts = createCuts(ctx)
+    const hit = { word: "はま", range: over(1, 3) }
+    const { right, top, width, height } = over(2, 3).getBoundingClientRect()
+    const at = (type: string, x: number, y: number) =>
+      document.body.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true }))
+    at("pointermove", right - width / 2, top - 1.5)
+    expect(cuts.pointedLetter(hit)).toBe(1)
+    at("pointermove", right - width / 2, top - height / 2)
+    expect(cuts.pointedLetter(hit)).toBe(0)
+    at("pointerdown", right - width / 2, top - height / 2)
+    expect(cuts.pointedLetter(hit)).toBe(1)
+  })
+
+  it("takes the first letter for a word picked by key, but not for Alt", () => {
+    render("彼はまだ来ない")
+    const cuts = createCuts(ctx)
+    const hit = { word: "はま", range: over(1, 3) }
+    const press = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code }))
+    point(over(2, 3), 0.5, "pointerdown")
+    press("ArrowUp")
+    expect(cuts.pointedLetter(hit)).toBe(0)
+    press("AltLeft")
+    expect(cuts.pointedLetter(hit)).toBe(1)
+    press("ArrowUp")
+    point(over(2, 3))
+    expect(cuts.pointedLetter(hit)).toBe(1)
+  })
+
+  it("counts a character of two units as two", () => {
+    render("𠮟られた")
+    const cuts = createCuts(ctx)
+    point(over(3, 4))
+    expect(cuts.pointedLetter({ word: "𠮟られ", range: over(0, 4) })).toBe(3)
+  })
+
   it("counts letters across ruby, without the readings", () => {
     render("<ruby>勉<rt>べん</rt>強<rt>きょう</rt></ruby>する")
     const [first, , second] = document.querySelector("ruby")!.childNodes
@@ -116,7 +160,7 @@ describe("createCuts", () => {
   it("trades a piece for its word, which can reach out of it either way", () => {
     render("今、家にいますか。")
     const cuts = createCuts(ctx)
-    const hit = { word: "すか", range: over(6, 8) }
+    const hit = hitOver("すか", over(6, 8))
     const context = sentenceAround(hit.range, hit.word, "ja")
     expect(cuts.corrected(hit, 0)).toBe(hit)
     const segments = [
@@ -130,13 +174,29 @@ describe("createCuts", () => {
       ["います", "います"],
       ["か", "か"],
     ])
+    expect(found[1]!.anchor.left).toBeCloseTo(over(7, 8).getBoundingClientRect().left)
     const answer = cuts.answerTo(found[1]!)
     expect(answer?.ok && answer.entries).toHaveLength(1)
     expect(cuts.answerTo(hit)).toBeUndefined()
     // Another piece is not the one learned, and neither is this one once it is answered as one word.
-    const other = { word: "家", range: over(2, 3) }
+    const other = hitOver("家", over(2, 3))
     expect(cuts.corrected(other, 0)).toBe(other)
     cuts.learn(hit, reply([{ text: "いますか", entries: [0] }], "いますか"), context)
     expect(cuts.corrected(hit, 0).range).toBe(hit.range)
+  })
+
+  it("forgets a piece whose text the page replaced", () => {
+    render("はまだ来ない")
+    const cuts = createCuts(ctx)
+    const hit = hitOver("はま", over(0, 2))
+    const segments = [
+      { text: "は", entries: [0] },
+      { text: "まだ", entries: [1], word: 1 },
+    ]
+    cuts.learn(hit, reply(segments, "はまだ"), sentenceAround(hit.range, hit.word, "ja"))
+    expect(cuts.corrected(hit, 0).word).toBe("は")
+    ;(document.querySelector("p")!.firstChild as Text).data = "学生です"
+    const next = hitOver("学生", over(0, 2))
+    expect(cuts.corrected(next, 0)).toBe(next)
   })
 })

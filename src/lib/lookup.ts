@@ -102,6 +102,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
             : async (language?: string, target: string = word) => {
                 if (language !== undefined) {
                   session.pin(language)
+                  cuts.forget()
                 }
                 const answered =
                   range === undefined || language !== undefined || target !== word
@@ -122,10 +123,10 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
                 )
                 if (target === word && range !== undefined && range === shownRange) {
                   cuts.learn({ word, range }, reply, context)
-                  const own = cuts.corrected({ word, range }, letter)
+                  const own = cuts.corrected({ word, anchor, element, range }, letter)
                   if (own.range !== range) {
                     const around = sentenceAround(own.range, own.word, known ?? session.locale())
-                    void open(own.word, anchor, element, own.range, around, known, byPad)
+                    void open(own.word, own.anchor, element, own.range, around, known, byPad)
                   }
                 }
                 return reply

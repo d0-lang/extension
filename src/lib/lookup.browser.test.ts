@@ -3,6 +3,9 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { createLookup } from "./lookup"
 import type { WordHit } from "./page/pick"
 
+// A test cannot press Alt as the user does.
+vi.mock("./page/user-input", () => ({ isFromUser: () => true }))
+
 /** A content script's context, which ends with `page`. */
 const createContext = () => {
   const page = new AbortController()
@@ -15,6 +18,9 @@ const createContext = () => {
       listener: EventListener,
       init?: AddEventListenerOptions,
     ) => target.addEventListener(type, listener, { ...init, signal: page.signal }),
+    setTimeout: (handler: () => void, ms: number) => window.setTimeout(handler, ms),
+    requestAnimationFrame: (handler: () => void) =>
+      window.requestAnimationFrame(() => page.signal.aborted || handler()),
   } as unknown as ContentScriptContext
   return { ctx, page }
 }
@@ -143,5 +149,118 @@ it("opens a piece cut across two words on the one pointed at", async () => {
     expect(target!.textContent).not.toContain(other)
   }
   expect(asked).toEqual(["はま", "はま"])
+  page.abort()
+})
+
+it("shows the word that took the shown one's place in the same text while Alt is held", async () => {
+  vi.stubGlobal("browser", {
+    storage: { local: { get: async () => ({}) }, onChanged: { addListener: () => {} } },
+    runtime: { sendMessage: () => new Promise(() => {}) },
+  })
+  vi.stubGlobal(
+    "createShadowRootUi",
+    async (_ctx: unknown, { onMount }: { onMount: (target: HTMLElement) => void }) => ({
+      mount: () => onMount(document.createElement("div")),
+      remove: () => {},
+    }),
+  )
+  const { ctx, page } = createContext()
+  document.body.textContent = "Hello there friend"
+  const text = document.body.firstChild as Text
+  const marks = () => [...CSS.highlights.values()].flatMap((highlight) => [...highlight].map(String))
+  createLookup(ctx, { isEnabled: () => true })
+  const first = document.createRange()
+  first.setStart(text, 0)
+  first.setEnd(text, 2)
+  const { left, top, width, height } = first.getBoundingClientRect()
+  window.dispatchEvent(
+    new PointerEvent("pointermove", { clientX: left + width / 2, clientY: top + height / 2 }),
+  )
+  window.dispatchEvent(new KeyboardEvent("keydown", { code: "AltLeft", altKey: true }))
+  await vi.waitFor(() => expect(marks()).toEqual(["Hello"]))
+  text.data = "Goodbye now friend"
+  await vi.waitFor(() => expect(marks()).toEqual(["Goodbye"]))
+  page.abort()
+})
+
+it("asks again for a cut piece once another language is picked on a link followed from it", async () => {
+  vi.stubGlobal("browser", {
+    storage: { local: { get: async () => ({}) }, onChanged: { addListener: () => {} } },
+    runtime: {
+      sendMessage: async ({
+        type,
+        word,
+        hints,
+      }: {
+        type: string
+        word: string
+        hints?: { pinned?: string }
+      }) => {
+        if (type !== "lookup:request") {
+          return undefined
+        }
+        const lang = hints?.pinned ?? "ja_en"
+        const languages = ["ja_en", "ja_ja"].map((code) => ({
+          key: code,
+          lang: code,
+          name: code,
+          serverName: "",
+        }))
+        const entry = (lemma: string, see?: Array<string>) => ({
+          ...{ lemma, pos: "X" },
+          senses: [{ glosses: [`${lemma} in ${lang}`], see }],
+        })
+        return {
+          ...{ ok: true, languages, paused: [], tried: [], lang, sources: [], labels: {} },
+          entries: word === "はま" ? [entry("は", ["わ"]), entry("まだ")] : [entry(word)],
+          segments:
+            word === "はま"
+              ? [
+                  { text: "は", entries: [0] },
+                  { text: "まだ", entries: [1], word: 1 },
+                ]
+              : undefined,
+        }
+      },
+    },
+  })
+  let target: HTMLElement | undefined
+  vi.stubGlobal(
+    "createShadowRootUi",
+    async (_ctx: unknown, { onMount }: { onMount: (target: HTMLElement) => void }) => ({
+      mount: () => onMount((target = document.body.appendChild(document.createElement("div")))),
+      remove: () => target?.remove(),
+    }),
+  )
+  document.body.innerHTML = "<p>彼はまだ来ない</p>"
+  const over = (start: number, end: number) => {
+    const range = document.createRange()
+    range.setStart(document.querySelector("p")!.firstChild!, start)
+    range.setEnd(document.querySelector("p")!.firstChild!, end)
+    return range
+  }
+  const { ctx, page } = createContext()
+  const { subtitleOptions } = createLookup(ctx, { isEnabled: () => true })
+  const anchor = { top: 0, bottom: 0, left: 0, right: 0 }
+  const lookUp = (word: string, range: Range) =>
+    subtitleOptions.lookUp({ word, anchor, element: document.body, range }, "ja", true)
+  const press = async (name: string) => {
+    const button = () =>
+      [...target!.querySelectorAll<HTMLElement>("button, [role=link]")].find((el) =>
+        el.textContent.includes(name),
+      )
+    await vi.waitFor(() => expect(button()).toBeDefined())
+    button()!.click()
+  }
+  lookUp("はま", over(1, 3))
+  await vi.waitFor(() => expect(target?.textContent).toContain("は in ja_en"))
+  await press("は in ja_en")
+  await vi.waitFor(() => expect(target!.textContent).toContain("わ in ja_en"))
+  await press("ja_ja")
+  await vi.waitFor(() => expect(target!.textContent).toContain("わ in ja_ja"))
+  subtitleOptions.close()
+  // On the word itself, as holding Alt gives it.
+  lookUp("は", over(1, 2))
+  await vi.waitFor(() => expect(target?.textContent).toContain("は in ja_ja"))
   page.abort()
 })

@@ -7,6 +7,7 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { splitWord } from "$lib/dict/entries"
 import type { LookupEntry, LookupSegment } from "$lib/dict/types"
 import type { LookupReply } from "$lib/messages"
+import { HIT_SLOP_PX, textBox, type WordHit } from "./pick"
 import type { Sentence } from "./sentence"
 import { firstText, indexIn, rangeIn, runAround, textRects } from "./text"
 
@@ -25,7 +26,10 @@ export const wordsOf = (
 ): Array<Word> => {
   const numbers = segments.map(({ word }) => word ?? 0)
   const last = numbers.at(-1) ?? 0
-  if (last === 0 || !numbers.every((number, index) => [0, 1].includes(number - (numbers[index - 1] ?? 0)))) {
+  const inOrder = numbers.every((number, index) =>
+    index === 0 ? number === 0 : [0, 1].includes(number - numbers[index - 1]!),
+  )
+  if (last === 0 || !inOrder) {
     return []
   }
   let to = 0
@@ -59,27 +63,29 @@ const lettersFrom = (range: Range, from: number, to: number): Range | undefined 
   return start + from < 0 ? undefined : rangeIn(run, start + from, start + to)
 }
 
-/** Which letter of `hit` is at `point`, from 0. */
-const letterAt = ({ word, range }: Hit, { x, y }: Point): number | undefined => {
-  const letters = Array.from(word, (_, index) => lettersFrom(range, index, index + 1))
-  const index = letters.findIndex(
-    (letter) =>
-      letter !== undefined &&
-      textRects(letter).some(
-        ({ left, right, top, bottom }) => x >= left && x <= right && y >= top && y <= bottom,
-      ),
-  )
-  return index < 0 ? undefined : index
+/** The letter of `hit` nearest to `point`, from 0, if one is within `reach` pixels. */
+const letterAt = ({ word, range }: Hit, { x, y }: Point, reach: number): number | undefined => {
+  const away = ({ left, right, top, bottom }: DOMRect) =>
+    Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - y, y - bottom, 0))
+  // By length, as ranges count, not by character: `𠮟` is two.
+  const distances = Array.from({ length: word.length }, (_, index) => {
+    const letter = lettersFrom(range, index, index + 1)
+    return Math.min(...(letter === undefined ? [] : textRects(letter)).map(away))
+  })
+  const nearest = Math.min(...distances)
+  return nearest <= reach && nearest < Infinity ? distances.indexOf(nearest) : undefined
 }
 
-/** Whether both start at the same place in the page. */
+/** Whether both start at the same place in the page. Not once the text `a` was over is replaced, which empties it. */
 export const isSamePlace = (a: Range | undefined, b: Range): boolean =>
-  a?.startContainer === b.startContainer && a.startOffset === b.startOffset
+  a !== undefined && !a.collapsed && a.startContainer === b.startContainer && a.startOffset === b.startOffset
 
 export const createCuts = (ctx: ContentScriptContext) => {
   let moved: Point | undefined
   /** Where it was before it left the word for an item of the context menu. */
   let pressed: Point | undefined
+  /** Whether a key was pressed since, so a word is picked by key. Not Alt, which looks up what the pointer is on. */
+  let byKey = false
   /** The last piece answered, and its words by their letters, counted from the start of the piece. */
   let piece: Range | undefined
   let words: Array<Hit & { from: number; to: number; reply: LookupReply }> = []
@@ -87,13 +93,27 @@ export const createCuts = (ctx: ContentScriptContext) => {
   const track = ({ clientX: x, clientY: y, type }: PointerEvent) => {
     moved = { x, y }
     pressed = type === "pointerdown" ? moved : pressed
+    byKey = false
   }
   ctx.addEventListener(window, "pointermove", track, { capture: true, passive: true })
   ctx.addEventListener(window, "pointerdown", track, { capture: true, passive: true })
+  ctx.addEventListener(
+    window,
+    "keydown",
+    ({ code }) => {
+      byKey = code !== "AltLeft"
+    },
+    { capture: true, passive: true },
+  )
 
-  /** The letter of `hit` pointed at, from 0. The first when none is, as with a gamepad. */
+  /** The letter of `hit` pointed at, from 0. The first when none is, as when it was picked by key. */
   const pointedLetter = (hit: Hit): number =>
-    (moved && letterAt(hit, moved)) ?? (pressed && letterAt(hit, pressed)) ?? 0
+    byKey
+      ? 0
+      : ((moved && letterAt(hit, moved, HIT_SLOP_PX)) ??
+        // At any distance, as a press on the reading above a word is one on the word.
+        (pressed && letterAt(hit, pressed, Infinity)) ??
+        0)
 
   return {
     pointedLetter,
@@ -113,11 +133,15 @@ export const createCuts = (ctx: ContentScriptContext) => {
       })
     },
     /** `hit` as the word that holds `letter` of it, when it is the piece last learned. Else `hit` itself. */
-    corrected: <T extends Hit>(hit: T, letter: number = pointedLetter(hit)): T => {
-      const own = isSamePlace(piece, hit.range)
-        ? words.find(({ from, to }) => from <= letter && letter < to)
-        : undefined
-      return own === undefined ? hit : { ...hit, word: own.word, range: own.range }
+    corrected: (hit: WordHit, letter?: number): WordHit => {
+      if (words.length === 0 || !isSamePlace(piece, hit.range)) {
+        return hit
+      }
+      const at = letter ?? pointedLetter(hit)
+      const own = words.find(({ from, to }) => from <= at && at < to)
+      return own === undefined
+        ? hit
+        : { ...hit, word: own.word, range: own.range, anchor: textBox(own.range) }
     },
     /** What the last piece's answer has for `hit`, when it is one of its words. */
     answerTo: (hit: Hit): LookupReply | undefined =>
