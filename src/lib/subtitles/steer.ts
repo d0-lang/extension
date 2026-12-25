@@ -222,10 +222,19 @@ export const createSteering = (
         togglePlay(video)
         break
       case "lb":
-        seek(video, video.currentTime - SKIP_SECONDS)
+      case "rb": {
+        const step = button === "rb" ? 1 : -1
+        // Never skips from an open popover, where a word without parts would lose its place.
+        if (isOpen()) {
+          openControls()?.stepSegment(step)
+        } else {
+          seek(video, video.currentTime + step * SKIP_SECONDS)
+        }
         break
-      case "rb":
-        seek(video, video.currentTime + SKIP_SECONDS)
+      }
+      case "stickLeft":
+      case "stickRight":
+        openControls()?.stepLanguage(button === "stickRight" ? 1 : -1)
         break
       case "x":
       case "lt":

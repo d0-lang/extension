@@ -8,46 +8,86 @@
   import { LivePads } from "./live.svelte"
   import PadDrawing from "./PadDrawing.svelte"
 
-  /** What the buttons do, with subtitles on screen. `does` says it for one button, where the row is about two. */
-  type Row = { action: string; buttons: Array<{ button: PadButton; label: string; does?: string }> }
+  /** `does` says it for one button, where the row is about two or it does another thing in the popover. */
+  type Row = {
+    action: string
+    /** Before the buttons, like the stick they are sides of. */
+    on?: string
+    buttons: Array<{ button: PadButton; label: string; does?: string }>
+  }
 
-  const rows: Array<Row> = [
+  const groups: Array<{ name: string; rows: Array<Row> }> = [
     {
-      action: "Pick a word and move between words",
-      buttons: [
-        { button: "left", label: "◀", does: "Pick a word, or go to the one on the left" },
-        { button: "right", label: "▶", does: "Pick a word, or go to the one on the right" },
+      name: "In subtitles",
+      rows: [
+        {
+          action: "Pick a word and move between words",
+          buttons: [
+            { button: "left", label: "◀", does: "Pick a word, or go to the one on the left" },
+            { button: "right", label: "▶", does: "Pick a word, or go to the one on the right" },
+          ],
+        },
+        {
+          action: "Go to the line before or after",
+          buttons: [
+            { button: "up", label: "▲", does: "Play the line again, or go to the one before" },
+            { button: "down", label: "▼", does: "Go to the next line" },
+          ],
+        },
+        { action: "Look up the word, or play and pause", buttons: [{ button: "a", label: "A" }] },
+        { action: "Go back to the word, then to the video", buttons: [{ button: "b", label: "B" }] },
+        { action: "Play and pause", buttons: [{ button: "start", label: "Start" }] },
+        {
+          action: "Skip 5 seconds back or forward",
+          buttons: [
+            {
+              button: "lb",
+              label: "LB",
+              does: "Skip 5 seconds back. In the popover, go to the part of the word on the left",
+            },
+            {
+              button: "rb",
+              label: "RB",
+              does: "Skip 5 seconds forward. In the popover, go to the part of the word on the right",
+            },
+          ],
+        },
       ],
     },
     {
-      action: "Go to the line before or after",
-      buttons: [
-        { button: "up", label: "▲", does: "Play the line again, or go to the one before" },
-        { button: "down", label: "▼", does: "Go to the next line" },
-      ],
-    },
-    { action: "Look up the word, or play and pause", buttons: [{ button: "a", label: "A" }] },
-    { action: "Go back to the word, then to the video", buttons: [{ button: "b", label: "B" }] },
-    { action: "Play and pause", buttons: [{ button: "start", label: "Start" }] },
-    {
-      action: "Play the pronunciation",
-      buttons: [
-        { button: "lt", label: "LT" },
-        { button: "x", label: "X" },
-      ],
-    },
-    {
-      action: "Keep the word for Anki, when Anki is on",
-      buttons: [
-        { button: "rt", label: "RT" },
-        { button: "y", label: "Y" },
-      ],
-    },
-    {
-      action: "Skip 5 seconds back or forward",
-      buttons: [
-        { button: "lb", label: "LB", does: "Skip 5 seconds back" },
-        { button: "rb", label: "RB", does: "Skip 5 seconds forward" },
+      name: "In the popover",
+      rows: [
+        {
+          action: "Move between the parts of a word",
+          buttons: [
+            { button: "lb", label: "LB" },
+            { button: "rb", label: "RB" },
+          ],
+        },
+        {
+          action: "Use the previous or next language at the bottom",
+          on: "Left stick",
+          buttons: [
+            { button: "stickLeft", label: "◀", does: "Use the previous language in the popover" },
+            { button: "stickRight", label: "▶", does: "Use the next language in the popover" },
+          ],
+        },
+        {
+          action: "Play the pronunciation",
+          buttons: [
+            { button: "lt", label: "LT" },
+            { button: "x", label: "X" },
+          ],
+        },
+        {
+          action: "Keep the word for Anki, when Anki is on",
+          buttons: [
+            { button: "rt", label: "RT" },
+            { button: "y", label: "Y" },
+          ],
+        },
+        // The stick is not a button, so the list lights it by itself.
+        { action: "Scroll", on: "Right stick", buttons: [] },
       ],
     },
   ]
@@ -60,7 +100,8 @@
   const names = $derived([...new Set(pads.map((pad) => pad.name))].join(", "))
 
   const doesOf = (wanted: PadButton): string | undefined =>
-    rows
+    groups
+      .flatMap(({ rows }) => rows)
       .flatMap(({ action, buttons }) => buttons.map(({ button, does }) => ({ button, does: does ?? action })))
       .find(({ button }) => button === wanted)?.does
 
@@ -114,29 +155,37 @@
       {/if}
     </p>
   </div>
-  <dl class="flex flex-col divide-y rounded-lg border">
-    {#each rows as { action, buttons } (action)}
-      <div class="flex items-center justify-between gap-4 px-4 py-2.5">
-        <dt class="text-sm">{action}</dt>
-        <dd class="shrink-0">
-          <KbdGroup>
-            {#each buttons as { button, label }, index (button)}
-              {#if index > 0}<span class="text-muted-foreground text-xs">/</span>{/if}
-              <Keycap
-                class={live.shown.pressed.includes(button)
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : undefined}>{label}</Keycap
-              >
-            {/each}
-          </KbdGroup>
-        </dd>
-      </div>
-    {/each}
-    <div class="flex items-center justify-between gap-4 px-4 py-2.5">
-      <dt class="text-sm">Scroll the popover</dt>
-      <dd class={["shrink-0 text-sm", live.shown.stick === 0 ? "text-muted-foreground" : "text-link"]}>
-        Right stick
-      </dd>
+  {#each groups as { name, rows } (name)}
+    <div class="flex flex-col gap-2">
+      <h2 class="text-muted-foreground text-sm font-medium">{name}</h2>
+      <dl class="flex flex-col divide-y rounded-lg border">
+        {#each rows as { action, on, buttons } (action)}
+          <div class="flex items-center justify-between gap-4 px-4 py-2.5">
+            <dt class="text-sm">{action}</dt>
+            <dd class="flex shrink-0 items-center gap-1.5 text-sm">
+              {#if on !== undefined}
+                <span
+                  class={buttons.length === 0 && live.shown.stick !== 0
+                    ? "text-link"
+                    : "text-muted-foreground"}>{on}</span
+                >
+              {/if}
+              {#if buttons.length > 0}
+                <KbdGroup>
+                  {#each buttons as { button, label }, index (button)}
+                    {#if index > 0}<span class="text-muted-foreground text-xs">/</span>{/if}
+                    <Keycap
+                      class={live.shown.pressed.includes(button)
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : undefined}>{label}</Keycap
+                    >
+                  {/each}
+                </KbdGroup>
+              {/if}
+            </dd>
+          </div>
+        {/each}
+      </dl>
     </div>
-  </dl>
+  {/each}
 </section>

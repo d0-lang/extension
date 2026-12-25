@@ -41,6 +41,15 @@ describe("pressedOn", () => {
     expect(pressedOn(pulled(0.2), new Set(["rt"])).has("rt")).toBe(false)
   })
 
+  it("reads the left stick pushed sideways, once until it comes back", () => {
+    const stick = (x: number, y = 0) => pad("standard", 17, [], [x, y, 0, 0])
+    expect([...pressedOn(stick(-0.9))]).toEqual(["stickLeft"])
+    expect([...pressedOn(stick(0.9, 0.3))]).toEqual(["stickRight"])
+    expect(pressedOn(stick(0.6, 0.9)).size).toBe(0)
+    expect(pressedOn(stick(0.4)).size).toBe(0)
+    expect(pressedOn(stick(0.4), new Set(["stickRight"])).size).toBe(1)
+  })
+
   it("leaves a pad in an order it does not know", () => {
     expect(isReadable(pad("", 13, []))).toBe(false)
     expect(isReadable(pad("", 11, [], linuxAxes()))).toBe(true)

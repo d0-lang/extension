@@ -43,9 +43,12 @@
   const isOn = (button: PadButton) => pressed.includes(button)
 </script>
 
-{#snippet stickAt(x: number, y: number, lean: number)}
+{#snippet stickAt(x: number, y: number, across: number, down: number)}
   <circle cx={x} cy={y} r="27" class="well" />
-  <g class={["key", lean !== 0 && "on"]} transform="translate({x} {y + lean * LEAN})">
+  <g
+    class={["key", (across !== 0 || down !== 0) && "on"]}
+    transform="translate({x + across * LEAN} {y + down * LEAN})"
+  >
     <circle r="19" />
     <circle r="13" class="ring" />
   </g>
@@ -63,9 +66,8 @@
   <!-- Not used, so they never light up. -->
   <circle cx="200" cy="82" r="11" class="well" />
   <rect x="168" y="102" width="15" height="9" rx="4.5" class="well" />
-  {@render stickAt(112, 106, 0)}
-
-  {@render stickAt(247, 160, stick)}
+  {@render stickAt(112, 106, isOn("stickLeft") ? -1 : isOn("stickRight") ? 1 : 0, 0)}
+  {@render stickAt(247, 160, 0, stick)}
   <circle cx="153" cy="160" r="27" class="well" />
   <g transform="translate(153 160)">
     <path d={CROSS} class="key" />

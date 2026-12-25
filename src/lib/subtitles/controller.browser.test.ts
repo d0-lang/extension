@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import type { WordHit } from "../page/pick"
+import { listenForKeys } from "../popover/keyboard"
 import { showSubtitles, type Frame, type Subtitles } from "./controller"
 
 /** Whether the test's input counts as the user's. Only the browser marks events as trusted, so it is stood in for. */
@@ -306,6 +307,40 @@ describe("the keys", () => {
     await showOver(2500)
     pressed = 14
     await vi.waitFor(() => expect(picked()).toBe("trzy"))
+    vi.restoreAllMocks()
+  })
+
+  it("switch parts and languages in an open popover on a pad, which skips only without one", async () => {
+    let pressed = -1
+    let across = 0
+    const pad = {
+      mapping: "standard",
+      get axes() {
+        return [across, 0, 0, 0]
+      },
+      get buttons() {
+        return Array.from({ length: 17 }, (_, index) => ({ pressed: index === pressed, value: 0 }))
+      },
+    } as unknown as Gamepad
+    vi.spyOn(navigator, "getGamepads").mockReturnValue([pad])
+    vi.spyOn(document, "hasFocus").mockReturnValue(true)
+    const video = await showOver(2500)
+    const stepSegment = vi.fn(() => false)
+    const stepLanguage = vi.fn(() => true)
+    const stop = listenForKeys({ scroller: () => undefined, stepSegment, stepLanguage, play: () => {} })
+    popoverOpen = true
+    pressed = 5
+    await vi.waitFor(() => expect(stepSegment).toHaveBeenLastCalledWith(1))
+    pressed = 4
+    await vi.waitFor(() => expect(stepSegment).toHaveBeenLastCalledWith(-1))
+    across = -1
+    await vi.waitFor(() => expect(stepLanguage).toHaveBeenLastCalledWith(-1))
+    expect(popoverOpen).toBe(true)
+    expect(video.currentTime).toBe(2.5)
+    stop()
+    popoverOpen = false
+    pressed = 5
+    await vi.waitFor(() => expect(video.currentTime).toBe(7.5))
     vi.restoreAllMocks()
   })
 })
