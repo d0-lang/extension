@@ -35,16 +35,18 @@
     return () => window.removeEventListener("pointerdown", unpin, { capture: true })
   })
 
-  // Fixed, so the scroller does not clip it. It sits below the tag, or above it near the bottom of the viewport,
+  // In the browser's top layer, as the scroller's fade would cut it off. It sits below the tag, or above it near the bottom of the viewport,
   // and stays within the popover's sides.
   $effect(() => {
     if (!open || tag === undefined || tip === undefined) {
       place = undefined
       return
     }
+    const shown = tip
+    shown.showPopover()
     const anchor = tag.getBoundingClientRect()
-    // Unplaced, it sits at the corner it is fixed to. That is the viewport's, unless an ancestor is transformed.
-    const { width, height, top: originTop, left: originLeft } = tip.getBoundingClientRect()
+    // Unplaced, it sits in the viewport's corner.
+    const { width, height } = tip.getBoundingClientRect()
     const bounds = tag.closest(".dict-popover")?.getBoundingClientRect() ?? {
       left: 0,
       right: window.innerWidth,
@@ -52,12 +54,10 @@
     const below = anchor.bottom + GAP_PX
     place = {
       top:
-        (below + height + MARGIN_PX > window.innerHeight
+        below + height + MARGIN_PX > window.innerHeight
           ? Math.max(MARGIN_PX, anchor.top - GAP_PX - height)
-          : below) - originTop,
-      left:
-        Math.max(bounds.left + MARGIN_PX, Math.min(anchor.left, bounds.right - width - MARGIN_PX)) -
-        originLeft,
+          : below,
+      left: Math.max(bounds.left + MARGIN_PX, Math.min(anchor.left, bounds.right - width - MARGIN_PX)),
     }
     // A scroll moves the tag away from where the tooltip was placed.
     const close = () => {
@@ -66,7 +66,10 @@
       tag?.blur()
     }
     window.addEventListener("scroll", close, { capture: true, passive: true })
-    return () => window.removeEventListener("scroll", close, { capture: true })
+    return () => {
+      window.removeEventListener("scroll", close, { capture: true })
+      shown.hidePopover()
+    }
   })
 </script>
 
@@ -100,8 +103,9 @@
     bind:this={tip}
     id={tipId}
     role="tooltip"
+    popover="manual"
     class={[
-      "bg-popover text-popover-foreground fixed z-10 flex w-max max-w-64 cursor-text flex-col gap-0.5 rounded-md border px-2 py-1.5 text-xs whitespace-normal shadow-md select-text",
+      "bg-popover text-popover-foreground fixed m-0 flex w-max max-w-64 cursor-text flex-col gap-0.5 rounded-md border px-2 py-1.5 text-xs whitespace-normal shadow-md select-text",
       !pinned && "pointer-events-none",
       (!open || place === undefined) && "invisible",
     ]}

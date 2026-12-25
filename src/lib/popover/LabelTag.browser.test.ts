@@ -50,4 +50,19 @@ describe("LabelTag", () => {
     expect(tip.classList).not.toContain("invisible")
     unmount(app)
   })
+
+  it("shows its tooltip over everything, so a fade around the tag does not cut it off", () => {
+    const target = document.body.appendChild(document.createElement("div"))
+    const app = mount(LabelTag, { target, props: { label: "m", explanation: { name: "masculine" } } })
+    const tag = target.querySelector("button")!
+    const tip = target.querySelector("[role=tooltip]")!
+    tag.focus()
+    flushSync()
+    expect(tip.matches(":popover-open")).toBe(true)
+    expect(tip.getBoundingClientRect().top).toBeGreaterThanOrEqual(tag.getBoundingClientRect().bottom)
+    tag.blur()
+    flushSync()
+    expect(tip.matches(":popover-open")).toBe(false)
+    unmount(app)
+  })
 })
