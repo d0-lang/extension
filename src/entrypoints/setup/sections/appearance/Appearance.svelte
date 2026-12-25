@@ -13,6 +13,7 @@
     getMarkStyle,
     getShownIpa,
     getShownLabels,
+    getTextScale,
     getTheme,
     setMarkStyle,
     setIpaIn,
@@ -20,7 +21,9 @@
     setShowIpa,
     setShowLabels,
     SHOWN_KEYS,
+    setTextScale,
     setTheme,
+    TEXT_SCALES,
     type LanguagePair,
     type MarkStyle,
     type Shown,
@@ -53,6 +56,7 @@
   /** Each pair once, in the language order, for the menus that turn IPA and labels off in some. */
   let pairs = $state.raw<Array<LanguagePair>>([])
   let markStyle = $state<MarkStyle>("tint")
+  let textScale = $state(1)
   /** Without the underline, tint is the only style left, so the choice is not shown. */
   let underlines = $state(false)
   /** Set once the settings are read, so the defaults do not show first and then change. */
@@ -79,15 +83,17 @@
 
   onMount(() => {
     void (async () => {
-      const [storedTheme, storedMark, drawsUnderline] = await Promise.all([
+      const [storedTheme, storedMark, storedScale, drawsUnderline] = await Promise.all([
         getTheme(),
         getMarkStyle(),
+        getTextScale(),
         canUnderline(),
         loadPairs(),
         loadShown(),
       ])
       theme = storedTheme
       markStyle = storedMark
+      textScale = storedScale
       underlines = drawsUnderline
       loaded = true
     })()
@@ -126,6 +132,11 @@
     await setMarkStyle(picked.value)
   }
 
+  const onTextScale = async (next: string) => {
+    textScale = Number(next)
+    await setTextScale(textScale)
+  }
+
   /** `shown` with `pair` turned on or off, as the page shows it before storage has it. */
   const turnedIn = (shown: Shown, pair: LanguagePair, on: boolean): Shown => {
     const others = shown.off.filter((other) => other !== pair)
@@ -156,6 +167,22 @@
               <option.icon />
               {option.label}
             </ToggleGroupItem>
+          {/each}
+        </Choice>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+        <div class="flex flex-col gap-0.5">
+          <p class="text-sm font-medium">Text size</p>
+          <p class="text-muted-foreground text-sm">How large the lookup popover is on pages.</p>
+        </div>
+        <Choice
+          variant="outline"
+          size="sm"
+          value={String(textScale)}
+          onPick={(next) => void onTextScale(next)}
+        >
+          {#each TEXT_SCALES as scale (scale)}
+            <ToggleGroupItem value={String(scale)}>{Math.round(scale * 100)}%</ToggleGroupItem>
           {/each}
         </Choice>
       </div>
@@ -220,7 +247,13 @@
          window scrolls, and under the title and gaps once the section scrolls inside the page's card. -->
     <div class="self-stretch @max-[48rem]:hidden">
       <div class="sticky top-[8.25rem] xl:top-[4.75rem]">
-        <PopoverPreview class={["mx-auto", !loaded && "invisible"]} {shownIpa} {shownLabels} {markStyle} />
+        <PopoverPreview
+          class={["mx-auto", !loaded && "invisible"]}
+          {shownIpa}
+          {shownLabels}
+          {markStyle}
+          {textScale}
+        />
       </div>
     </div>
   </div>
@@ -231,6 +264,6 @@
     <DialogHeader>
       <DialogTitle>Popover preview</DialogTitle>
     </DialogHeader>
-    <PopoverPreview class="mx-auto" {shownIpa} {shownLabels} {markStyle} />
+    <PopoverPreview class="mx-auto" {shownIpa} {shownLabels} {markStyle} {textScale} />
   </DialogContent>
 </Dialog>

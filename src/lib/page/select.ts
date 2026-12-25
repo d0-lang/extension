@@ -18,6 +18,8 @@ type SelectOptions = {
   /** Whether `event` happened on the popover, whose text is not looked up from. */
   isOnPopover: (event: Event) => boolean
   selected: () => Selected | undefined
+  /** How much larger than usual to draw the button. */
+  textScale: () => Promise<number>
   /** `anchor` is the selection's box with the handles under it and Android's bar above it. */
   show: (selected: Selected, anchor: AnchorRect) => void
 }
@@ -36,7 +38,7 @@ const sameSelection = (a: Selected | undefined, b: Selected): boolean =>
  */
 export const watchTouchSelection = (
   ctx: ContentScriptContext,
-  { isEnabled, isOnPopover, selected, show }: SelectOptions,
+  { isEnabled, isOnPopover, selected, textScale, show }: SelectOptions,
 ) => {
   let touching = false
   let timer: number | undefined
@@ -51,7 +53,9 @@ export const watchTouchSelection = (
     }
   })
 
-  const offer = () => {
+  const offer = async () => {
+    // First, so what follows is about the selection as it is when the button shows.
+    const scale = await textScale()
     const now = selected()
     offered = undefined
     if (
@@ -66,7 +70,7 @@ export const watchTouchSelection = (
     }
     const { top, bottom, left, right } = now.anchor
     offered = { selected: now, anchor: { top: top - TOOLBAR_PX, bottom: bottom + HANDLES_PX, left, right } }
-    button.show(offered.anchor)
+    button.show(offered.anchor, scale)
   }
 
   ctx.addEventListener(
@@ -80,6 +84,6 @@ export const watchTouchSelection = (
   ctx.addEventListener(document, "selectionchange", () => {
     button.hide()
     clearTimeout(timer)
-    timer = ctx.setTimeout(offer, SETTLE_MS)
+    timer = ctx.setTimeout(() => void offer(), SETTLE_MS)
   })
 }

@@ -31,6 +31,7 @@ To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, F
 - **Grammar labels explained.** Hover or tab to a label like _pf_ to see what it stands for, when the server explains its labels.
 - **Sources.** The settings credit the material a server's answers are built from, and the popover links each entry and recording to its page.
 - **Light and dark themes**, following the system or set by hand.
+- **Larger text** in the popover, up to 150%, from **Appearance** in the settings.
 
 ## Privacy
 

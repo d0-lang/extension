@@ -23,8 +23,15 @@
     shownIpa,
     shownLabels,
     markStyle,
+    textScale,
     class: className,
-  }: { shownIpa: Shown; shownLabels: Shown; markStyle: MarkStyle; class?: ClassValue } = $props()
+  }: {
+    shownIpa: Shown
+    shownLabels: Shown
+    markStyle: MarkStyle
+    textScale: number
+    class?: ClassValue
+  } = $props()
 
   /** `sources` shows those links instead of the word's entries. `from` is the side it slides in from. */
   type View = { word: string; sources?: Array<SourceLink>; from?: Side }
@@ -131,6 +138,7 @@
   <!-- As `.dict-popover` sets it up on a page, with the system font a page's popover uses. -->
   <div
     class="dict-popover bg-popover text-popover-foreground flex w-full flex-col rounded-lg border text-sm shadow-lg [--radius:7px] [font-family:ui-sans-serif,system-ui,sans-serif]"
+    style:--popover-scale={textScale}
     role="dialog"
     aria-label="Popover preview"
   >
