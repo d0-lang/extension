@@ -226,6 +226,22 @@ describe("the keys", () => {
     expect(video.currentTime).toBe(2.95)
   })
 
+  it("pick by the times the words have, also in the line before", async () => {
+    const words = [
+      { letters: 0, startMs: 1000 },
+      { letters: 3, startMs: 1600 },
+      { letters: 6, startMs: 1950 },
+    ]
+    const cues = [
+      { startMs: 1000, endMs: 2000, text: "one two three", words },
+      { startMs: 2000, endMs: 3000, text: "four five" },
+    ]
+    const video = await showOver(2100, { track: { lang: "en", cues, fast: false } })
+    video.paused = false
+    press("KeyW")
+    expect(picked()).toBe("two")
+  })
+
   it("go back a step at a time, and play a video on only when the word paused it", async () => {
     const video = await showOver(2950)
     video.paused = false

@@ -106,6 +106,21 @@ export const pressedOn = (pad: Pad, held?: ReadonlySet<PadButton>): Set<PadButto
   return pressed
 }
 
+/** Whether a button is down on `pad` that has no name here, like Select. */
+export const pressesOther = (pad: Pad): boolean => {
+  const names = pad.mapping === "standard" ? { ...STANDARD, 6: "lt", 7: "rt" } : LINUX
+  return isReadable(pad) && pad.buttons.some(({ pressed }, index) => pressed && !Object.hasOwn(names, index))
+}
+
+/** Reads what is pressed on each pad, from one frame to the next. What one pad holds says nothing about another's. */
+export const createPressReader = (): ((pads: ReadonlyArray<Pad>) => Set<PadButton>) => {
+  let held: Array<Set<PadButton>> = []
+  return (pads) => {
+    held = pads.map((pad, index) => pressedOn(pad, held[index]))
+    return new Set(held.flatMap((pressed) => [...pressed]))
+  }
+}
+
 /** A stick at rest is rarely at exactly 0. */
 const STICK_REST = 0.2
 
@@ -146,12 +161,13 @@ export const followPads = (
   { press, scroll }: PadListener,
   read: () => ReadonlyArray<Pad> = readPads,
 ): ((now: number) => void) => {
+  const readPressed = createPressReader()
   let before = new Set<PadButton>()
   let repeatAt = Infinity
   let last = 0
   return (now) => {
     const pads = read()
-    const pressed = new Set(pads.flatMap((pad) => [...pressedOn(pad, before)]))
+    const pressed = readPressed(pads)
     const elapsed = Math.min(now - last, MAX_FRAME_MS)
     last = now
     const fresh = [...pressed].filter((button) => !before.has(button))

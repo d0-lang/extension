@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isReadable, followPads, pressedOn, stickOn } from "./gamepad"
+import { isReadable, followPads, pressedOn, pressesOther, stickOn } from "./gamepad"
 
 const pad = (mapping: string, buttons: number, pressed: Array<number> = [], axes: Array<number> = []) => ({
   mapping: mapping as GamepadMappingType,
@@ -63,6 +63,15 @@ it("takes a stick near its rest as at rest", () => {
   expect(stickOn(pad("", 11, [], linuxAxes(0.5)))).toBe(0.5)
 })
 
+describe("pressesOther", () => {
+  it("finds a button without a name, also while another is held", () => {
+    expect(pressesOther(pad("standard", 17, [0, 8]))).toBe(true)
+    expect(pressesOther(pad("standard", 17, [0, 7]))).toBe(false)
+    expect(pressesOther(pad("", 11, [6], linuxAxes()))).toBe(true)
+    expect(pressesOther(pad("", 17, [8]))).toBe(false)
+  })
+})
+
 describe("followPads", () => {
   let focused = true
   vi.stubGlobal("document", { hasFocus: () => focused })
@@ -111,5 +120,18 @@ describe("followPads", () => {
     expect(at(0, 0)).toBe(0)
     focused = true
     expect(at(16, 0)).toBe(0)
+  })
+
+  it("keeps one pad's held trigger from another's that rests halfway", () => {
+    const press = vi.fn()
+    // An axis says 0 until it first moves, which reads as half a pull.
+    const resting = pad("", 11, [], [0, 0, 0, 0, 0, 0, 0, 0])
+    let pulled: Array<number> = []
+    const frame = followPads({ press, scroll: () => {} }, () => [resting, pad("standard", 17, pulled)])
+    for (const [now, buttons] of [[7], [], [7]].entries()) {
+      pulled = buttons
+      frame(now * 16)
+    }
+    expect(press.mock.calls).toEqual([["rt"], ["rt"]])
   })
 })

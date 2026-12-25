@@ -44,15 +44,15 @@ type SteerOptions = {
   leavePaused: () => void
 }
 
+const isShown = (word: HTMLElement): boolean => word.getClientRects().length > 0
+
 /** The words that show, in reading order, with the line before's first. */
 const wordsIn = (overlay: Overlay): Array<HTMLElement> =>
-  [...overlay.element.querySelectorAll<HTMLElement>("[data-word]")].filter(
-    (word) => word.getClientRects().length > 0,
-  )
+  [...overlay.element.querySelectorAll<HTMLElement>("[data-word]")].filter(isShown)
 
 /**
- * The word being said, as well as it can be told. While the video plays that is the one a moment ago, which can be the
- * line before's last. On a paused video nothing was said since.
+ * The word being said, as well as it can be told. While the video plays that is the one a moment ago, which can be in
+ * the line before. On a paused video nothing was said since.
  */
 const spokenWord = ({ frame, overlay }: { frame: Frame; overlay: Overlay }): HTMLElement | undefined => {
   const { video, track, shiftMs = 0 } = frame
@@ -63,18 +63,23 @@ const spokenWord = ({ frame, overlay }: { frame: Frame; overlay: Overlay }): HTM
   if (showing === undefined || cue === undefined) {
     return undefined
   }
-  const before = wordsIn(overlay).findLast((word) => word.closest("[data-previous]") !== null)
-  if (before !== undefined && lastStarted(track.cues, heardMs) < showing) {
-    return before
-  }
+  const isBefore =
+    overlay.element.querySelector("[data-previous]") !== null && lastStarted(track.cues, heardMs) < showing
+  const heard = isBefore ? (track.cues[showing - 1] ?? cue) : cue
   const parts = [
-    ...overlay.element.querySelectorAll<HTMLElement>("[data-cue]:not([data-previous]) [data-line] > *"),
+    ...overlay.element.querySelectorAll<HTMLElement>(
+      `[data-cue]${isBefore ? "[data-previous]" : ":not([data-previous])"} [data-line] > *`,
+    ),
   ].map((element) => ({
     element,
     text: element.textContent,
     word: element.dataset.word !== undefined,
   }))
-  return wordAfter(parts, lettersSaid(cue, heardMs))?.element
+  const said = wordAfter(parts, lettersSaid(heard, heardMs))?.element
+  // Of the line before only the last row shows, and a word above it is nearest to that row's first.
+  return said === undefined || isShown(said)
+    ? said
+    : parts.find(({ element, word }) => word && isShown(element))?.element
 }
 
 /** What a key belongs to while it has the focus, like Enter to a button. */

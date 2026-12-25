@@ -1,4 +1,11 @@
-import { isReadable, pressedOn, readPads, stickOn, type PadButton } from "$lib/subtitles/gamepad"
+import {
+  createPressReader,
+  isReadable,
+  pressesOther,
+  readPads,
+  stickOn,
+  type PadButton,
+} from "$lib/subtitles/gamepad"
 import { padName } from "./name"
 
 type Shown = {
@@ -19,14 +26,12 @@ export class LivePads {
   /** The button pressed last, which stays once it is let go. `other` is one that does nothing. */
   last = $state.raw<PadButton | "other">()
 
+  private readPressed = createPressReader()
+
   private read = () => {
     const pads = readPads()
-    const held = new Set(this.shown.pressed)
-    const pressed = [...new Set(pads.flatMap((pad) => [...pressedOn(pad, held)]))]
-    const other = pads.some(
-      (pad) =>
-        isReadable(pad) && pad.buttons.some(({ pressed }) => pressed) && pressedOn(pad, held).size === 0,
-    )
+    const pressed = [...this.readPressed(pads)]
+    const other = pads.some(pressesOther)
     const now: Shown = {
       pads: pads.map((pad) => ({ name: padName(pad.id), readable: isReadable(pad) })),
       pressed,
