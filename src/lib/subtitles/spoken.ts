@@ -4,14 +4,28 @@ import type { Cue } from "./cues"
 /** `text`'s length without its spaces, which stays the same however its lines are joined. */
 export const lettersIn = (text: string): number => text.replace(/\s/gu, "").length
 
+/** About how long a letter takes to say, so a pause after words timed as one is not spread over them. */
+const LETTER_MS = 80
+
 /**
- * How many letters of `cue` were said before the word at `ms`. Without times for its words, they are spread evenly
- * over the time it shows.
+ * How many letters of `cue` were said by `ms`. Without times for its words, they are spread evenly over the time it
+ * shows. YouTube times some words as one, like `мене є`, which are spread over their own time.
  */
-export const lettersSaid = ({ text, startMs, endMs, words }: Cue, ms: number): number =>
-  words === undefined
-    ? lettersIn(text) * Math.min(1, Math.max(0, (ms - startMs) / (endMs - startMs)))
-    : (words.findLast((word) => word.startMs <= ms)?.letters ?? 0)
+export const lettersSaid = ({ text, startMs, endMs, words }: Cue, ms: number): number => {
+  if (words === undefined) {
+    return lettersIn(text) * Math.min(1, Math.max(0, (ms - startMs) / (endMs - startMs)))
+  }
+  const index = words.findLastIndex((word) => word.startMs <= ms)
+  const word = words[index]
+  if (word === undefined) {
+    return 0
+  }
+  const next = words[index + 1]
+  const letters = (next?.letters ?? lettersIn(text)) - word.letters
+  const spanMs = Math.min((next?.startMs ?? endMs) - word.startMs, letters * LETTER_MS)
+  // Short of the next word, which has a time of its own.
+  return word.letters + Math.min(letters - 1, (letters * (ms - word.startMs)) / spanMs)
+}
 
 /** The one of `parts`, a cue's words and what is between them, that comes after `letters` letters. */
 export const wordAfter = <Part extends { text: string; word: boolean }>(

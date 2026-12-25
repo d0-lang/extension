@@ -15,7 +15,18 @@ describe("lettersSaid", () => {
       { letters: 3, startMs: 1800 },
       { letters: 6, startMs: 1900 },
     ]
-    expect([500, 1700, 1850, 9000].map((ms) => lettersSaid({ ...cue, words }, ms))).toEqual([0, 0, 3, 6])
+    expect([500, 1000, 1800, 1900].map((ms) => lettersSaid({ ...cue, words }, ms))).toEqual([0, 0, 3, 6])
+    // Never into a word whose time has not come.
+    expect([1790, 1899, 9000].map((ms) => lettersSaid({ ...cue, words }, ms))).toEqual([2, 5, 9])
+  })
+
+  it("spreads words timed as one over their time, but not over a pause after them", () => {
+    const words = [
+      { letters: 0, startMs: 1000 },
+      { letters: 5, startMs: 1200 },
+    ]
+    const timed: Cue = { startMs: 1000, endMs: 4000, text: "мене є Це я", words }
+    expect([1100, 1180, 1200, 1360, 3000].map((ms) => lettersSaid(timed, ms))).toEqual([2.5, 4, 5, 7, 7])
   })
 })
 

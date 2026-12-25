@@ -239,24 +239,13 @@ const groupAsr = (words: ReadonlyArray<Word>): Array<Array<Word>> => {
   return cue.length === 0 ? groups : [...groups, cue]
 }
 
-/** About how long a letter takes to say, so a pause after words timed as one is not spread over them. */
-const LETTER_MS = 80
-
-/**
- * When each word is said, after how many letters of the cue. YouTube times some words as one, like `мене є`, whose
- * times are guessed from the letters before them.
- */
-const wordTimes = (words: ReadonlyArray<Word>, endMs: number): NonNullable<Cue["words"]> => {
+/** When each word is said, after how many letters of the cue. */
+const wordTimes = (words: ReadonlyArray<Word>): NonNullable<Cue["words"]> => {
   let letters = 0
-  return words.flatMap(({ shown, startMs }, index) => {
-    const from = letters
-    const spoken = lettersIn(shown)
-    const spanMs = Math.min((words[index + 1]?.startMs ?? endMs) - startMs, spoken * LETTER_MS)
-    return wordsOf(shown).map((word) => {
-      const before = letters
-      letters += lettersIn(word)
-      return { letters: before, startMs: startMs + ((before - from) / spoken) * spanMs }
-    })
+  return words.map(({ shown, startMs }) => {
+    const before = letters
+    letters += lettersIn(shown)
+    return { letters: before, startMs }
   })
 }
 
@@ -265,12 +254,11 @@ const asrCues = (json3: Json3): Array<Cue> => {
   return groups.map((words, index) => {
     const lastStart = words.at(-1)!.startMs
     const next = groups[index + 1]?.[0]?.startMs ?? Infinity
-    const endMs = Math.min(next, lastStart + TAIL_MS)
     return {
       startMs: words[0]!.startMs,
-      endMs,
+      endMs: Math.min(next, lastStart + TAIL_MS),
       text: linesOf(words).map(joined).join("\n"),
-      words: wordTimes(words, endMs),
+      words: wordTimes(words),
     }
   })
 }

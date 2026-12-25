@@ -214,21 +214,6 @@ it("keeps when each auto caption word is said, by the letters before it", () => 
   ])
 })
 
-it("guesses a time for each word YouTube times as one, before the next word or a pause", () => {
-  const json3 = asr([
-    ["мене є", 0],
-    [" Це", 240],
-    [" я тут", 1000],
-  ])
-  expect(cuesOf(json3, true)[0]!.words).toEqual([
-    { letters: 0, startMs: 0 },
-    { letters: 4, startMs: 192 },
-    { letters: 5, startMs: 240 },
-    { letters: 7, startMs: 1000 },
-    { letters: 8, startMs: 1080 },
-  ])
-})
-
 describe("cuesOf for auto captions without word timings", () => {
   it("cuts YouTube's cues into short ones, timing each word by where it sits", () => {
     const json3 = creator([
