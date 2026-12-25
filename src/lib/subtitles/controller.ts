@@ -21,8 +21,8 @@ import { createSteering } from "./steer"
 export type SubtitlesOptions = {
   /** Word lookup as a whole. Without it the subtitles are the site's own. */
   isEnabled: () => boolean
-  /** `lang` is the track's language. */
-  lookUp: (hit: WordHit, lang: string) => void
+  /** `lang` is the track's language, and `byPad` whether a gamepad asked for it. */
+  lookUp: (hit: WordHit, lang: string, byPad: boolean) => void
   /** Whether the open popover is the lookup of `hit`. */
   isShown: (hit: WordHit) => boolean
   /** Whether a popover is open, on a subtitle word or not. */
@@ -154,7 +154,7 @@ export const showSubtitles = (
     pausedVideo = undefined
   }
 
-  const onWord = (hit: WordHit) => {
+  const onWord = (hit: WordHit, byPad = false) => {
     if (frame === undefined || overlay === undefined) {
       return
     }
@@ -163,7 +163,7 @@ export const showSubtitles = (
       close()
       return
     }
-    lookUp(hit, frame.track.lang)
+    lookUp(hit, frame.track.lang, byPad)
     // After the lookup, since opening it can close the one before, which plays the video again and lets the
     // subtitles move.
     lookingUp = true

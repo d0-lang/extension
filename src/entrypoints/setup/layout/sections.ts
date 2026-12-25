@@ -9,6 +9,7 @@ export const sections = [
   { id: "appearance", label: "Appearance", group: "Display" },
   { id: "subtitles", label: "Subtitles", group: "Display" },
   { id: "hotkeys", label: "Hotkeys", group: "Display" },
+  { id: "gamepad", label: "Gamepad", group: "Display" },
   { id: "anki", label: "Anki", group: "Flashcards" },
 ] as const
 

@@ -58,6 +58,9 @@ export type PopoverControls = {
   keep: () => void
   /** `amount` is from -1, up at full speed, to 1. */
   scroll: (amount: number, elapsedMs: number) => void
+  /** To the part on the right with 1, as shown, or on the left. */
+  stepSegment: (step: 1 | -1) => void
+  stepLanguage: (step: 1 | -1) => void
 }
 
 let controls: PopoverControls | undefined
@@ -228,6 +231,8 @@ export const listenForKeys = ({
   const own: PopoverControls = {
     play: playShown,
     keep: () => void keepShown(true),
+    stepSegment: (step) => void stepSegment(step),
+    stepLanguage: (step) => void stepLanguage?.(step),
     scroll: (amount, elapsedMs) => {
       const target = scroller()
       if (target !== undefined) {

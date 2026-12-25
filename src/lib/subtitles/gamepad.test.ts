@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { followPads, pressedOn, stickOn } from "./gamepad"
+import { isReadable, followPads, pressedOn, pressesOther, stickOn } from "./gamepad"
 
 const pad = (mapping: string, buttons: number, pressed: Array<number> = [], axes: Array<number> = []) => ({
+  index: 0,
   mapping: mapping as GamepadMappingType,
-  buttons: Array.from({ length: buttons }, (_, index) => ({ pressed: pressed.includes(index) })),
+  buttons: Array.from({ length: buttons }, (_, index) => ({
+    pressed: pressed.includes(index),
+    value: pressed.includes(index) ? 1 : 0,
+  })),
   axes,
 })
 /** The 8 axes of a pad in the Linux driver's order, with the right stick and the D-pad. */
@@ -18,7 +22,38 @@ describe("pressedOn", () => {
     expect([...pressedOn(pad("", 11, [3, 7], linuxAxes(0, 1, -1)))]).toEqual(["y", "start", "right", "up"])
   })
 
+  it("reads the triggers, also as the Linux driver's axes", () => {
+    expect([...pressedOn(pad("standard", 17, [6, 7]))]).toEqual(["lt", "rt"])
+    expect([...pressedOn(pad("", 11, [], [0, 0, -1, 0, 0, 1, 0, 0]))]).toEqual(["rt"])
+    // An axis says 0 until it first moves.
+    expect(pressedOn(pad("", 11, [], [0, 0, 0, 0, 0, 0, 0, 0])).size).toBe(0)
+  })
+
+  it("takes a trigger wavering halfway as one press", () => {
+    const pulled = (value: number) => ({
+      ...pad("standard", 17),
+      buttons: Array.from({ length: 17 }, (_, index) => ({
+        pressed: index === 7,
+        value: index === 7 ? value : 0,
+      })),
+    })
+    expect(pressedOn(pulled(0.4)).has("rt")).toBe(false)
+    expect(pressedOn(pulled(0.4), new Set(["rt"])).has("rt")).toBe(true)
+    expect(pressedOn(pulled(0.2), new Set(["rt"])).has("rt")).toBe(false)
+  })
+
+  it("reads the left stick pushed sideways, once until it comes back", () => {
+    const stick = (x: number, y = 0) => pad("standard", 17, [], [x, y, 0, 0])
+    expect([...pressedOn(stick(-0.9))]).toEqual(["stickLeft"])
+    expect([...pressedOn(stick(0.9, 0.3))]).toEqual(["stickRight"])
+    expect(pressedOn(stick(0.6, 0.9)).size).toBe(0)
+    expect(pressedOn(stick(0.4)).size).toBe(0)
+    expect(pressedOn(stick(0.4), new Set(["stickRight"])).size).toBe(1)
+  })
+
   it("leaves a pad in an order it does not know", () => {
+    expect(isReadable(pad("", 13, []))).toBe(false)
+    expect(isReadable(pad("", 11, [], linuxAxes()))).toBe(true)
     expect(pressedOn(pad("", 13, [0, 1], [0, 0])).size).toBe(0)
   })
 })
@@ -27,6 +62,15 @@ it("takes a stick near its rest as at rest", () => {
   expect(stickOn(pad("standard", 17, [], [0, 0, 0, 0.1]))).toBe(0)
   expect(stickOn(pad("standard", 17, [], [0, 0, 0, -1]))).toBe(-1)
   expect(stickOn(pad("", 11, [], linuxAxes(0.5)))).toBe(0.5)
+})
+
+describe("pressesOther", () => {
+  it("finds a button without a name, also while another is held", () => {
+    expect(pressesOther(pad("standard", 17, [0, 8]))).toBe(true)
+    expect(pressesOther(pad("standard", 17, [0, 7]))).toBe(false)
+    expect(pressesOther(pad("", 11, [6], linuxAxes()))).toBe(true)
+    expect(pressesOther(pad("", 17, [8]))).toBe(false)
+  })
 })
 
 describe("followPads", () => {
@@ -77,5 +121,35 @@ describe("followPads", () => {
     expect(at(0, 0)).toBe(0)
     focused = true
     expect(at(16, 0)).toBe(0)
+  })
+
+  it("keeps one pad's held trigger from another's that rests halfway", () => {
+    const press = vi.fn()
+    // An axis says 0 until it first moves, which reads as half a pull.
+    const resting = pad("", 11, [], [0, 0, 0, 0, 0, 0, 0, 0])
+    let pulled: Array<number> = []
+    const frame = followPads({ press, scroll: () => {} }, () => [
+      { ...resting, index: 1 },
+      pad("standard", 17, pulled),
+    ])
+    for (const [now, buttons] of [[7], [], [7]].entries()) {
+      pulled = buttons
+      frame(now * 16)
+    }
+    expect(press.mock.calls).toEqual([["rt"], ["rt"]])
+  })
+
+  it("drops what a pad held when it disconnects", () => {
+    const press = vi.fn()
+    const pulling = pad("standard", 17, [7])
+    const other = (value: number) => ({ ...pad("", 11, [], [0, 0, 0, 0, 0, value, 0, 0]), index: 1 })
+    let pads = [pulling, other(0)]
+    const frame = followPads({ press, scroll: () => {} }, () => pads)
+    frame(0)
+    pads = [other(0)]
+    frame(16)
+    pads = [other(1)]
+    frame(32)
+    expect(press.mock.calls).toEqual([["rt"], ["rt"]])
   })
 })

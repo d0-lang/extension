@@ -4,6 +4,7 @@ import { openReport, sendShownLookup } from "$lib/messages"
 import {
   getAnkiEnabled,
   getMarkStyle,
+  getPadTextScale,
   getShownIpa,
   getShownLabels,
   getTextScale,
@@ -63,6 +64,8 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     context: Sentence | undefined,
     /** The language the text is known to be in, like a subtitle track's. */
     known?: string,
+    /** Whether a gamepad asked for it, likely from further away than a keyboard would. */
+    byPad = false,
   ) => {
     shownRange = range
     // Measured now, as the popover opens only once the settings are read, and subtitles can move by then.
@@ -70,7 +73,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     return popover.show(async () => {
       const [theme, textScale, shownIpa, shownLabels, markStyle, ankiEnabled] = await Promise.all([
         getTheme(),
-        getTextScale(),
+        byPad ? getPadTextScale() : getTextScale(),
         getShownIpa(),
         getShownLabels(),
         getMarkStyle(),
@@ -123,7 +126,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
 
   const subtitleOptions: SubtitlesOptions = {
     isEnabled,
-    lookUp: ({ word, anchor, element, range }: WordHit, lang: string) =>
+    lookUp: ({ word, anchor, element, range }: WordHit, lang: string, byPad: boolean) =>
       // A track may not say its language.
       void open(
         word,
@@ -132,6 +135,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
         range,
         sentenceAround(range, word, lang),
         lang.split("-")[0] || undefined,
+        byPad,
       ),
     isShown: ({ range }: WordHit) =>
       popover.isOpen() &&

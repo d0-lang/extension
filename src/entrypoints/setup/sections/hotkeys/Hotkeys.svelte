@@ -39,7 +39,7 @@
       hotkeys: [
         { action: "Go to the line before or after", keys: ["A", "D"] },
         { action: "Play the line again", keys: ["S"] },
-        { action: "Pick a word, then look it up", keys: ["W"] },
+        { action: "Pick the word being said, then look it up", keys: ["W"] },
         { action: "Move to the word before or after, with one picked", keys: ["A", "D"] },
         { action: "Go back to the word, then to the video", keys: ["Esc"] },
       ],
@@ -54,20 +54,6 @@
         { action: "Keep the word for Anki, when Anki is on", keys: ["Q"] },
         { action: "Report a problem with the word", keys: ["B"] },
         { action: "Close the popover", keys: ["Esc"] },
-      ],
-    },
-    {
-      name: "With a gamepad, on YouTube and in video files",
-      hotkeys: [
-        { action: "Pick a word and move between words", keys: ["◀", "▶"] },
-        { action: "Go to the line before or after", keys: ["▲", "▼"] },
-        { action: "Look up the word, or play and pause", keys: ["A"] },
-        { action: "Go back to the word, then to the video", keys: ["B"] },
-        { action: "Play and pause, from anywhere", keys: ["Start"] },
-        { action: "Play the pronunciation", keys: ["X"] },
-        { action: "Keep the word for Anki, when Anki is on", keys: ["Y"] },
-        { action: "Skip 5 seconds back or forward", keys: ["LB", "RB"] },
-        { action: "Scroll the popover", text: "Right stick" },
       ],
     },
   ]

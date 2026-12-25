@@ -1,6 +1,6 @@
 /**
  * Subtitle keys, by physical key so they stay under the same fingers on any layout. A and D move between lines, S plays
- * this one again and W picks a word in it. With a word picked, A and D move between words and W looks it up.
+ * this one again and W picks the word being said. With a word picked, A and D move between words and W looks it up.
  */
 import type { SteerAction } from "./steer"
 

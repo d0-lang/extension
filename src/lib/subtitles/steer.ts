@@ -6,15 +6,17 @@ import { isFromUser } from "../page/user-input"
 import { openControls } from "../popover/keyboard"
 import type { Frame } from "./controller"
 import { followPads, hasPads, type PadButton } from "./gamepad"
+import { indexShowing, lastStarted } from "./cues"
 import { jumpTime, rewindOf, type Jump } from "./jump"
 import { steerActionOf } from "./keys"
 import { hitOn, type Overlay } from "./overlay"
+import { lettersSaid, wordAfter } from "./spoken"
 
 export type SteerAction =
   | { kind: "line"; jump: Jump }
   /** Plays the line again. */
   | { kind: "again" }
-  /** Puts the cursor on the last word, the one just heard. */
+  /** Puts the cursor on the word being said. */
   | { kind: "pick" }
   | { kind: "word"; side: "left" | "right" }
   | { kind: "lookUp" }
@@ -24,10 +26,14 @@ export type SteerAction =
 /** How far the shoulder buttons skip. */
 const SKIP_SECONDS = 5
 
+/** How long after hearing a word a viewer presses for it. */
+const REACTION_MS = 300
+
 type SteerOptions = {
   /** What is on screen to steer, or `undefined` where the keys and the pad are not ours. */
   shown: () => { frame: Frame; overlay: Overlay } | undefined
-  lookUp: (hit: WordHit) => void
+  /** `byPad` is whether a gamepad asked for it. */
+  lookUp: (hit: WordHit, byPad: boolean) => void
   /** Whether a popover is open or about to be. */
   isOpen: () => boolean
   /** Closes the popover, if any, and plays the video again if it was paused for a word that is no longer picked. */
@@ -38,11 +44,43 @@ type SteerOptions = {
   leavePaused: () => void
 }
 
+const isShown = (word: HTMLElement): boolean => word.getClientRects().length > 0
+
 /** The words that show, in reading order, with the line before's first. */
 const wordsIn = (overlay: Overlay): Array<HTMLElement> =>
-  [...overlay.element.querySelectorAll<HTMLElement>("[data-word]")].filter(
-    (word) => word.getClientRects().length > 0,
-  )
+  [...overlay.element.querySelectorAll<HTMLElement>("[data-word]")].filter(isShown)
+
+/**
+ * The word being said, as well as it can be told. While the video plays that is the one a moment ago, which can be in
+ * the line before. On a paused video nothing was said since.
+ */
+const spokenWord = ({ frame, overlay }: { frame: Frame; overlay: Overlay }): HTMLElement | undefined => {
+  const { video, track, shiftMs = 0 } = frame
+  const ms = video.currentTime * 1000 - shiftMs
+  const heardMs = video.paused ? ms : ms - REACTION_MS * video.playbackRate
+  const showing = indexShowing(track.cues, ms)
+  const cue = showing === undefined ? undefined : track.cues[showing]
+  if (showing === undefined || cue === undefined) {
+    return undefined
+  }
+  const isBefore =
+    overlay.element.querySelector("[data-previous]") !== null && lastStarted(track.cues, heardMs) < showing
+  const heard = isBefore ? (track.cues[showing - 1] ?? cue) : cue
+  const parts = [
+    ...overlay.element.querySelectorAll<HTMLElement>(
+      `[data-cue]${isBefore ? "[data-previous]" : ":not([data-previous])"} [data-line] > *`,
+    ),
+  ].map((element) => ({
+    element,
+    text: element.textContent,
+    word: element.dataset.word !== undefined,
+  }))
+  const said = wordAfter(parts, lettersSaid(heard, heardMs))?.element
+  // Of the line before only the last row shows, and a word above it is nearest to that row's first.
+  return said === undefined || isShown(said)
+    ? said
+    : parts.find(({ element, word }) => word && isShown(element))?.element
+}
 
 /** What a key belongs to while it has the focus, like Enter to a button. */
 const CONTROL = "button, a[href], select, summary, [role=button]"
@@ -104,16 +142,11 @@ export const createSteering = (
     if (now === undefined) {
       return false
     }
-    const words = wordsIn(now.overlay)
-    const from = cursor ?? words.at(-1)
-    if (from === undefined) {
-      return false
-    }
-    const forward = (side === "right") !== isRightToLeft(from)
     if (cursor === undefined) {
-      const first = words.find((word) => word.closest("[data-previous]") === null)
-      return pointAt(forward ? first : words.at(-1))
+      return pointAt(spokenWord(now))
     }
+    const words = wordsIn(now.overlay)
+    const forward = (side === "right") !== isRightToLeft(cursor)
     // At either end the cursor stays, and so does the key.
     return pointAt(words[words.indexOf(cursor) + (forward ? 1 : -1)] ?? cursor)
   }
@@ -152,7 +185,7 @@ export const createSteering = (
   }
 
   /** False when there is nothing to do, so a key reaches the page. */
-  const act = (action: SteerAction): boolean => {
+  const act = (action: SteerAction, byPad = false): boolean => {
     switch (action.kind) {
       case "line":
         return jumpTo(action.jump)
@@ -168,14 +201,14 @@ export const createSteering = (
       }
       case "pick": {
         const now = shown()
-        return now !== undefined && pointAt(wordsIn(now.overlay).at(-1))
+        return now !== undefined && pointAt(spokenWord(now))
       }
       case "word":
         return stepWord(action.side)
       case "lookUp": {
         const hit = shown() === undefined || cursor === undefined || isOpen() ? undefined : hitOn(cursor)
         if (hit !== undefined) {
-          lookUp(hit)
+          lookUp(hit, byPad)
         }
         return hit !== undefined
       }
@@ -211,7 +244,7 @@ export const createSteering = (
         jumpTo(1)
         break
       case "a":
-        if (!isOpen() && !act({ kind: "lookUp" })) {
+        if (!isOpen() && !act({ kind: "lookUp" }, true)) {
           togglePlay(video)
         }
         break
@@ -222,15 +255,26 @@ export const createSteering = (
         togglePlay(video)
         break
       case "lb":
-        seek(video, video.currentTime - SKIP_SECONDS)
+      case "rb": {
+        const step = button === "rb" ? 1 : -1
+        // Never skips from an open popover, where a word without parts would lose its place.
+        if (isOpen()) {
+          openControls()?.stepSegment(step)
+        } else {
+          seek(video, video.currentTime + step * SKIP_SECONDS)
+        }
         break
-      case "rb":
-        seek(video, video.currentTime + SKIP_SECONDS)
+      }
+      case "stickLeft":
+      case "stickRight":
+        openControls()?.stepLanguage(button === "stickRight" ? 1 : -1)
         break
       case "x":
+      case "lt":
         openControls()?.play()
         break
       case "y":
+      case "rt":
         openControls()?.keep()
         break
     }

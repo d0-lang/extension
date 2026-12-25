@@ -1,6 +1,7 @@
 /** Cuts a caption track into cues of up to two lines, which show and go together. */
 import type { Cue } from "$lib/subtitles/cues"
 import { joinLines, WIDE } from "$lib/subtitles/lines"
+import { lettersIn } from "$lib/subtitles/spoken"
 import { SOUND, SOUND_ONLY, tidy } from "./clean"
 import { creatorCues } from "./creator"
 import type { Json3 } from "./json3"
@@ -238,6 +239,16 @@ const groupAsr = (words: ReadonlyArray<Word>): Array<Array<Word>> => {
   return cue.length === 0 ? groups : [...groups, cue]
 }
 
+/** When each word is said, after how many letters of the cue. */
+const wordTimes = (words: ReadonlyArray<Word>): NonNullable<Cue["words"]> => {
+  let letters = 0
+  return words.map(({ shown, startMs }) => {
+    const before = letters
+    letters += lettersIn(shown)
+    return { letters: before, startMs }
+  })
+}
+
 const asrCues = (json3: Json3): Array<Cue> => {
   const groups = groupAsr(asrWords(json3)).filter((words) => joined(words) !== "")
   return groups.map((words, index) => {
@@ -247,6 +258,7 @@ const asrCues = (json3: Json3): Array<Cue> => {
       startMs: words[0]!.startMs,
       endMs: Math.min(next, lastStart + TAIL_MS),
       text: linesOf(words).map(joined).join("\n"),
+      words: wordTimes(words),
     }
   })
 }

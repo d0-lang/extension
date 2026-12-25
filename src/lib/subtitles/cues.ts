@@ -1,8 +1,16 @@
 /** Cues of a subtitle track, and what of them shows at a time. */
 import type { Place, Ruby, Shown, StyleRun, Styled } from "$lib/subtitles/rows"
 
-/** `text` has its lines apart with `\n`. Styles and a place come only with tracks that set them, like a creator's on YouTube. */
-export type Cue = Styled & { startMs: number; endMs: number; place?: Place | undefined }
+/**
+ * `text` has its lines apart with `\n`. Styles and a place come only with tracks that set them, like a creator's on
+ * YouTube. `words` is when each word is said, after how many letters of the text, where the track times its words.
+ */
+export type Cue = Styled & {
+  startMs: number
+  endMs: number
+  place?: Place | undefined
+  words?: ReadonlyArray<{ letters: number; startMs: number }> | undefined
+}
 
 const indexAt = (cues: ReadonlyArray<Cue>, ms: number): number | undefined => {
   let low = 0
