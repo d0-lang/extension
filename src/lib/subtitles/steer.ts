@@ -269,6 +269,10 @@ export const createSteering = (
       case "stickRight":
         openControls()?.stepLanguage(button === "stickRight" ? 1 : -1)
         break
+      case "rightStickLeft":
+      case "rightStickRight":
+        openControls()?.stepTag(button === "rightStickRight" ? 1 : -1)
+        break
       case "x":
       case "lt":
         openControls()?.play()

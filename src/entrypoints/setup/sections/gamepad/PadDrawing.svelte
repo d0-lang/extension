@@ -67,7 +67,7 @@
   <circle cx="200" cy="82" r="11" class="well" />
   <rect x="168" y="102" width="15" height="9" rx="4.5" class="well" />
   {@render stickAt(112, 106, isOn("stickLeft") ? -1 : isOn("stickRight") ? 1 : 0, 0)}
-  {@render stickAt(247, 160, 0, stick)}
+  {@render stickAt(247, 160, isOn("rightStickLeft") ? -1 : isOn("rightStickRight") ? 1 : 0, stick)}
   <circle cx="153" cy="160" r="27" class="well" />
   <g transform="translate(153 160)">
     <path d={CROSS} class="key" />

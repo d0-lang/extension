@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, it, vi } from "vitest"
 import type { LookupReply } from "$lib/messages"
+import { openControls } from "./keyboard"
 import Popover from "./Popover.svelte"
 
 const mounted: Array<() => void> = []
@@ -33,10 +34,15 @@ const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl", byPad = fals
     lang: "xx_en",
     server: undefined,
     sources: [],
-    labels: {},
+    labels: { m: { name: "masculine" }, f: { name: "feminine" } },
     entries: segments.map((_, index) => {
       const part = segments.find(({ entries }) => entries[0] === index)
-      return { lemma: part?.text ?? "", pos: "X", senses: [{ glosses: ["a meaning"] }] }
+      return {
+        lemma: part?.text ?? "",
+        pos: "X",
+        labels: ["m", "old", "f"],
+        senses: [{ glosses: ["a meaning"] }],
+      }
     }),
     segments,
   }
@@ -118,4 +124,23 @@ it.each([
 ])("names what steps between the parts, opened by a gamepad: %s", async (byPad, names) => {
   const { popover } = await open("l'homme", "ltr", byPad)
   expect([...popover.querySelectorAll("[data-slot=kbd]")].map((key) => key.textContent.trim())).toEqual(names)
+})
+
+it("goes through the tags that have an explanation, and past the last one closes it", async () => {
+  const { popover } = await open("l'homme", "ltr", true)
+  const explained = () =>
+    [...popover.querySelectorAll("[role=tooltip]:not(.invisible)")].map((tip) => tip.textContent.trim())
+  for (const [step, names] of [
+    [1, ["masculine"]],
+    [1, ["feminine"]],
+    [-1, ["masculine"]],
+    [1, ["feminine"]],
+    [1, []],
+  ] as const) {
+    openControls()!.stepTag(step)
+    await vi.waitFor(() => {
+      flushSync()
+      expect(explained()).toEqual(names)
+    })
+  }
 })

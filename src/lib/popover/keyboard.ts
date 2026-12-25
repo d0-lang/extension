@@ -61,6 +61,8 @@ export type PopoverControls = {
   /** To the part on the right with 1, as shown, or on the left. */
   stepSegment: (step: 1 | -1) => void
   stepLanguage: (step: 1 | -1) => void
+  /** Opens the explanation of the next tag that has one, or of the one before. Past either end it closes. */
+  stepTag: (step: 1 | -1) => void
 }
 
 let controls: PopoverControls | undefined
@@ -163,6 +165,31 @@ export const listenForKeys = ({
     return button !== undefined
   }
 
+  const stepTag = (step: 1 | -1) => {
+    const target = scroller()
+    if (target === undefined) {
+      return
+    }
+    // The ones that explain themselves are buttons, which open while they have the focus.
+    const tags = [...target.querySelectorAll<HTMLElement>("button[data-label]")]
+    const from = tags.findIndex((tag) => tag.matches(":focus"))
+    const { top, bottom } = target.getBoundingClientRect()
+    const next =
+      from === -1
+        ? (tags.find((tag) => {
+            const box = tag.getBoundingClientRect()
+            return box.top >= top && box.bottom <= bottom
+          }) ?? tags[0])
+        : tags[from + step]
+    if (next === undefined) {
+      tags[from]?.blur()
+      return
+    }
+    next.scrollIntoView({ block: "nearest" })
+    // Once the scroll was told of, as it closes an open explanation.
+    requestAnimationFrame(() => next.focus({ preventScroll: true }))
+  }
+
   const handleKey = (event: KeyboardEvent): boolean => {
     const segmentStep = segmentSteps[event.code]
     if (segmentStep !== undefined) {
@@ -233,6 +260,7 @@ export const listenForKeys = ({
     keep: () => void keepShown(true),
     stepSegment: (step) => void stepSegment(step),
     stepLanguage: (step) => void stepLanguage?.(step),
+    stepTag,
     scroll: (amount, elapsedMs) => {
       const target = scroller()
       if (target !== undefined) {

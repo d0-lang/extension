@@ -64,6 +64,21 @@ it("takes a stick near its rest as at rest", () => {
   expect(stickOn(pad("", 11, [], linuxAxes(0.5)))).toBe(0.5)
 })
 
+describe("the right stick", () => {
+  const stick = (x: number, y: number) => pad("standard", 17, [], [0, 0, x, y])
+
+  it("goes sideways or scrolls, never both", () => {
+    expect([...pressedOn(stick(0.9, 0.3))]).toEqual(["rightStickRight"])
+    expect(stickOn(stick(0.9, 0.3))).toBe(0)
+    expect(pressedOn(stick(0.6, -0.9)).size).toBe(0)
+    expect(stickOn(stick(0.6, -0.9))).toBe(-0.9)
+  })
+
+  it("is read in the Linux driver's order", () => {
+    expect([...pressedOn(pad("", 11, [], [0, 0, -1, -1, 0, -1, 0, 0]))]).toEqual(["rightStickLeft"])
+  })
+})
+
 describe("pressesOther", () => {
   it("finds a button without a name, also while another is held", () => {
     expect(pressesOther(pad("standard", 17, [0, 8]))).toBe(true)

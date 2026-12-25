@@ -89,6 +89,14 @@
             { button: "y", label: "Y" },
           ],
         },
+        {
+          action: "Read what the tags beside a word mean",
+          on: "Right stick",
+          buttons: [
+            { button: "rightStickLeft", label: "◀", does: "Read the tag before in the popover" },
+            { button: "rightStickRight", label: "▶", does: "Read the next tag in the popover" },
+          ],
+        },
         // The stick is not a button, so the list lights it by itself.
         { action: "Scroll", on: "Right stick", buttons: [] },
       ],
