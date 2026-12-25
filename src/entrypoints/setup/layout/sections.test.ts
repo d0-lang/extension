@@ -21,7 +21,7 @@ describe("sectionGroups", () => {
       ["Welcome", ["start"]],
       ["Dictionaries", ["servers"]],
       ["Sites", ["integrations", "sentences"]],
-      ["Display", ["appearance", "subtitles", "hotkeys"]],
+      ["Display", ["appearance", "subtitles", "hotkeys", "gamepad"]],
       ["Flashcards", ["anki"]],
     ])
   })

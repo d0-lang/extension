@@ -6,6 +6,7 @@
   import Sidebar from "./layout/Sidebar.svelte"
   import Anki from "./sections/anki/Anki.svelte"
   import Appearance from "./sections/appearance/Appearance.svelte"
+  import Gamepad from "./sections/gamepad/Gamepad.svelte"
   import Hotkeys from "./sections/hotkeys/Hotkeys.svelte"
   import Integrations from "./sections/integrations/Integrations.svelte"
   import Sentences from "./sections/sentences/Sentences.svelte"
@@ -74,6 +75,8 @@
             <Subtitles />
           {:else if open === "hotkeys"}
             <Hotkeys />
+          {:else if open === "gamepad"}
+            <Gamepad />
           {:else}
             <Anki />
           {/if}

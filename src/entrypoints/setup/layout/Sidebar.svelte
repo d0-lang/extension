@@ -3,6 +3,7 @@
   import BugIcon from "@lucide/svelte/icons/bug"
   import CaptionsIcon from "@lucide/svelte/icons/captions"
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right"
+  import Gamepad2Icon from "@lucide/svelte/icons/gamepad-2"
   import KeyboardIcon from "@lucide/svelte/icons/keyboard"
   import PaletteIcon from "@lucide/svelte/icons/palette"
   import PlugIcon from "@lucide/svelte/icons/plug"
@@ -40,6 +41,7 @@
     appearance: PaletteIcon,
     subtitles: CaptionsIcon,
     hotkeys: KeyboardIcon,
+    gamepad: Gamepad2Icon,
     anki: Deck,
   }
 

@@ -56,20 +56,6 @@
         { action: "Close the popover", keys: ["Esc"] },
       ],
     },
-    {
-      name: "With a gamepad, on YouTube and in video files",
-      hotkeys: [
-        { action: "Pick a word and move between words", keys: ["◀", "▶"] },
-        { action: "Go to the line before or after", keys: ["▲", "▼"] },
-        { action: "Look up the word, or play and pause", keys: ["A"] },
-        { action: "Go back to the word, then to the video", keys: ["B"] },
-        { action: "Play and pause, from anywhere", keys: ["Start"] },
-        { action: "Play the pronunciation", keys: ["X"] },
-        { action: "Keep the word for Anki, when Anki is on", keys: ["Y"] },
-        { action: "Skip 5 seconds back or forward", keys: ["LB", "RB"] },
-        { action: "Scroll the popover", text: "Right stick" },
-      ],
-    },
   ]
 </script>
 

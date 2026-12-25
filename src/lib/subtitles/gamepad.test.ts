@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { followPads, pressedOn, stickOn } from "./gamepad"
+import { isReadable, followPads, pressedOn, stickOn } from "./gamepad"
 
 const pad = (mapping: string, buttons: number, pressed: Array<number> = [], axes: Array<number> = []) => ({
   mapping: mapping as GamepadMappingType,
@@ -19,6 +19,8 @@ describe("pressedOn", () => {
   })
 
   it("leaves a pad in an order it does not know", () => {
+    expect(isReadable(pad("", 13, []))).toBe(false)
+    expect(isReadable(pad("", 11, [], linuxAxes()))).toBe(true)
     expect(pressedOn(pad("", 13, [0, 1], [0, 0])).size).toBe(0)
   })
 })

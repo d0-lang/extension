@@ -2,7 +2,9 @@
 
 export type PadButton = "a" | "b" | "x" | "y" | "lb" | "rb" | "start" | "up" | "down" | "left" | "right"
 
-type Pad = Pick<Gamepad, "mapping" | "axes"> & { buttons: ReadonlyArray<Pick<GamepadButton, "pressed">> }
+export type Pad = Pick<Gamepad, "mapping" | "axes"> & {
+  buttons: ReadonlyArray<Pick<GamepadButton, "pressed">>
+}
 
 const STANDARD: Record<number, PadButton> = {
   0: "a",
@@ -26,6 +28,9 @@ const LINUX_AXES = 8
 /** Whether `pad` is in the Linux driver's order. Any other pad without the standard mapping could mean anything. */
 const isLinuxOrder = (pad: Pad): boolean =>
   pad.mapping !== "standard" && pad.buttons.length === LINUX_BUTTONS && pad.axes.length === LINUX_AXES
+
+/** Whether the buttons of `pad` are known, so it can be used. */
+export const isReadable = (pad: Pad): boolean => pad.mapping === "standard" || isLinuxOrder(pad)
 
 /** The buttons pressed on `pad`. None on one whose order is not known. */
 export const pressedOn = (pad: Pad): Set<PadButton> => {
@@ -65,7 +70,8 @@ const REPEAT_EVERY_MS = 130
 /** A frame this late, like the first or one after the tab was hidden, would scroll by all the time since. */
 const MAX_FRAME_MS = 50
 
-const readPads = (): Array<Gamepad> => {
+/** The pads that showed themselves to the page, which one does with its first press. */
+export const readPads = (): Array<Gamepad> => {
   try {
     return navigator.getGamepads().filter((pad) => pad !== null)
   } catch {
