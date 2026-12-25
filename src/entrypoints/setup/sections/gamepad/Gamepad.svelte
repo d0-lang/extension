@@ -66,7 +66,7 @@
 <section class="flex max-w-2xl flex-col gap-5">
   <SectionTitle title="Gamepad" />
   <p class="text-muted-foreground text-sm">
-    Watch with subtitles and look words up from the couch, on YouTube and in video files.
+    Use a gamepad to look up words in subtitles, on YouTube and in video files.
   </p>
   <div class="flex flex-col items-center gap-3 rounded-lg border p-4">
     <div class="flex min-h-5 items-center gap-2 text-sm">
