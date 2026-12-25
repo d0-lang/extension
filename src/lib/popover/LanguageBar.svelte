@@ -4,23 +4,33 @@
   import { pairName } from "$lib/languages"
   import { WHEEL_LINE_PX } from "../page/hold"
   import { dip, glider } from "./motion"
+  import StickHint from "./StickHint.svelte"
 
   /** `shown` is the key of the route in use. `pick` gets the key of the one picked. */
   let {
     languages,
     shown,
     pick,
+    byPad = false,
   }: {
     languages: Array<BoundRoute>
     shown: string | undefined
     pick: (key: string) => void
+    /** Whether a gamepad opened the popover, so its left stick shows in place of the keys. */
+    byPad?: boolean
   } = $props()
 
   let previous = $state<HTMLElement | null>(null)
   let next = $state<HTMLElement | null>(null)
 
-  /** Sinks the keycap of a real Z or C. */
-  export const press = (step: 1 | -1) => dip(step === 1 ? next : previous)
+  let stickLeft = $state<StickHint>()
+  let stickRight = $state<StickHint>()
+
+  /** Sinks the keycap of a real Z or C, or moves the stick that stands in for it. */
+  export const press = (step: 1 | -1) => {
+    dip(step === 1 ? next : previous)
+    ;(step === 1 ? stickRight : stickLeft)?.push()
+  }
 
   const glide = glider()
 
@@ -166,7 +176,11 @@
 </script>
 
 <div class="mt-auto flex shrink-0 items-center gap-2 border-t p-2 select-none">
-  <Keycap bind:ref={previous} class="touch:hidden shrink-0" title="Previous language">Z</Keycap>
+  {#if byPad}
+    <StickHint bind:this={stickLeft} side={-1} title="Left stick: previous language" />
+  {:else}
+    <Keycap bind:ref={previous} class="touch:hidden shrink-0" title="Previous language">Z</Keycap>
+  {/if}
   <div
     bind:this={strip}
     {@attach wheelScrolls}
@@ -214,5 +228,9 @@
       </button>
     {/each}
   </div>
-  <Keycap bind:ref={next} class="touch:hidden shrink-0" title="Next language">C</Keycap>
+  {#if byPad}
+    <StickHint bind:this={stickRight} side={1} title="Left stick: next language" />
+  {:else}
+    <Keycap bind:ref={next} class="touch:hidden shrink-0" title="Next language">C</Keycap>
+  {/if}
 </div>

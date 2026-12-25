@@ -1,15 +1,42 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isReadable, followPads, pressedOn, pressesOther, stickOn } from "./gamepad"
+import { isReadable, followPads, pressedOn, pressesOther, stickOn, type Pad } from "./gamepad"
 
-const pad = (mapping: string, buttons: number, pressed: Array<number> = [], axes: Array<number> = []) => ({
-  index: 0,
-  mapping: mapping as GamepadMappingType,
-  buttons: Array.from({ length: buttons }, (_, index) => ({
-    pressed: pressed.includes(index),
-    value: pressed.includes(index) ? 1 : 0,
-  })),
-  axes,
-})
+/** A browser's pad has nothing of its own, only getters on its prototype, so a copy of one is empty. */
+class BrowserPad {
+  #pad: Pad
+  constructor(pad: Pad) {
+    this.#pad = pad
+  }
+  get index() {
+    return this.#pad.index
+  }
+  get mapping() {
+    return this.#pad.mapping
+  }
+  get buttons() {
+    return this.#pad.buttons
+  }
+  get axes() {
+    return this.#pad.axes
+  }
+}
+
+const pad = (
+  mapping: string,
+  buttons: number,
+  pressed: Array<number> = [],
+  axes: Array<number> = [],
+  index = 0,
+): Pad =>
+  new BrowserPad({
+    index,
+    mapping: mapping as GamepadMappingType,
+    buttons: Array.from({ length: buttons }, (_, button) => ({
+      pressed: pressed.includes(button),
+      value: pressed.includes(button) ? 1 : 0,
+    })),
+    axes,
+  })
 /** The 8 axes of a pad in the Linux driver's order, with the right stick and the D-pad. */
 const linuxAxes = (stick = 0, across = 0, down = 0) => [0, 0, -1, 0, stick, -1, across, down]
 
@@ -31,7 +58,9 @@ describe("pressedOn", () => {
 
   it("takes a trigger wavering halfway as one press", () => {
     const pulled = (value: number) => ({
-      ...pad("standard", 17),
+      index: 0,
+      mapping: "standard" as const,
+      axes: [],
       buttons: Array.from({ length: 17 }, (_, index) => ({
         pressed: index === 7,
         value: index === 7 ? value : 0,
@@ -62,6 +91,21 @@ it("takes a stick near its rest as at rest", () => {
   expect(stickOn(pad("standard", 17, [], [0, 0, 0, 0.1]))).toBe(0)
   expect(stickOn(pad("standard", 17, [], [0, 0, 0, -1]))).toBe(-1)
   expect(stickOn(pad("", 11, [], linuxAxes(0.5)))).toBe(0.5)
+})
+
+describe("the right stick", () => {
+  const stick = (x: number, y: number) => pad("standard", 17, [], [0, 0, x, y])
+
+  it("goes sideways or scrolls, never both", () => {
+    expect([...pressedOn(stick(0.9, 0.3))]).toEqual(["rightStickRight"])
+    expect(stickOn(stick(0.9, 0.3))).toBe(0)
+    expect(pressedOn(stick(0.6, -0.9)).size).toBe(0)
+    expect(stickOn(stick(0.6, -0.9))).toBe(-0.9)
+  })
+
+  it("is read in the Linux driver's order", () => {
+    expect([...pressedOn(pad("", 11, [], [0, 0, -1, -1, 0, -1, 0, 0]))]).toEqual(["rightStickLeft"])
+  })
 })
 
 describe("pressesOther", () => {
@@ -126,12 +170,9 @@ describe("followPads", () => {
   it("keeps one pad's held trigger from another's that rests halfway", () => {
     const press = vi.fn()
     // An axis says 0 until it first moves, which reads as half a pull.
-    const resting = pad("", 11, [], [0, 0, 0, 0, 0, 0, 0, 0])
+    const resting = pad("", 11, [], [0, 0, 0, 0, 0, 0, 0, 0], 1)
     let pulled: Array<number> = []
-    const frame = followPads({ press, scroll: () => {} }, () => [
-      { ...resting, index: 1 },
-      pad("standard", 17, pulled),
-    ])
+    const frame = followPads({ press, scroll: () => {} }, () => [resting, pad("standard", 17, pulled)])
     for (const [now, buttons] of [[7], [], [7]].entries()) {
       pulled = buttons
       frame(now * 16)
@@ -142,7 +183,7 @@ describe("followPads", () => {
   it("drops what a pad held when it disconnects", () => {
     const press = vi.fn()
     const pulling = pad("standard", 17, [7])
-    const other = (value: number) => ({ ...pad("", 11, [], [0, 0, 0, 0, 0, value, 0, 0]), index: 1 })
+    const other = (value: number) => pad("", 11, [], [0, 0, 0, 0, 0, value, 0, 0], 1)
     let pads = [pulling, other(0)]
     const frame = followPads({ press, scroll: () => {} }, () => pads)
     frame(0)

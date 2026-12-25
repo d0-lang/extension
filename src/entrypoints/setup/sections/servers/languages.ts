@@ -23,7 +23,7 @@ export const groupByTarget = (
     .map(([into, grouped]) => ({ into, pairs: grouped.sort((a, b) => byName(sourceName(a), sourceName(b))) }))
 }
 
-const andList = new Intl.ListFormat("en", { type: "conjunction" })
+export const andList = new Intl.ListFormat("en", { type: "conjunction" })
 
 /**
  * Pairs with each target named once, groups apart: "German and Russian → English; English → German".

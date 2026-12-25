@@ -84,6 +84,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
         anchor,
         dark: isDark(theme),
         textScale,
+        byPad,
         shownIpa,
         shownLabels,
         markStyle,

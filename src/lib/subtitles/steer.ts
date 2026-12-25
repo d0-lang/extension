@@ -249,7 +249,10 @@ export const createSteering = (
         }
         break
       case "b":
-        act({ kind: "back" })
+        // A tag's explanation goes first, and the popover it is in with the next press.
+        if (openControls()?.closeTag() !== true) {
+          act({ kind: "back" })
+        }
         break
       case "start":
         togglePlay(video)
@@ -268,6 +271,10 @@ export const createSteering = (
       case "stickLeft":
       case "stickRight":
         openControls()?.stepLanguage(button === "stickRight" ? 1 : -1)
+        break
+      case "rightStickLeft":
+      case "rightStickRight":
+        openControls()?.stepTag(button === "rightStickRight" ? 1 : -1)
         break
       case "x":
       case "lt":

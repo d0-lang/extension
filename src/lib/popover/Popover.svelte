@@ -39,6 +39,7 @@
     moved,
     dark,
     textScale,
+    byPad = false,
     shownIpa,
     shownLabels,
     markStyle,
@@ -61,6 +62,8 @@
     dark: boolean
     /** How much larger than usual it is drawn. */
     textScale: number
+    /** Whether a gamepad opened it, so it names the gamepad's buttons rather than keys. */
+    byPad?: boolean
     shownIpa: Shown
     shownLabels: Shown
     markStyle: MarkStyle
@@ -625,7 +628,7 @@
                 : (split.parts[shownTab]?.entries ?? [])}
             {@const links = sourceLinks(tabEntries, result.sources, result.lang)}
             {#if split !== undefined && shownTab !== undefined}
-              <SegmentTabs bind:this={segmentTabs} {split} tab={shownTab} pick={pickTab} />
+              <SegmentTabs bind:this={segmentTabs} {split} tab={shownTab} pick={pickTab} {byPad} />
             {/if}
             <div
               {@attach restoreScroll}
@@ -636,6 +639,7 @@
               class="relative flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
             >
               <EntryList
+                {byPad}
                 entries={tabEntries}
                 language={shownLanguage(result)}
                 server={result.server}
@@ -660,7 +664,7 @@
     </div>
     <!-- Outside the view, so it stays while another language loads and scrolls from where it was. -->
     {#if languages.length > 1 && view.sources === undefined}
-      <LanguageBar bind:this={languageBar} {languages} shown={footerLanguage} pick={switchLanguage} />
+      <LanguageBar bind:this={languageBar} {languages} shown={footerLanguage} pick={switchLanguage} {byPad} />
     {/if}
   {/if}
 </div>

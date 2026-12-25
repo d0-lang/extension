@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, it, vi } from "vitest"
 import type { LookupReply } from "$lib/messages"
+import { openControls } from "./keyboard"
 import Popover from "./Popover.svelte"
 
 const mounted: Array<() => void> = []
@@ -22,7 +23,7 @@ const REPLIES = {
   ],
 }
 
-const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl") => {
+const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl", byPad = false) => {
   document.documentElement.dir = dir
   const segments = REPLIES[word]
   const reply: LookupReply = {
@@ -33,10 +34,15 @@ const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl") => {
     lang: "xx_en",
     server: undefined,
     sources: [],
-    labels: {},
+    labels: { m: { name: "masculine" }, f: { name: "feminine" } },
     entries: segments.map((_, index) => {
       const part = segments.find(({ entries }) => entries[0] === index)
-      return { lemma: part?.text ?? "", pos: "X", senses: [{ glosses: ["a meaning"] }] }
+      return {
+        lemma: part?.text ?? "",
+        pos: "X",
+        labels: ["m", "old", "f"],
+        senses: [{ glosses: ["a meaning"] }],
+      }
     }),
     segments,
   }
@@ -47,6 +53,7 @@ const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl") => {
       word,
       anchor: { top: 10, bottom: 30, left: 10, right: 50 },
       dark: false,
+      byPad,
       shownIpa: { on: true, off: [] },
       shownLabels: { on: true, off: [] },
       markStyle: "background",
@@ -109,4 +116,55 @@ it("goes to the part on the left with A, and on the right with D", async () => {
   press("KeyD")
   press("KeyD")
   expect(picked()).toBe("ل")
+})
+
+it.each([
+  [false, ["A", "D"]],
+  [true, ["LB", "RB"]],
+])("names what steps between the parts, opened by a gamepad: %s", async (byPad, names) => {
+  const { popover } = await open("l'homme", "ltr", byPad)
+  expect([...popover.querySelectorAll("[data-slot=kbd]")].map((key) => key.textContent.trim())).toEqual(names)
+})
+
+it("goes through the tags that have an explanation, and past the last one closes it", async () => {
+  const { popover } = await open("l'homme", "ltr", true)
+  const explained = () =>
+    [...popover.querySelectorAll("[role=tooltip]:not(.invisible)")].map((tip) => tip.textContent.trim())
+  for (const [step, names] of [
+    [1, ["masculine"]],
+    [1, ["feminine"]],
+    [-1, ["masculine"]],
+    [1, ["feminine"]],
+    [1, []],
+  ] as const) {
+    openControls()!.stepTag(step)
+    await vi.waitFor(() => {
+      flushSync()
+      expect(explained()).toEqual(names)
+    })
+  }
+})
+
+it("closes an explanation the mouse holds open too, when stepping on and going back", async () => {
+  const { popover } = await open("l'homme", "ltr", true)
+  const explained = () =>
+    [...popover.querySelectorAll("[role=tooltip]:not(.invisible) > :first-child")].map((tip) =>
+      tip.textContent.trim(),
+    )
+  const [first] = popover.querySelectorAll<HTMLElement>("button[data-label]")
+  const settle = (names: Array<string>) =>
+    vi.waitFor(() => {
+      flushSync()
+      expect(explained()).toEqual(names)
+    })
+  first!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }))
+  await settle(["masculine"])
+  openControls()!.stepTag(1)
+  await settle(["feminine"])
+  first!.dispatchEvent(new PointerEvent("pointerleave"))
+  first!.click()
+  await settle(["masculine", "feminine"])
+  expect(openControls()!.closeTag()).toBe(true)
+  await settle([])
+  expect(openControls()!.closeTag()).toBe(false)
 })

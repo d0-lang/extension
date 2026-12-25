@@ -42,7 +42,7 @@ it("keeps an Escape that cancels a popover still opening from the page", async (
   page.abort()
 })
 
-it("draws the popover larger for a gamepad", async () => {
+it("draws the popover for a gamepad, larger", async () => {
   vi.stubGlobal("browser", {
     storage: {
       local: { get: async () => ({ textScale: 1.15, padTextScale: 1.75 }) },

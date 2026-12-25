@@ -48,9 +48,12 @@ describe("placePopover", () => {
     expect(placePopover(at(50), size(500), { width: 1000, height: 600 }).maxHeight).toBe(300)
   })
 
-  it("takes more height for larger text, still at most half of the viewport", () => {
+  it("takes more height for larger text, though not most of a short viewport", () => {
     expect(placePopover(at(50), size(500), viewport, undefined, 1).maxHeight).toBe(360)
-    expect(placePopover(at(50), size(500), viewport, undefined, 1.5).maxHeight).toBe(400)
+    expect(placePopover(at(50), size(500), viewport, undefined, 1.5).maxHeight).toBe(540)
+    const short = { width: 1000, height: 600 }
+    expect(placePopover(at(20), size(500), short, undefined, 1.15).maxHeight).toBeCloseTo(345)
+    expect(placePopover(at(20), size(500), short, undefined, 2).maxHeight).toBeCloseTo(420)
   })
 
   it("covers the word rather than shrink below the minimum room", () => {

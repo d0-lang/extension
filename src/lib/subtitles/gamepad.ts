@@ -17,6 +17,9 @@ export type PadButton =
   /** The left stick, pushed sideways. */
   | "stickLeft"
   | "stickRight"
+  /** The right one, pushed sideways. */
+  | "rightStickLeft"
+  | "rightStickRight"
 
 export type Pad = Pick<Gamepad, "index" | "mapping" | "axes"> & {
   buttons: ReadonlyArray<Pick<GamepadButton, "pressed" | "value">>
@@ -57,22 +60,37 @@ const STANDARD_TRIGGERS = { lt: 6, rt: 7 }
 const PULLED = 0.5
 const LET_GO = 0.25
 
-/** How far each trigger of `pad` is pulled and its left stick pushed to each side, up to 1. */
-const pullsOn = (pad: Pad): Array<["lt" | "rt" | "stickLeft" | "stickRight", number]> => {
+/** How far the right stick is pushed across and down, from -1 to 1. */
+const rightStickOn = (pad: Pad): { x: number; y: number } => {
+  if (!isReadable(pad)) {
+    return { x: 0, y: 0 }
+  }
+  const [x = 0, y = 0] = pad.axes.slice(isLinuxOrder(pad) ? 3 : 2)
+  return { x, y }
+}
+
+/** How far a stick is pushed sideways. Pushed more up or down than that, it is not. */
+const acrossOf = (x: number, y: number): number => (Math.abs(x) > Math.abs(y) ? x : 0)
+
+/** How far each trigger of `pad` is pulled and its sticks pushed to each side, up to 1. */
+const pullsOn = (pad: Pad): Array<[PadButton, number]> => {
   const pull = (name: "lt" | "rt"): number =>
     pad.mapping === "standard"
       ? (pad.buttons[STANDARD_TRIGGERS[name]]?.value ?? 0)
       : isLinuxOrder(pad)
         ? ((pad.axes[LINUX_TRIGGERS[name]] ?? -1) + 1) / 2
         : 0
-  // Pushed more up or down than sideways, it is neither.
   const [x = 0, y = 0] = isReadable(pad) ? pad.axes : []
-  const across = Math.abs(x) > Math.abs(y) ? x : 0
+  const across = acrossOf(x, y)
+  const right = rightStickOn(pad)
+  const rightAcross = acrossOf(right.x, right.y)
   return [
     ["lt", pull("lt")],
     ["rt", pull("rt")],
     ["stickLeft", -across],
     ["stickRight", across],
+    ["rightStickLeft", -rightAcross],
+    ["rightStickRight", rightAcross],
   ]
 }
 
@@ -125,10 +143,10 @@ export const createPressReader = (): ((pads: ReadonlyArray<Pad>) => Set<PadButto
 /** A stick at rest is rarely at exactly 0. */
 const STICK_REST = 0.2
 
-/** How far the right stick is pushed down, or up when negative. */
+/** How far the right stick is pushed down, or up when negative. Pushed more sideways than that, it is neither. */
 export const stickOn = (pad: Pad): number => {
-  const y = pad.axes[isLinuxOrder(pad) ? 4 : pad.mapping === "standard" ? 3 : -1] ?? 0
-  return Math.abs(y) < STICK_REST ? 0 : y
+  const { x, y } = rightStickOn(pad)
+  return Math.abs(y) < STICK_REST || acrossOf(x, y) !== 0 ? 0 : y
 }
 
 /** A held left or right repeats after this long, and then this often. */
