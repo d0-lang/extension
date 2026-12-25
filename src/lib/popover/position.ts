@@ -5,6 +5,8 @@ const MARGIN_PX = 8
 const MAX_HEIGHT_PX = 360
 /** Share of the viewport height the popover may take, so a small screen keeps more of the page in view. */
 const MAX_HEIGHT_SHARE = 0.5
+/** Larger text takes a larger share, for about as many lines, up to this one. */
+const MAX_LARGE_SHARE = 0.7
 /** Below this much room on its side, the popover covers the word rather than shrinking further. */
 const MIN_ROOM_PX = 120
 
@@ -20,7 +22,7 @@ export const roomOn = (side: Side, anchor: AnchorRect, viewport: Size): number =
   side === "below" ? viewport.height - anchor.bottom - GAP_PX - MARGIN_PX : anchor.top - GAP_PX - MARGIN_PX
 
 const heightCap = (viewport: Size, scale: number): number =>
-  Math.min(MAX_HEIGHT_PX * scale, viewport.height * MAX_HEIGHT_SHARE)
+  Math.min(MAX_HEIGHT_PX * scale, viewport.height * Math.min(MAX_HEIGHT_SHARE * scale, MAX_LARGE_SHARE))
 
 /** Below the anchor if `size` fits there, otherwise the roomier side. `scale` is the text size setting. */
 export const pickSide = (anchor: AnchorRect, size: Size, viewport: Size, scale = 1): Side => {

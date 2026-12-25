@@ -35,8 +35,8 @@
     return () => window.removeEventListener("pointerdown", unpin, { capture: true })
   })
 
-  // In the browser's top layer, as the scroller's fade would cut it off. It sits below the tag, or above it near the bottom of the viewport,
-  // and stays within the popover's sides.
+  // In the browser's top layer, as the scroller's fade would cut it off. It sits below the tag, or above it near the
+  // bottom of the viewport, and stays within the popover's sides.
   $effect(() => {
     if (!open || tag === undefined || tip === undefined) {
       place = undefined
