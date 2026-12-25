@@ -29,6 +29,7 @@
     sources,
     whole = 0,
     keep,
+    byPad = false,
   }: {
     entries: Array<LookupEntry>
     /** The key of the route `entries` came from, which a `see` link is looked up in. */
@@ -50,6 +51,8 @@
       state: (entry: LookupEntry) => KeepState | undefined
       toggle: (entries: Array<LookupEntry>, index: number) => void
     }
+    /** Whether a gamepad opened the popover. */
+    byPad?: boolean
   } = $props()
 
   const keepTitle = (state: KeepState | undefined): string => {
@@ -95,6 +98,7 @@
             >{/if}{#each showLabels ? (entry.labels ?? []) : [] as label (label)}{" "}<LabelTag
               {label}
               explanation={explanationOf(labels, label)}
+              {byPad}
             />{/each}
         </div>
         {#if keep !== undefined}

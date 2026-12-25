@@ -639,6 +639,7 @@
               class="relative flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2.5 py-2"
             >
               <EntryList
+                {byPad}
                 entries={tabEntries}
                 language={shownLanguage(result)}
                 server={result.server}

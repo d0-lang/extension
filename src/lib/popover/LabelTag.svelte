@@ -1,7 +1,17 @@
 <script lang="ts">
   import type { LabelExplanation } from "$lib/storage"
+  import StickHint from "./StickHint.svelte"
 
-  let { label, explanation }: { label: string; explanation: LabelExplanation | undefined } = $props()
+  let {
+    label,
+    explanation,
+    byPad = false,
+  }: {
+    label: string
+    explanation: LabelExplanation | undefined
+    /** Whether a gamepad opened the popover. Its viewer then hears of the right stick when they take the mouse. */
+    byPad?: boolean
+  } = $props()
 
   /** Space kept between the tooltip and the popover's sides or the viewport's edge, and between it and the tag. */
   const MARGIN_PX = 8
@@ -114,6 +124,10 @@
     ><span class="font-medium wrap-anywhere">{explanation.name}</span
     >{#if explanation.text !== undefined}<span class="text-muted-foreground whitespace-pre-line wrap-anywhere"
         >{explanation.text}</span
+      >{/if}{#if byPad && (hovered || pinned)}<span
+        class="text-muted-foreground mt-1 flex items-center gap-1 border-t pt-1.5"
+        data-pad-hint
+        ><StickHint stick="R" side={-1} /><StickHint stick="R" side={1} />Right stick opens these too</span
       >{/if}</span
   >
 {/if}

@@ -65,4 +65,25 @@ describe("LabelTag", () => {
     expect(tip.matches(":popover-open")).toBe(false)
     unmount(app)
   })
+
+  it("tells of the right stick only under the mouse, in a popover a gamepad opened", () => {
+    for (const [byPad, how, hinted] of [
+      [true, "mouse", true],
+      [true, "stick", false],
+      [false, "mouse", false],
+    ] as const) {
+      const target = document.body.appendChild(document.createElement("div"))
+      const props = { label: "m", explanation: { name: "masculine" }, byPad }
+      const app = mount(LabelTag, { target, props })
+      const tag = target.querySelector("button")!
+      if (how === "mouse") {
+        tag.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }))
+      } else {
+        tag.focus()
+      }
+      flushSync()
+      expect(target.querySelector("[data-pad-hint]") !== null).toBe(hinted)
+      unmount(app)
+    }
+  })
 })
