@@ -19,7 +19,7 @@ const lookup = createLookup(ctx, {
 
 const app = mount(App, {
   target: document.getElementById("app")!,
-  props: { ctx, lookup },
+  props: { lookup },
 })
 
 export default app

@@ -16,6 +16,7 @@ import type { Host } from "./host"
 import { createOverlay, removeLeftovers, type Overlay } from "./overlay"
 import { keepPressFromPage } from "./press"
 import type { Shown } from "./rows"
+import { createSteering } from "./steer"
 
 export type SubtitlesOptions = {
   /** Word lookup as a whole. Without it the subtitles are the site's own. */
@@ -24,6 +25,8 @@ export type SubtitlesOptions = {
   lookUp: (hit: WordHit, lang: string) => void
   /** Whether the open popover is the lookup of `hit`. */
   isShown: (hit: WordHit) => boolean
+  /** Whether a popover is open, on a subtitle word or not. */
+  isOpen: () => boolean
   /** Closes the popover. */
   close: () => void
 }
@@ -55,6 +58,8 @@ export type Source = {
   keys: ReadonlyArray<string>
   /** What shows now, or `undefined` when the extension's subtitles are not to show, leaving the site's own. */
   frame: (settings: SubtitleSettings) => Frame | undefined
+  /** Whether keys and a gamepad steer the subtitles in `player`. Without it the keys stay the site's. */
+  isSteered?: (player: HTMLElement) => boolean
 }
 
 /** `shown` and its line before, each on one line when `long`, for the overlay to wrap. */
@@ -73,7 +78,7 @@ const lined = (shown: Shown | undefined, long: boolean): Shown | undefined =>
  */
 export const showSubtitles = (
   ctx: ContentScriptContext,
-  { isEnabled, lookUp, isShown, close }: SubtitlesOptions,
+  { isEnabled, lookUp, isShown, isOpen, close }: SubtitlesOptions,
   source: Source,
 ) => {
   let on = true
@@ -126,11 +131,27 @@ export const showSubtitles = (
       () => {
         // A `play` queued just before the pause arrives after it, with the video paused again.
         if (!video.paused) {
+          steering?.drop()
           close()
         }
       },
       { signal: AbortSignal.any([stopWatchingPlay.signal, ctx.signal]) },
     )
+  }
+
+  /** Pauses `video` until the popover closes, or a word picked by key is let go. */
+  const pause = (video: HTMLVideoElement) => {
+    if (!video.paused) {
+      video.pause()
+      pausedVideo = video
+      watchPlay(video)
+    }
+  }
+
+  const leavePaused = () => {
+    stopWatchingPlay?.abort()
+    stopWatchingPlay = undefined
+    pausedVideo = undefined
   }
 
   const onWord = (hit: WordHit) => {
@@ -147,12 +168,12 @@ export const showSubtitles = (
     // subtitles move.
     lookingUp = true
     overlay.hold(true)
-    const { video } = frame
-    if (!video.paused) {
-      video.pause()
-      pausedVideo = video
-      watchPlay(video)
-    }
+    pause(frame.video)
+  }
+
+  const onClick = (hit: WordHit) => {
+    steering?.drop()
+    onWord(hit)
   }
 
   const update = () => {
@@ -171,7 +192,7 @@ export const showSubtitles = (
     const slide = settings.slide && !(settings.calm && track.fast)
     if (overlay?.player !== player || overlaySlides !== slide) {
       removeOverlay()
-      overlay = createOverlay(ctx, player, source.host, onWord, { ...settings, slide })
+      overlay = createOverlay(ctx, player, source.host, onClick, { ...settings, slide })
       overlay.hold(lookingUp)
       copyMenu = addCopyMenu(ctx, overlay, close)
       overlaySlides = slide
@@ -188,11 +209,30 @@ export const showSubtitles = (
     )
   }
 
+  const steering =
+    source.isSteered === undefined
+      ? undefined
+      : createSteering(ctx, {
+          shown: () =>
+            frame === undefined ||
+            overlay === undefined ||
+            frame.hidden ||
+            source.isSteered?.(frame.player) !== true
+              ? undefined
+              : { frame, overlay },
+          lookUp: onWord,
+          isOpen: () => lookingUp || isOpen(),
+          close,
+          pause,
+          leavePaused,
+        })
+
   /** Whether the last update failed, so a failure that goes on is reported once. */
   let failing = false
-  const tick = () => {
+  const tick = (now: number) => {
     try {
       update()
+      steering?.follow(now)
       failing = false
     } catch (error) {
       // Without the overlay, the site's own subtitles show, and the next frame tries again.
@@ -210,23 +250,27 @@ export const showSubtitles = (
     start: () => {
       if (!running) {
         running = true
-        tick()
+        tick(performance.now())
       }
     },
-    /** Plays the video again if a lookup paused it. */
+    /** Plays the video again if a lookup paused it, unless the word is still picked. */
     popoverClosed: () => {
       lookingUp = false
+      if (steering?.isPicking() === true) {
+        return
+      }
       overlay?.hold(false)
-      stopWatchingPlay?.abort()
-      stopWatchingPlay = undefined
-      void pausedVideo?.play().catch(() => {})
-      pausedVideo = undefined
+      const video = pausedVideo
+      leavePaused()
+      void video?.play().catch(() => {})
     },
     /**
      * Keeps a press on the player that closes the popover from the player, while a lookup keeps the video paused.
      * Closing plays the video, and the player would take the press as a pause.
      */
     keepClosingPress: (event: PointerEvent) => {
+      // A press is a pointer's, which plays on rather than going back to the word.
+      steering?.drop()
       if (
         pausedVideo !== undefined &&
         overlay !== undefined &&

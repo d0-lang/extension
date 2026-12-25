@@ -34,10 +34,13 @@ export const createPopoverHost = (ctx: ContentScriptContext, css?: string) => {
   let current: { host: HTMLElement; shadow: ShadowRoot; remove: () => void } | undefined
   // Building the UI is async, so a newer open or a close must cancel an older one.
   let latestOpen = 0
+  /** Whether a popover is on its way, not on the page yet. */
+  let opening = false
   const closeListeners = new Set<() => void>()
 
   const remove = () => {
     latestOpen++
+    opening = false
     current?.remove()
     current = undefined
   }
@@ -60,6 +63,17 @@ export const createPopoverHost = (ctx: ContentScriptContext, css?: string) => {
   const show = async (props: () => Promise<PopoverProps>) => {
     remove()
     const thisOpen = latestOpen
+    opening = true
+    try {
+      await build(props, thisOpen)
+    } finally {
+      if (thisOpen === latestOpen) {
+        opening = false
+      }
+    }
+  }
+
+  const build = async (props: () => Promise<PopoverProps>, thisOpen: number) => {
     const resolved = await props()
     const anchor = anchorNow()
     const ui = await createShadowRootUi(ctx, {
@@ -93,6 +107,7 @@ export const createPopoverHost = (ctx: ContentScriptContext, css?: string) => {
     show,
     close,
     isOpen: (): boolean => current !== undefined,
+    isOpening: (): boolean => opening,
     /** Calls `listener` on each close, though not when a new popover replaces the open one. */
     onClose: (listener: () => void) => {
       closeListeners.add(listener)

@@ -124,6 +124,14 @@ const showingAt = (cues: ReadonlyArray<Cue>, ms: number): { index: number; held:
     : { index: ended, held: true }
 }
 
+/** The index of the cue that shows at `ms`, also one held in the silence after it. */
+export const indexShowing = (cues: ReadonlyArray<Cue>, ms: number): number | undefined =>
+  showingAt(cues, ms)?.index
+
+/** The index of the last cue that started by `ms`, or -1 before the first. */
+export const lastStarted = (cues: ReadonlyArray<Cue>, ms: number): number =>
+  indexAt(cues, ms) ?? endedAt(cues, ms) ?? -1
+
 /**
  * What of `translation` shows at `ms`, on its own timing as `shownAt` would show it, so it is never more than its own
  * lines. It keeps to its edge, so places neither show nor keep the line before from showing.

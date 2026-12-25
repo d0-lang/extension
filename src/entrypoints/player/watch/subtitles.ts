@@ -25,5 +25,6 @@ export const showFileSubtitles = (
     // The page is opened to watch with them, so no switch turns them off.
     isOn: () => Promise.resolve(true),
     keys: [],
+    isSteered: () => true,
     frame: playing,
   })

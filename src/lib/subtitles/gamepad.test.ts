@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { followPads, pressedOn, stickOn } from "./gamepad"
+
+const pad = (mapping: string, buttons: number, pressed: Array<number> = [], axes: Array<number> = []) => ({
+  mapping: mapping as GamepadMappingType,
+  buttons: Array.from({ length: buttons }, (_, index) => ({ pressed: pressed.includes(index) })),
+  axes,
+})
+/** The 8 axes of a pad in the Linux driver's order, with the right stick and the D-pad. */
+const linuxAxes = (stick = 0, across = 0, down = 0) => [0, 0, -1, 0, stick, -1, across, down]
+
+describe("pressedOn", () => {
+  it("reads the standard mapping", () => {
+    expect([...pressedOn(pad("standard", 17, [0, 9, 14]))]).toEqual(["a", "start", "left"])
+  })
+
+  it("reads the Linux driver's order, with the D-pad on axes", () => {
+    expect([...pressedOn(pad("", 11, [3, 7], linuxAxes(0, 1, -1)))]).toEqual(["y", "start", "right", "up"])
+  })
+
+  it("leaves a pad in an order it does not know", () => {
+    expect(pressedOn(pad("", 13, [0, 1], [0, 0])).size).toBe(0)
+  })
+})
+
+it("takes a stick near its rest as at rest", () => {
+  expect(stickOn(pad("standard", 17, [], [0, 0, 0, 0.1]))).toBe(0)
+  expect(stickOn(pad("standard", 17, [], [0, 0, 0, -1]))).toBe(-1)
+  expect(stickOn(pad("", 11, [], linuxAxes(0.5)))).toBe(0.5)
+})
+
+describe("followPads", () => {
+  let focused = true
+  vi.stubGlobal("document", { hasFocus: () => focused })
+  afterEach(() => {
+    focused = true
+  })
+
+  const follow = () => {
+    let pressed: Array<number> = []
+    const press = vi.fn()
+    const frame = followPads({ press, scroll: () => {} }, () => [pad("standard", 17, pressed, [0, 0, 0, 0])])
+    const at = (now: number, ...buttons: Array<number>) => {
+      pressed = buttons
+      frame(now)
+      return press.mock.calls.length
+    }
+    return { at, press }
+  }
+
+  it("presses once for a held button, and again after it is let go", () => {
+    const { at } = follow()
+    expect(at(0, 0)).toBe(1)
+    expect(at(1000, 0)).toBe(1)
+    expect(at(1016)).toBe(1)
+    expect(at(1032, 0)).toBe(2)
+  })
+
+  it("scrolls by one frame at most, however late it comes", () => {
+    const scroll = vi.fn()
+    followPads({ press: () => {}, scroll }, () => [pad("standard", 17, [], [0, 0, 0, 1])])(90_000)
+    expect(scroll).toHaveBeenCalledWith(1, 50)
+  })
+
+  it("repeats a held left or right", () => {
+    const { at } = follow()
+    expect(at(0, 14)).toBe(1)
+    expect(at(300, 14)).toBe(1)
+    expect(at(400, 14)).toBe(2)
+    expect(at(450, 14)).toBe(2)
+    expect(at(530, 14)).toBe(3)
+  })
+
+  it("leaves presses meant for another window", () => {
+    const { at } = follow()
+    focused = false
+    expect(at(0, 0)).toBe(0)
+    focused = true
+    expect(at(16, 0)).toBe(0)
+  })
+})

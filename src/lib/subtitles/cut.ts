@@ -24,6 +24,8 @@ const cut = (text: Text, offsets: ReadonlyArray<number>): Array<{ text: Text; fr
     const rest = last.text.splitText(offset - last.from)
     const next = span.cloneNode(false) as HTMLElement
     delete next.dataset.mark
+    // The cursor stays on the first piece.
+    delete next.dataset.cursor
     next.append(rest)
     span.after(next)
     span = next

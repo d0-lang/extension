@@ -4,7 +4,7 @@ import { listenWhileValid } from "$lib/listen"
 import { getLookupEnabled, getYoutubeCaptions } from "$lib/storage"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { showSubtitles, type Subtitles, type SubtitlesOptions } from "$lib/subtitles/controller"
-import { adShowing, captionsOn, findPlayer, videoIdOf, videoIn, YOUTUBE_HOST } from "./player"
+import { adShowing, captionsOn, findPlayer, isSpherical, videoIdOf, videoIn, YOUTUBE_HOST } from "./player"
 import { watchTracks, type Track } from "./track"
 import { translationButton } from "./translation/button"
 import { youtubeTranslation } from "./translation/translation"
@@ -49,6 +49,7 @@ export const showYouTubeCaptions = (ctx: ContentScriptContext, options: Subtitle
     host: YOUTUBE_HOST,
     isOn: getYoutubeCaptions,
     keys: ["youtubeCaptions"],
+    isSteered: (player) => !isSpherical(player),
     frame: () => {
       // YouTube changes video without loading a new page.
       if (location.href !== href) {

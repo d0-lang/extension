@@ -1,0 +1,123 @@
+/** Reads a gamepad, which gives no events for its buttons, so they are compared from frame to frame. */
+
+export type PadButton = "a" | "b" | "x" | "y" | "lb" | "rb" | "start" | "up" | "down" | "left" | "right"
+
+type Pad = Pick<Gamepad, "mapping" | "axes"> & { buttons: ReadonlyArray<Pick<GamepadButton, "pressed">> }
+
+const STANDARD: Record<number, PadButton> = {
+  0: "a",
+  1: "b",
+  2: "x",
+  3: "y",
+  4: "lb",
+  5: "rb",
+  9: "start",
+  12: "up",
+  13: "down",
+  14: "left",
+  15: "right",
+}
+
+/** Chromium on Linux gives a pad it does not know as the Xbox driver has it, with the D-pad as two axes. */
+const LINUX: Record<number, PadButton> = { 0: "a", 1: "b", 2: "x", 3: "y", 4: "lb", 5: "rb", 7: "start" }
+const LINUX_BUTTONS = 11
+const LINUX_AXES = 8
+
+/** Whether `pad` is in the Linux driver's order. Any other pad without the standard mapping could mean anything. */
+const isLinuxOrder = (pad: Pad): boolean =>
+  pad.mapping !== "standard" && pad.buttons.length === LINUX_BUTTONS && pad.axes.length === LINUX_AXES
+
+/** The buttons pressed on `pad`. None on one whose order is not known. */
+export const pressedOn = (pad: Pad): Set<PadButton> => {
+  const linux = isLinuxOrder(pad)
+  const names = pad.mapping === "standard" ? STANDARD : linux ? LINUX : {}
+  const pressed = new Set(
+    pad.buttons.flatMap(({ pressed }, index) => {
+      const name = names[index]
+      return pressed && name !== undefined ? [name] : []
+    }),
+  )
+  if (linux) {
+    const [across = 0, down = 0] = pad.axes.slice(6)
+    if (across !== 0) {
+      pressed.add(across < 0 ? "left" : "right")
+    }
+    if (down !== 0) {
+      pressed.add(down < 0 ? "up" : "down")
+    }
+  }
+  return pressed
+}
+
+/** A stick at rest is rarely at exactly 0. */
+const STICK_REST = 0.2
+
+/** How far the right stick is pushed down, or up when negative. */
+export const stickOn = (pad: Pad): number => {
+  const y = pad.axes[isLinuxOrder(pad) ? 4 : pad.mapping === "standard" ? 3 : -1] ?? 0
+  return Math.abs(y) < STICK_REST ? 0 : y
+}
+
+/** A held left or right repeats after this long, and then this often. */
+const REPEAT_AFTER_MS = 400
+const REPEAT_EVERY_MS = 130
+
+/** A frame this late, like the first or one after the tab was hidden, would scroll by all the time since. */
+const MAX_FRAME_MS = 50
+
+const readPads = (): Array<Gamepad> => {
+  try {
+    return navigator.getGamepads().filter((pad) => pad !== null)
+  } catch {
+    // A page can forbid gamepads in its frames.
+    return []
+  }
+}
+
+/** Whether a pad already showed itself to the page, which `gamepadconnected` does not say again. */
+export const hasPads = (): boolean => readPads().length > 0
+
+export type PadListener = {
+  press: (button: PadButton) => void
+  /** The right stick, from -1 to 1, for each frame it is pushed. */
+  scroll: (amount: number, elapsedMs: number) => void
+}
+
+/** Tells `listener` what the pads do. The returned function reads them, once a frame. */
+export const followPads = (
+  { press, scroll }: PadListener,
+  read: () => ReadonlyArray<Pad> = readPads,
+): ((now: number) => void) => {
+  let before = new Set<PadButton>()
+  let repeatAt = Infinity
+  let last = 0
+  return (now) => {
+    const pads = read()
+    const pressed = new Set(pads.flatMap((pad) => [...pressedOn(pad)]))
+    const elapsed = Math.min(now - last, MAX_FRAME_MS)
+    last = now
+    const fresh = [...pressed].filter((button) => !before.has(button))
+    before = pressed
+    // Every window on screen sees the pad. A button pressed for another one is not a press once this one has the focus.
+    if (!document.hasFocus()) {
+      repeatAt = Infinity
+      return
+    }
+    for (const button of fresh) {
+      press(button)
+    }
+    const side = pressed.has("left") ? "left" : pressed.has("right") ? "right" : undefined
+    if (side === undefined) {
+      repeatAt = Infinity
+    } else if (fresh.includes(side)) {
+      repeatAt = now + REPEAT_AFTER_MS
+    } else if (now >= repeatAt) {
+      repeatAt = now + REPEAT_EVERY_MS
+      press(side)
+    }
+    const amount = pads.map(stickOn).find((value) => value !== 0)
+    if (amount !== undefined) {
+      scroll(amount, elapsed)
+    }
+  }
+}

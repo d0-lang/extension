@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte"
-  import type { ContentScriptContext } from "wxt/utils/content-script-context"
+  import { ContentScriptContext } from "wxt/utils/content-script-context"
   import { Button } from "$lib/components/ui/button"
   import type { Lookup } from "$lib/lookup"
   import type { SubtitleChoice } from "../open/choice.svelte"
@@ -18,19 +18,21 @@
 
   /** A video filling the page, with clickable subtitles over it and the controls under them. */
   let {
-    ctx,
     lookup,
     video,
     subtitles,
     onFiles,
   }: {
-    ctx: ContentScriptContext
     lookup: Lookup
     /** `size` is the file's own, before any rewrap, so a file opened again is known. */
     video: { url: string; name: string; size: number }
     subtitles: SubtitleChoice
     onFiles: (files: Iterable<File>) => void
   } = $props()
+
+  /** Ends with this player, so its keys and frames do not go on under the next one. */
+  const ctx = new ContentScriptContext("player-video")
+  onDestroy(() => ctx.abort())
 
   /** How far the arrow keys skip. */
   const SKIP_SECONDS = 5

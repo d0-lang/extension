@@ -137,6 +137,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
       popover.isOpen() &&
       shownRange?.startContainer === range.startContainer &&
       shownRange.startOffset === range.startOffset,
+    isOpen: () => popover.isOpen() || popover.isOpening(),
     close: popover.close,
   }
 
@@ -158,7 +159,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     (event) => {
       if (event.key === "Escape") {
         // Kept from the page, which would act on it too, like YouTube's player. Leaving fullscreen is up to the browser.
-        if (popover.isOpen()) {
+        if (popover.isOpen() || popover.isOpening()) {
           event.stopPropagation()
           event.preventDefault()
         }
