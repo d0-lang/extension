@@ -123,18 +123,20 @@
   let tab = $state<number>()
   /** The shown view's split word, for A and D. The template splits the reply it renders on its own. */
   let keySplit = $state.raw<Split>()
-  /** The parts of the sentence the first context entry covers, while the looked-up word is shown. */
+  /** The parts of the sentence the first entry the popover opens on covers, while the looked-up word is shown; one further down marks nothing. */
   let matched = $state.raw<Array<Range>>([])
 
   $effect(() => {
-    const { reply, followed } = view
+    const { word: target, reply, followed } = view
     matched = []
     if (reply === undefined || followed || marks === undefined) {
       return
     }
     let current = true
     void reply.then((result) => {
-      const match = result.ok ? result.entries.find((entry) => entry.match !== undefined)?.match : undefined
+      const split = shownSplit(result, target, followed, marks.offsetIn)
+      const entries = split?.parts[split.opens]?.entries ?? (result.ok ? result.entries : [])
+      const match = entries[0]?.match
       if (current && match !== undefined) {
         matched = marks.rangesOf(match)
       }
