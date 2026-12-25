@@ -22,7 +22,7 @@ const REPLIES = {
   ],
 }
 
-const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl") => {
+const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl", byPad = false) => {
   document.documentElement.dir = dir
   const segments = REPLIES[word]
   const reply: LookupReply = {
@@ -47,6 +47,7 @@ const open = async (word: keyof typeof REPLIES, dir: "ltr" | "rtl") => {
       word,
       anchor: { top: 10, bottom: 30, left: 10, right: 50 },
       dark: false,
+      byPad,
       shownIpa: { on: true, off: [] },
       shownLabels: { on: true, off: [] },
       markStyle: "background",
@@ -109,4 +110,12 @@ it("goes to the part on the left with A, and on the right with D", async () => {
   press("KeyD")
   press("KeyD")
   expect(picked()).toBe("ل")
+})
+
+it.each([
+  [false, ["A", "D"]],
+  [true, ["LB", "RB"]],
+])("names what steps between the parts, opened by a gamepad: %s", async (byPad, names) => {
+  const { popover } = await open("l'homme", "ltr", byPad)
+  expect([...popover.querySelectorAll("[data-slot=kbd]")].map((key) => key.textContent.trim())).toEqual(names)
 })

@@ -373,10 +373,7 @@
       </div>
 
       {#if sources.length > 0}
-        <div class="flex flex-col gap-1">
-          <p class="font-medium">Sources</p>
-          <SourceCredits {sources} offered={languages} />
-        </div>
+        <SourceCredits {sources} offered={languages} />
       {/if}
 
       {#if setup.genericError}

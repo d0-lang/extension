@@ -7,10 +7,13 @@
     split,
     tab,
     pick,
+    byPad = false,
   }: {
     split: Split
     tab: number
     pick: (tab: number) => void
+    /** Whether a gamepad opened the popover, so its buttons show in place of the keys. */
+    byPad?: boolean
   } = $props()
 
   /** A and D only step when there is another part to go to. */
@@ -36,8 +39,10 @@
 <!-- Outside the scroller, so it stays in view while the entries scroll. -->
 <div class="flex shrink-0 items-center gap-2 border-b px-2.5 py-1.5">
   {#if stepping}
-    <Keycap bind:ref={left} class="touch:hidden shrink-0" title={runLeft ? "Next part" : "Previous part"}
-      >A</Keycap
+    <Keycap
+      bind:ref={left}
+      class={["shrink-0", !byPad && "touch:hidden"]}
+      title={runLeft ? "Next part" : "Previous part"}>{byPad ? "LB" : "A"}</Keycap
     >
   {/if}
   <!-- Right to left, the row's end is its left, where the entries under it start. -->
@@ -79,8 +84,10 @@
     {/each}
   </div>
   {#if stepping}
-    <Keycap bind:ref={right} class="touch:hidden shrink-0" title={runLeft ? "Previous part" : "Next part"}
-      >D</Keycap
+    <Keycap
+      bind:ref={right}
+      class={["shrink-0", !byPad && "touch:hidden"]}
+      title={runLeft ? "Previous part" : "Next part"}>{byPad ? "RB" : "D"}</Keycap
     >
   {/if}
 </div>

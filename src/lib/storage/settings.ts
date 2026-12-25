@@ -179,10 +179,14 @@ export const setMarkStyle = async (markStyle: MarkStyle): Promise<void> => {
   await browser.storage.local.set({ markStyle })
 }
 
+/** Until one is picked, phones start larger, as their popover looked small. */
+const startingTextScale = (): number =>
+  matchMedia("(hover: none) and (pointer: coarse)").matches ? 1.15 : empty.textScale
+
 /** One of `TEXT_SCALES`. */
 export const getTextScale = async (): Promise<number> => {
   const { textScale } = await browser.storage.local.get("textScale")
-  return typeof textScale === "number" && TEXT_SCALES.includes(textScale) ? textScale : empty.textScale
+  return typeof textScale === "number" && TEXT_SCALES.includes(textScale) ? textScale : startingTextScale()
 }
 
 export const setTextScale = async (textScale: number): Promise<void> => {

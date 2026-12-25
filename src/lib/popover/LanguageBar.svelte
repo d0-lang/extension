@@ -10,10 +10,13 @@
     languages,
     shown,
     pick,
+    byPad = false,
   }: {
     languages: Array<BoundRoute>
     shown: string | undefined
     pick: (key: string) => void
+    /** Whether a gamepad opened the popover, so its left stick shows in place of the keys. */
+    byPad?: boolean
   } = $props()
 
   let previous = $state<HTMLElement | null>(null)
@@ -166,7 +169,11 @@
 </script>
 
 <div class="mt-auto flex shrink-0 items-center gap-2 border-t p-2 select-none">
-  <Keycap bind:ref={previous} class="touch:hidden shrink-0" title="Previous language">Z</Keycap>
+  <Keycap
+    bind:ref={previous}
+    class={["shrink-0", byPad ? "rounded-full" : "touch:hidden"]}
+    title={byPad ? "Left stick: previous language" : "Previous language"}>{byPad ? "◀ L" : "Z"}</Keycap
+  >
   <div
     bind:this={strip}
     {@attach wheelScrolls}
@@ -214,5 +221,9 @@
       </button>
     {/each}
   </div>
-  <Keycap bind:ref={next} class="touch:hidden shrink-0" title="Next language">C</Keycap>
+  <Keycap
+    bind:ref={next}
+    class={["shrink-0", byPad ? "rounded-full" : "touch:hidden"]}
+    title={byPad ? "Left stick: next language" : "Next language"}>{byPad ? "L ▶" : "C"}</Keycap
+  >
 </div>
