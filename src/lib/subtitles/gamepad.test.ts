@@ -3,7 +3,10 @@ import { isReadable, followPads, pressedOn, stickOn } from "./gamepad"
 
 const pad = (mapping: string, buttons: number, pressed: Array<number> = [], axes: Array<number> = []) => ({
   mapping: mapping as GamepadMappingType,
-  buttons: Array.from({ length: buttons }, (_, index) => ({ pressed: pressed.includes(index) })),
+  buttons: Array.from({ length: buttons }, (_, index) => ({
+    pressed: pressed.includes(index),
+    value: pressed.includes(index) ? 1 : 0,
+  })),
   axes,
 })
 /** The 8 axes of a pad in the Linux driver's order, with the right stick and the D-pad. */
@@ -16,6 +19,26 @@ describe("pressedOn", () => {
 
   it("reads the Linux driver's order, with the D-pad on axes", () => {
     expect([...pressedOn(pad("", 11, [3, 7], linuxAxes(0, 1, -1)))]).toEqual(["y", "start", "right", "up"])
+  })
+
+  it("reads the triggers, also as the Linux driver's axes", () => {
+    expect([...pressedOn(pad("standard", 17, [6, 7]))]).toEqual(["lt", "rt"])
+    expect([...pressedOn(pad("", 11, [], [0, 0, -1, 0, 0, 1, 0, 0]))]).toEqual(["rt"])
+    // An axis says 0 until it first moves.
+    expect(pressedOn(pad("", 11, [], [0, 0, 0, 0, 0, 0, 0, 0])).size).toBe(0)
+  })
+
+  it("takes a trigger wavering halfway as one press", () => {
+    const pulled = (value: number) => ({
+      ...pad("standard", 17),
+      buttons: Array.from({ length: 17 }, (_, index) => ({
+        pressed: index === 7,
+        value: index === 7 ? value : 0,
+      })),
+    })
+    expect(pressedOn(pulled(0.4)).has("rt")).toBe(false)
+    expect(pressedOn(pulled(0.4), new Set(["rt"])).has("rt")).toBe(true)
+    expect(pressedOn(pulled(0.2), new Set(["rt"])).has("rt")).toBe(false)
   })
 
   it("leaves a pad in an order it does not know", () => {

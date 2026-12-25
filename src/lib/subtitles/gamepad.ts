@@ -1,9 +1,10 @@
 /** Reads a gamepad, which gives no events for its buttons, so they are compared from frame to frame. */
 
-export type PadButton = "a" | "b" | "x" | "y" | "lb" | "rb" | "start" | "up" | "down" | "left" | "right"
+export type PadButton =
+  "a" | "b" | "x" | "y" | "lb" | "rb" | "lt" | "rt" | "start" | "up" | "down" | "left" | "right"
 
 export type Pad = Pick<Gamepad, "mapping" | "axes"> & {
-  buttons: ReadonlyArray<Pick<GamepadButton, "pressed">>
+  buttons: ReadonlyArray<Pick<GamepadButton, "pressed" | "value">>
 }
 
 const STANDARD: Record<number, PadButton> = {
@@ -23,6 +24,8 @@ const STANDARD: Record<number, PadButton> = {
 /** Chromium on Linux gives a pad it does not know as the Xbox driver has it, with the D-pad as two axes. */
 const LINUX: Record<number, PadButton> = { 0: "a", 1: "b", 2: "x", 3: "y", 4: "lb", 5: "rb", 7: "start" }
 const LINUX_BUTTONS = 11
+/** Its triggers are axes too, from -1 at rest to 1. */
+const LINUX_TRIGGERS = { lt: 2, rt: 5 }
 const LINUX_AXES = 8
 
 /** Whether `pad` is in the Linux driver's order. Any other pad without the standard mapping could mean anything. */
@@ -32,8 +35,29 @@ const isLinuxOrder = (pad: Pad): boolean =>
 /** Whether the buttons of `pad` are known, so it can be used. */
 export const isReadable = (pad: Pad): boolean => pad.mapping === "standard" || isLinuxOrder(pad)
 
-/** The buttons pressed on `pad`. None on one whose order is not known. */
-export const pressedOn = (pad: Pad): Set<PadButton> => {
+/** The buttons the triggers are in the standard mapping. */
+const STANDARD_TRIGGERS = { lt: 6, rt: 7 }
+
+/** How far a trigger is pulled to count as pressed, and how far it has to come back before it can be pressed again. */
+const PULLED = 0.5
+const LET_GO = 0.25
+
+/** How far each trigger of `pad` is pulled, from 0 to 1. */
+const triggersOn = (pad: Pad): { lt: number; rt: number } => {
+  const pull = (name: "lt" | "rt"): number =>
+    pad.mapping === "standard"
+      ? (pad.buttons[STANDARD_TRIGGERS[name]]?.value ?? 0)
+      : isLinuxOrder(pad)
+        ? ((pad.axes[LINUX_TRIGGERS[name]] ?? -1) + 1) / 2
+        : 0
+  return { lt: pull("lt"), rt: pull("rt") }
+}
+
+/**
+ * The buttons pressed on `pad`. None on one whose order is not known. `held` are the ones pressed a moment ago, so a
+ * trigger wavering halfway is one press.
+ */
+export const pressedOn = (pad: Pad, held?: ReadonlySet<PadButton>): Set<PadButton> => {
   const linux = isLinuxOrder(pad)
   const names = pad.mapping === "standard" ? STANDARD : linux ? LINUX : {}
   const pressed = new Set(
@@ -42,6 +66,12 @@ export const pressedOn = (pad: Pad): Set<PadButton> => {
       return pressed && name !== undefined ? [name] : []
     }),
   )
+  const pulls = triggersOn(pad)
+  for (const name of ["lt", "rt"] as const) {
+    if (pulls[name] > (held?.has(name) === true ? LET_GO : PULLED)) {
+      pressed.add(name)
+    }
+  }
   if (linux) {
     const [across = 0, down = 0] = pad.axes.slice(6)
     if (across !== 0) {
@@ -99,7 +129,7 @@ export const followPads = (
   let last = 0
   return (now) => {
     const pads = read()
-    const pressed = new Set(pads.flatMap((pad) => [...pressedOn(pad)]))
+    const pressed = new Set(pads.flatMap((pad) => [...pressedOn(pad, before)]))
     const elapsed = Math.min(now - last, MAX_FRAME_MS)
     last = now
     const fresh = [...pressed].filter((button) => !before.has(button))

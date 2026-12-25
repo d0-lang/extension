@@ -29,8 +29,20 @@
     { action: "Look up the word, or play and pause", buttons: [{ button: "a", label: "A" }] },
     { action: "Go back to the word, then to the video", buttons: [{ button: "b", label: "B" }] },
     { action: "Play and pause", buttons: [{ button: "start", label: "Start" }] },
-    { action: "Play the pronunciation", buttons: [{ button: "x", label: "X" }] },
-    { action: "Keep the word for Anki, when Anki is on", buttons: [{ button: "y", label: "Y" }] },
+    {
+      action: "Play the pronunciation",
+      buttons: [
+        { button: "lt", label: "LT" },
+        { button: "x", label: "X" },
+      ],
+    },
+    {
+      action: "Keep the word for Anki, when Anki is on",
+      buttons: [
+        { button: "rt", label: "RT" },
+        { button: "y", label: "Y" },
+      ],
+    },
     {
       action: "Skip 5 seconds back or forward",
       buttons: [

@@ -11,17 +11,28 @@
 
   const BODY =
     "M200 54C180 54 166 53 152 49C134 43 112 42 94 49C72 58 60 74 52 98C40 134 31 176 31 212C31 242 44 260 64 260C85 260 96 242 108 224C118 208 130 200 150 200C166 200 184 200 200 200C216 200 234 200 250 200C270 200 282 208 292 224C304 242 315 260 336 260C356 260 369 242 369 212C369 176 360 134 348 98C340 74 328 58 306 49C288 42 266 43 248 49C234 53 220 54 200 54z"
-  const SHOULDERS: Array<{ button: PadButton; label: string; x: number; path: string }> = [
+  /** The triggers stand behind the bumpers, so they are drawn first. */
+  const SHOULDERS: Array<{ button: PadButton; label: string; x: number; y: number; path: string }> = [
+    { button: "lt", label: "LT", x: 115, y: 14, path: "M78 58C78 26 88 3 108 1C128 0 140 6 144 20L148 50z" },
+    {
+      button: "rt",
+      label: "RT",
+      x: 285,
+      y: 14,
+      path: "M322 58C322 26 312 3 292 1C272 0 260 6 256 20L252 50z",
+    },
     {
       button: "lb",
       label: "LB",
       x: 119,
+      y: 35.5,
       path: "M64 78C70 48 88 29 116 26C136 24 152 30 159 43C161 48 160 53 158 58L150 70z",
     },
     {
       button: "rb",
       label: "RB",
       x: 281,
+      y: 35.5,
       path: "M336 78C330 48 312 29 284 26C264 24 248 30 241 43C239 48 240 53 242 58L250 70z",
     },
   ]
@@ -54,11 +65,11 @@
   </g>
 {/snippet}
 
-<svg viewBox="28 22 344 242" class={className} aria-hidden="true">
-  {#each SHOULDERS as { button, label, x, path } (button)}
+<svg viewBox="28 -1 344 263" class={className} aria-hidden="true">
+  {#each SHOULDERS as { button, label, x, y, path } (button)}
     <g class={["key", isOn(button) && "on"]}>
       <path d={path} />
-      <text {x} y="35.5">{label}</text>
+      <text {x} {y}>{label}</text>
     </g>
   {/each}
   <path d={BODY} class="body" />

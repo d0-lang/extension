@@ -5,7 +5,7 @@ type Shown = {
   /** The connected pads. `readable` is whether their buttons are known. */
   pads: Array<{ name: string; readable: boolean }>
   pressed: Array<PadButton>
-  /** Whether a button is down that does nothing in DaDict, like a trigger. */
+  /** Whether a button is down that does nothing in DaDict, like Select. */
   other: boolean
   /** The right stick, from -1 for up to 1 for down. */
   stick: number
@@ -21,9 +21,11 @@ export class LivePads {
 
   private read = () => {
     const pads = readPads()
-    const pressed = [...new Set(pads.flatMap((pad) => [...pressedOn(pad)]))]
+    const held = new Set(this.shown.pressed)
+    const pressed = [...new Set(pads.flatMap((pad) => [...pressedOn(pad, held)]))]
     const other = pads.some(
-      (pad) => isReadable(pad) && pad.buttons.some(({ pressed }) => pressed) && pressedOn(pad).size === 0,
+      (pad) =>
+        isReadable(pad) && pad.buttons.some(({ pressed }) => pressed) && pressedOn(pad, held).size === 0,
     )
     const now: Shown = {
       pads: pads.map((pad) => ({ name: padName(pad.id), readable: isReadable(pad) })),

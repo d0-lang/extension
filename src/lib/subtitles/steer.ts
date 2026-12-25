@@ -228,9 +228,11 @@ export const createSteering = (
         seek(video, video.currentTime + SKIP_SECONDS)
         break
       case "x":
+      case "lt":
         openControls()?.play()
         break
       case "y":
+      case "rt":
         openControls()?.keep()
         break
     }
