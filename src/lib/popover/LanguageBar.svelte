@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left"
+  import ChevronRight from "@lucide/svelte/icons/chevron-right"
   import Keycap from "$lib/components/Keycap.svelte"
   import type { BoundRoute } from "$lib/dict/lookup"
   import { pairName } from "$lib/languages"
@@ -172,7 +174,8 @@
   <Keycap
     bind:ref={previous}
     class={["shrink-0", byPad ? "rounded-full" : "touch:hidden"]}
-    title={byPad ? "Left stick: previous language" : "Previous language"}>{byPad ? "◀ L" : "Z"}</Keycap
+    title={byPad ? "Left stick: previous language" : "Previous language"}
+    >{#if byPad}<ChevronLeft class="-mx-0.5 size-2.5! opacity-60" aria-hidden="true" />L{:else}Z{/if}</Keycap
   >
   <div
     bind:this={strip}
@@ -224,6 +227,7 @@
   <Keycap
     bind:ref={next}
     class={["shrink-0", byPad ? "rounded-full" : "touch:hidden"]}
-    title={byPad ? "Left stick: next language" : "Next language"}>{byPad ? "L ▶" : "C"}</Keycap
+    title={byPad ? "Left stick: next language" : "Next language"}
+    >{#if byPad}L<ChevronRight class="-mx-0.5 size-2.5! opacity-60" aria-hidden="true" />{:else}C{/if}</Keycap
   >
 </div>
