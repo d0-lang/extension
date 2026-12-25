@@ -21,7 +21,14 @@ export type Sentence = {
   rangesOf: (match: ReadonlyArray<string>) => Array<Range>
   /** Where the looked-up word starts inside the copy of `part` that covers it. Unset when no copy does. */
   offsetIn: (part: string) => number | undefined
+  /**
+   * The letters `[from, to)` counted from the start of the looked-up word, which copy of them in `text` it is, and the
+   * range over them. Unset when they reach out of `text`.
+   */
+  partAt: (from: number, to: number) => SentencePart | undefined
 }
+
+export type SentencePart = { text: string; at: number | undefined; range: Range }
 
 /**
  * The sentence or subtitle line around `range`, with whitespace collapsed. Of a sentence over the
@@ -80,6 +87,16 @@ export const sentenceAround = (
     offsetIn: (part) => {
       const start = clicked < 0 ? undefined : placeMatch(sentence, [part], clicked)?.[0]?.[0]
       return start === undefined ? undefined : clicked - start
+    },
+    partAt: (from, to) => {
+      const start = clicked + from
+      const end = clicked + to
+      if (clicked < 0 || start < 0 || end > sentence.length || start >= end) {
+        return undefined
+      }
+      const part = sentence.slice(start, end)
+      const range = rangeIn(run, toRaw(start), toRaw(end - 1) + 1)
+      return range === undefined ? undefined : { text: part, at: copyNumber(sentence, part, start), range }
     },
   }
 }

@@ -4,6 +4,7 @@ import {
   partsCovering,
   splitBySegments,
   splitWord,
+  wordAtLetter,
   type SegmentPart,
 } from "$lib/dict/entries"
 import type { DictError } from "$lib/dict/errors"
@@ -89,34 +90,89 @@ export const shownEntries = (result: LookupReply, word: string, followed: boolea
 
 /**
  * The whole word's own entries go first in the main part, so they show before any tab is picked.
- * Unset for a followed link, whose entries no longer line up with the indexes, and for a split into one part.
+ * Unset for a split into one part. The looked-up word is `[start, end)` of the text the segments join to.
+ */
+const splitOf = (
+  entries: ReadonlyArray<LookupEntry>,
+  segments: ReadonlyArray<LookupSegment>,
+  start: number,
+  end: number,
+): Split | undefined => {
+  const { whole: wholeEntries, parts } = splitBySegments(entries, segments)
+  if (parts.length < 2) {
+    return undefined
+  }
+  const opens = mainSegment(segments)
+  const merged = parts.map((part, index) =>
+    index === opens ? { ...part, entries: [...wholeEntries, ...part.entries] } : part,
+  )
+  const texts = parts.map(({ text }) => text)
+  const isWhole = start <= 0 && end >= texts.join("").length
+  return {
+    parts: merged,
+    opens,
+    whole: wholeEntries.length,
+    clicked: isWhole ? [] : partsCovering(texts, start, end),
+  }
+}
+
+/** Letters `[from, to)` counted from the start of the looked-up word, so before it when negative. */
+export type LetterSpan = { from: number; to: number }
+
+/**
+ * What the popover opens on. `span` is the clicked word, when the looked-up one was cut across several and only that
+ * one shows.
+ */
+export type Opened = {
+  entries: Array<LookupEntry>
+  split: Split | undefined
+  span: LetterSpan | undefined
+}
+
+/**
+ * The entries to show for `word` and how they divide. Of a split over several words, only the one that holds `letter`
+ * of `word`, or all of them without a `letter`, as for a selection.
+ * A followed link has no split, since its entries no longer line up with the indexes.
  * `offsetIn` finds where `word` starts inside the longer word around it, when it can tell.
  */
-export const shownSplit = (
+export const openedReply = (
   result: LookupReply,
   word: string,
   followed: boolean,
   offsetIn: ((part: string) => number | undefined) | undefined,
-): Split | undefined => {
+  letter: number | undefined,
+): Opened => {
   if (!result.ok || followed || result.segments === undefined) {
-    return undefined
+    return { entries: shownEntries(result, word, followed), split: undefined, span: undefined }
   }
-  const { whole: wholeEntries, parts } = splitBySegments(result.entries, result.segments)
-  if (parts.length < 2) {
-    return undefined
+  const { entries, segments } = result
+  const whole = splitWord(segments, entries, word) ?? word
+  const start = whole === word ? 0 : (offsetIn?.(whole) ?? whole.indexOf(word))
+  const end = start + word.length
+  const clicked = letter === undefined ? undefined : wordAtLetter(segments, start + letter)
+  if (clicked === undefined) {
+    return { entries, split: splitOf(entries, segments, start, end), span: undefined }
   }
-  const opens = mainSegment(result.segments)
-  const merged = parts.map((part, index) =>
-    index === opens ? { ...part, entries: [...wholeEntries, ...part.entries] } : part,
+  const { from, to } = clicked
+  const own = segments.slice(clicked.first, clicked.end)
+  const others = new Set(
+    segments.flatMap((segment) => (own.includes(segment) ? [] : (segment.entries ?? []))),
   )
-  const shown = { parts: merged, opens, whole: wholeEntries.length }
-  const whole = splitWord(result.segments, result.entries, word) ?? word
-  if (whole === word) {
-    return { ...shown, clicked: [] }
+  const kept = [...entries.keys()].filter((index) => !others.has(index))
+  const shown = kept.map((index) => {
+    const { match, ...entry } = entries[index]!
+    // All the words together, which only said what the segments split.
+    return match === undefined || (match.length === 1 && match[0] === whole) ? entry : { ...entry, match }
+  })
+  const moved = own.map((segment) => ({
+    ...segment,
+    entries: (segment.entries ?? []).map((index) => kept.indexOf(index)),
+  }))
+  return {
+    entries: shown,
+    split: splitOf(shown, moved, start - from, end - from),
+    span: { from: from - start, to: to - start },
   }
-  const start = offsetIn?.(whole) ?? whole.indexOf(word)
-  const texts = parts.map(({ text }) => text)
-  return { ...shown, clicked: partsCovering(texts, start, start + word.length) }
 }
 
 /**

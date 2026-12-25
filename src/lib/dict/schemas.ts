@@ -140,6 +140,8 @@ const lookupEntrySchema = z.object({
 const lookupSegmentSchema = z.object({
   text: z.string(),
   entries: z.optional(z.array(z.int().check(z.minimum(0)))),
+  /** The word it belongs to in a split over several, counted from 0. One that is no number breaks the count, not the split. */
+  word: z.catch(z.optional(z.number()), -1),
 })
 
 export const lookupResultSchema = z.object({

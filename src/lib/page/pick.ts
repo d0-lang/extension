@@ -1,6 +1,6 @@
 /** What the user right-clicked: read on `contextmenu`, because the page may change before the menu item is pressed. */
 import { sentenceAround, type Sentence } from "./sentence"
-import { indexIn, joinedInWord, rangeIn, runAround, textRects } from "./text"
+import { indexIn, joinedInWord, letterAt, rangeIn, runAround, textRects } from "./text"
 import { tokensAt } from "$lib/tokenize"
 
 export type AnchorRect = { top: number; bottom: number; left: number; right: number }
@@ -13,6 +13,8 @@ export type Picked = {
   element: Element | null
   /** Covers `underCursor`, to mark it on the page. */
   range: Range | undefined
+  /** Which letter of `underCursor` the cursor is on, from 0. */
+  letter: number | undefined
   /** The sentence around whichever of `selected` and `underCursor` is set. */
   context: Sentence | undefined
 }
@@ -51,20 +53,25 @@ const tokenUnderCursor = (
   x: number,
   y: number,
   locale: string | undefined,
-): { word: string; range: Range } | undefined => {
+): { word: string; range: Range; letter: number } | undefined => {
   const caret = caretAt(x, y)
   if (caret === undefined || !(caret.node instanceof Text)) {
     return undefined
   }
   // Only what the page shows as one word, unlike the sentence, which reads the block's text as markup joins it.
   const run = runAround(caret.node, MAX_WORD_CHARS, joinedInWord)
-  return tokensAt(run.text, indexIn(run, caret.node, caret.offset), locale)
+  const token = tokensAt(run.text, indexIn(run, caret.node, caret.offset), locale)
     .flatMap(({ start, end }) => {
       const range = rangeIn(run, start, end)
-      // Not `range.toString()`, which would take in ruby readings.
-      return range === undefined ? [] : [{ word: run.text.slice(start, end), range }]
+      return range === undefined ? [] : [{ start, end, range }]
     })
     .find(({ range }) => isOnRange(range, x, y))
+  if (token === undefined) {
+    return undefined
+  }
+  const { start, end, range } = token
+  // Not `range.toString()`, which would take in ruby readings.
+  return { word: run.text.slice(start, end), range, letter: letterAt(run, start, end, x, y) }
 }
 
 /** The box around the text in `range`. Not `range.getBoundingClientRect()`, which takes in ruby readings and padding. */
@@ -81,8 +88,17 @@ const textBox = (range: Range): AnchorRect => {
   }
 }
 
-/** `range` covers `word`, for reading the sentence around it once the word is shown. */
-export type WordHit = { word: string; anchor: AnchorRect; element: Element | null; range: Range }
+/**
+ * `range` covers `word`, for reading the sentence around it once the word is shown. `letter` is the one of `word`
+ * pointed at, from 0, which is the first when nothing points at one, as with a gamepad.
+ */
+export type WordHit = {
+  word: string
+  anchor: AnchorRect
+  element: Element | null
+  range: Range
+  letter: number
+}
 
 /** The word under the cursor, ignoring any selection. */
 export const wordAt = (x: number, y: number, locale: string | undefined): WordHit | undefined => {
@@ -94,6 +110,7 @@ export const wordAt = (x: number, y: number, locale: string | undefined): WordHi
         anchor: textBox(token.range),
         element: token.range.startContainer.parentElement,
         range: token.range,
+        letter: token.letter,
       }
 }
 
@@ -137,6 +154,7 @@ export const pickAt = (x: number, y: number, target: Element | null, locale: str
       anchor: hasArea(selected.anchor) ? selected.anchor : point,
       element: selected.element,
       range: undefined,
+      letter: undefined,
       context: selected.context,
     }
   }
@@ -147,6 +165,7 @@ export const pickAt = (x: number, y: number, target: Element | null, locale: str
     anchor: hit?.anchor ?? point,
     element: target,
     range: hit?.range,
+    letter: hit?.letter,
     context: hit === undefined ? undefined : sentenceAround(hit.range, hit.word, locale),
   }
 }

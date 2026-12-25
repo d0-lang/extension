@@ -55,14 +55,17 @@ const start = (ctx: ContentScriptContext) => {
     useSubtitles(captions)
   }
 
-  const openPicked = ({ selectionText }: OpenLookupMessage) =>
-    open(
+  const openPicked = ({ selectionText }: OpenLookupMessage) => {
+    const underCursor = pickedUnderCursor(picked, selectionText)
+    return open(
       pickedWord(picked, selectionText),
       picked?.anchor ?? NO_ANCHOR,
       picked?.element ?? null,
-      pickedUnderCursor(picked, selectionText) ? picked?.range : undefined,
+      underCursor ? picked?.range : undefined,
+      underCursor ? picked?.letter : undefined,
       pickedContext(picked, pickedWord(picked, selectionText)),
     )
+  }
 
   listenWhileValid(ctx, browser.runtime.onMessage, (message: unknown) => {
     if (isOpenLookupMessage(message)) {

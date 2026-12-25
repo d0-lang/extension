@@ -24,7 +24,7 @@ const hitOnPage = (): WordHit => {
   const range = document.createRange()
   range.selectNodeContents(document.body)
   const anchor = { top: 0, bottom: 0, left: 0, right: 0 }
-  return { word: "słowo", anchor, element: document.body, range }
+  return { word: "słowo", anchor, element: document.body, range, letter: 0 }
 }
 
 it("keeps an Escape that cancels a popover still opening from the page", async () => {

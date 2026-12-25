@@ -4,6 +4,7 @@ import type { SubtitleSettings } from "$lib/storage"
 import { createRows, type Place, type Shown } from "$lib/subtitles/rows"
 import rowsCss from "$lib/subtitles/rows.css?inline"
 import type { WordHit } from "../page/pick"
+import { letterAt, type TextRun } from "../page/text"
 import { isFromUser } from "../page/user-input"
 import { highlightRanges, type Paint } from "../popover/highlight"
 import { safeArea, shiftInto } from "./area"
@@ -168,14 +169,33 @@ const tint = (root: HTMLElement, ranges: ReadonlyArray<Range>): (() => void) => 
   }
 }
 
-/** A click on `word`, which holds a reading's characters in a span of their own when it has one. */
-export const hitOn = (word: HTMLElement): WordHit | undefined => {
+/** The letter of `word` at `x`, `y`, from 0. */
+const letterOn = (word: HTMLElement, x: number, y: number): number => {
+  const run: TextRun = { text: "", nodes: [] }
+  for (const node of textsOf(word)) {
+    run.nodes.push({ node, start: run.text.length })
+    run.text += node.data
+  }
+  return letterAt(run, 0, run.text.length, x, y)
+}
+
+/**
+ * A click on `word`, which holds a reading's characters in a span of their own when it has one. Without `point`, as
+ * with a gamepad, it is on the first letter.
+ */
+export const hitOn = (word: HTMLElement, point?: { x: number; y: number }): WordHit | undefined => {
   const range = textRangeOf(word)
   if (range === undefined) {
     return undefined
   }
   const { top, bottom, left, right } = range.getBoundingClientRect()
-  return { word: range.toString(), anchor: { top, bottom, left, right }, element: word, range }
+  return {
+    word: range.toString(),
+    anchor: { top, bottom, left, right },
+    element: word,
+    range,
+    letter: point === undefined ? 0 : letterOn(word, point.x, point.y),
+  }
 }
 
 /**
@@ -336,7 +356,7 @@ export const createOverlay = (
       return
     }
     const word = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-word]") : null
-    const hit = word === null ? undefined : hitOn(word)
+    const hit = word === null ? undefined : hitOn(word, { x: event.clientX, y: event.clientY })
     if (hit !== undefined) {
       onWord(hit)
     }
