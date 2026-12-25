@@ -2,23 +2,37 @@
   import type { ClassValue } from "svelte/elements"
   import type { PadButton } from "$lib/subtitles/gamepad"
 
-  /** A pad seen from above. The `pressed` buttons light up, and the right stick leans by `stick`, from -1 to 1. */
+  /** A pad seen from the front. The `pressed` buttons light up, and the right stick leans by `stick`, from -1 to 1. */
   let {
     pressed,
     stick,
     class: className,
   }: { pressed: ReadonlyArray<PadButton>; stick: number; class?: ClassValue } = $props()
 
+  const BODY =
+    "M200 54C180 54 166 53 152 49C134 43 112 42 94 49C72 58 60 74 52 98C40 134 31 176 31 212C31 242 44 260 64 260C85 260 96 242 108 224C118 208 130 200 150 200C166 200 184 200 200 200C216 200 234 200 250 200C270 200 282 208 292 224C304 242 315 260 336 260C356 260 369 242 369 212C369 176 360 134 348 98C340 74 328 58 306 49C288 42 266 43 248 49C234 53 220 54 200 54z"
+  const SHOULDERS: Array<{ button: PadButton; label: string; x: number; path: string }> = [
+    {
+      button: "lb",
+      label: "LB",
+      x: 119,
+      path: "M64 78C70 48 88 29 116 26C136 24 152 30 159 43C161 48 160 53 158 58L150 70z",
+    },
+    {
+      button: "rb",
+      label: "RB",
+      x: 281,
+      path: "M336 78C330 48 312 29 284 26C264 24 248 30 241 43C239 48 240 53 242 58L250 70z",
+    },
+  ]
   const FACE: Array<{ button: PadButton; label: string; x: number; y: number }> = [
-    { button: "y", label: "Y", x: 236, y: 58 },
-    { button: "x", label: "X", x: 214, y: 80 },
-    { button: "b", label: "B", x: 258, y: 80 },
-    { button: "a", label: "A", x: 236, y: 102 },
+    { button: "y", label: "Y", x: 288, y: 82 },
+    { button: "x", label: "X", x: 264, y: 106 },
+    { button: "b", label: "B", x: 312, y: 106 },
+    { button: "a", label: "A", x: 288, y: 130 },
   ]
-  const SHOULDERS: Array<{ button: PadButton; label: string; x: number }> = [
-    { button: "lb", label: "LB", x: 56 },
-    { button: "rb", label: "RB", x: 208 },
-  ]
+  const CROSS =
+    "M-7-18a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v11h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-11v11a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3v-11h-11a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h11z"
   /** The D-pad's arms, each turned from the one that points up. */
   const ARMS: Array<{ button: PadButton; turn: number }> = [
     { button: "up", turn: 0 },
@@ -29,62 +43,115 @@
   /** How far a stick leans when pushed all the way. */
   const LEAN = 7
 
-  const shape = (button: PadButton) => [
-    "stroke-control",
-    pressed.includes(button) ? "fill-primary" : "fill-background",
-  ]
-  const text = (button: PadButton) =>
-    pressed.includes(button) ? "fill-primary-foreground" : "fill-muted-foreground"
+  const isOn = (button: PadButton) => pressed.includes(button)
 </script>
 
-<svg viewBox="0 0 320 200" class={className} stroke-width="1.5" aria-hidden="true">
-  {#each SHOULDERS as { button, label, x } (button)}
-    <rect {x} y="10" width="56" height="30" rx="10" class={shape(button)} />
-    <text x={x + 28} y="24" class={text(button)}>{label}</text>
-  {/each}
-  <path
-    d="M84 32h152c30 0 45 18 53 50l17 68c6 26-7 42-24 42-15 0-23-9-33-24l-9-14c-4-6-9-9-17-9H97c-8 0-13 3-17 9l-9 14c-10 15-18 24-33 24-17 0-30-16-24-42l17-68c8-32 23-50 53-50z"
-    class="fill-card stroke-control"
-  />
-  <g class="fill-muted stroke-border">
-    <circle cx="84" cy="80" r="20" />
-    <circle cx="84" cy="80" r="13" class="fill-background" />
-    <circle cx="196" cy="124" r="20" />
-    <rect x="133" y="73" width="14" height="10" rx="5" class="fill-background" />
+{#snippet stickAt(x: number, y: number, lean: number)}
+  <circle cx={x} cy={y} r="27" class="well" />
+  <g class={["key", lean !== 0 && "on"]} transform="translate({x} {y + lean * LEAN})">
+    <circle r="19" />
+    <circle r="13" class="ring" />
   </g>
-  <circle
-    cx="196"
-    cy={124 + stick * LEAN}
-    r="13"
-    class={["stroke-control", stick === 0 ? "fill-background" : "fill-primary"]}
-  />
-  <g transform="translate(124 124)">
+{/snippet}
+
+<svg viewBox="28 22 344 242" class={className} aria-hidden="true">
+  {#each SHOULDERS as { button, label, x, path } (button)}
+    <g class={["key", isOn(button) && "on"]}>
+      <path d={path} />
+      <text {x} y="35.5">{label}</text>
+    </g>
+  {/each}
+  <path d={BODY} class="body" />
+
+  <!-- Not used, so they never light up. -->
+  <circle cx="200" cy="82" r="11" class="well" />
+  <rect x="168" y="102" width="15" height="9" rx="4.5" class="well" />
+  {@render stickAt(112, 106, 0)}
+
+  {@render stickAt(247, 160, stick)}
+  <circle cx="153" cy="160" r="27" class="well" />
+  <g transform="translate(153 160)">
+    <path d={CROSS} class="key" />
     {#each ARMS as { button, turn } (button)}
-      <g transform="rotate({turn})">
-        <path d="M-7-7v-13a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v13l-7 7z" class={shape(button)} />
-        <path d="M-3.5-13.5 0-17.5 3.5-13.5z" class={text(button)} stroke="none" />
+      <g class={["key", isOn(button) && "on"]} transform="rotate({turn})">
+        {#if isOn(button)}<path d="M-7-18a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v11l-7 7-7-7z" />{/if}
+        <path d="M-3-12.5 0-16l3 3.5z" class="arrow" />
       </g>
     {/each}
   </g>
-  <rect x="173" y="73" width="14" height="10" rx="5" class={shape("start")} />
-  <text x="180" y="63" class="fill-muted-foreground small">Start</text>
+  <g class={["key", isOn("start") && "on"]}>
+    <rect x="217" y="102" width="15" height="9" rx="4.5" />
+  </g>
+  <text x="224.5" y="121" class="small">Start</text>
   {#each FACE as { button, label, x, y } (button)}
-    <circle cx={x} cy={y} r="12" class={shape(button)} />
-    <text {x} {y} class={text(button)}>{label}</text>
+    <g class={["key", isOn(button) && "on"]}>
+      <circle cx={x} cy={y} r="13" />
+      <text {x} {y}>{label}</text>
+    </g>
   {/each}
 </svg>
 
 <style>
+  svg {
+    --body: oklch(0.97 0 0);
+    --well: oklch(0.91 0 0);
+    --key: oklch(1 0 0);
+    --line: oklch(0.8 0 0);
+    --label: oklch(0.45 0 0);
+  }
+
+  :global(.dark) svg {
+    --body: oklch(0.225 0 0);
+    --well: oklch(0.16 0 0);
+    --key: oklch(0.3 0 0);
+    --line: oklch(0.42 0 0);
+    --label: oklch(0.75 0 0);
+  }
+
+  .body {
+    fill: var(--body);
+    stroke: var(--line);
+  }
+
+  .well {
+    fill: var(--well);
+  }
+
+  .key {
+    fill: var(--key);
+    stroke: var(--line);
+  }
+
+  .on {
+    --key: var(--sidebar-primary);
+    --label: oklch(1 0 0);
+  }
+
+  .ring {
+    fill: none;
+    opacity: 0.6;
+  }
+
+  .on .ring {
+    stroke: var(--label);
+  }
+
+  .arrow {
+    fill: var(--label);
+    stroke: var(--label);
+    stroke-linejoin: round;
+  }
+
   text {
-    font-size: 11px;
+    fill: var(--label);
+    stroke: none;
+    font-size: 12px;
     font-weight: 600;
     text-anchor: middle;
     dominant-baseline: central;
-    stroke: none;
   }
 
   .small {
-    font-size: 9px;
-    font-weight: 500;
+    font-size: 8.5px;
   }
 </style>
