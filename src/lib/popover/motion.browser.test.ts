@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { dip, glider, sideOf, slideIn } from "./motion"
+import { dip, flick, glider, sideOf, slideIn } from "./motion"
 
 afterEach(() => document.body.replaceChildren())
 
@@ -144,5 +144,18 @@ describe("dip", () => {
     animation!.finish()
     expect(getComputedStyle(keycap).translate).toBe("none")
     expect(() => dip(null)).not.toThrow()
+  })
+})
+
+describe("flick", () => {
+  it("moves the cap from the middle to where it leans", () => {
+    const cap = document.body.appendChild(document.createElement("div"))
+    flick(cap, -2.5)
+    const [move] = cap.getAnimations()
+    move!.pause()
+    move!.currentTime = 0
+    expect(getComputedStyle(cap).translate).toBe("-2.5px")
+    cap.remove()
+    expect(() => flick(undefined, 1)).not.toThrow()
   })
 })

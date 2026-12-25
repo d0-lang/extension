@@ -115,3 +115,13 @@ export const dip = (keycap: Element | null | undefined) => {
   const lit = { color: "var(--foreground)" }
   keycap.animate([lit, { ...lit, offset: 0.4 }, {}], SLIDE_MS)
 }
+
+/** Moves a drawn stick's `cap` from the middle, `back` from where it leans, to there, as the real one is pushed. */
+export const flick = (cap: Element | null | undefined, back: number) => {
+  if (cap === null || cap === undefined || still()) {
+    return
+  }
+  cap.animate([{ translate: `${back}px 0` }, { translate: "0 0" }], { duration: DIP_MS, easing: "ease-out" })
+  const lit = { color: "var(--foreground)" }
+  cap.animate([lit, { ...lit, offset: 0.4 }, {}], SLIDE_MS)
+}
