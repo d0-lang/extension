@@ -18,7 +18,7 @@ export type PadButton =
   | "stickLeft"
   | "stickRight"
 
-export type Pad = Pick<Gamepad, "mapping" | "axes"> & {
+export type Pad = Pick<Gamepad, "index" | "mapping" | "axes"> & {
   buttons: ReadonlyArray<Pick<GamepadButton, "pressed" | "value">>
 }
 
@@ -114,10 +114,11 @@ export const pressesOther = (pad: Pad): boolean => {
 
 /** Reads what is pressed on each pad, from one frame to the next. What one pad holds says nothing about another's. */
 export const createPressReader = (): ((pads: ReadonlyArray<Pad>) => Set<PadButton>) => {
-  let held: Array<Set<PadButton>> = []
+  /** By the pad's own index, as the list closes up when one disconnects. */
+  let held = new Map<number, Set<PadButton>>()
   return (pads) => {
-    held = pads.map((pad, index) => pressedOn(pad, held[index]))
-    return new Set(held.flatMap((pressed) => [...pressed]))
+    held = new Map(pads.map((pad) => [pad.index, pressedOn(pad, held.get(pad.index))]))
+    return new Set([...held.values()].flatMap((pressed) => [...pressed]))
   }
 }
 

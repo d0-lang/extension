@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { isReadable, followPads, pressedOn, pressesOther, stickOn } from "./gamepad"
 
 const pad = (mapping: string, buttons: number, pressed: Array<number> = [], axes: Array<number> = []) => ({
+  index: 0,
   mapping: mapping as GamepadMappingType,
   buttons: Array.from({ length: buttons }, (_, index) => ({
     pressed: pressed.includes(index),
@@ -127,11 +128,28 @@ describe("followPads", () => {
     // An axis says 0 until it first moves, which reads as half a pull.
     const resting = pad("", 11, [], [0, 0, 0, 0, 0, 0, 0, 0])
     let pulled: Array<number> = []
-    const frame = followPads({ press, scroll: () => {} }, () => [resting, pad("standard", 17, pulled)])
+    const frame = followPads({ press, scroll: () => {} }, () => [
+      { ...resting, index: 1 },
+      pad("standard", 17, pulled),
+    ])
     for (const [now, buttons] of [[7], [], [7]].entries()) {
       pulled = buttons
       frame(now * 16)
     }
+    expect(press.mock.calls).toEqual([["rt"], ["rt"]])
+  })
+
+  it("drops what a pad held when it disconnects", () => {
+    const press = vi.fn()
+    const pulling = pad("standard", 17, [7])
+    const other = (value: number) => ({ ...pad("", 11, [], [0, 0, 0, 0, 0, value, 0, 0]), index: 1 })
+    let pads = [pulling, other(0)]
+    const frame = followPads({ press, scroll: () => {} }, () => pads)
+    frame(0)
+    pads = [other(0)]
+    frame(16)
+    pads = [other(1)]
+    frame(32)
     expect(press.mock.calls).toEqual([["rt"], ["rt"]])
   })
 })
