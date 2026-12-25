@@ -6,7 +6,7 @@ import { isFromUser } from "../page/user-input"
 import { openControls } from "../popover/keyboard"
 import type { Frame } from "./controller"
 import { followPads, hasPads, type PadButton } from "./gamepad"
-import { lastStarted } from "./cues"
+import { indexShowing, lastStarted } from "./cues"
 import { jumpTime, rewindOf, type Jump } from "./jump"
 import { steerActionOf } from "./keys"
 import { hitOn, type Overlay } from "./overlay"
@@ -58,10 +58,13 @@ const spokenWord = ({ frame, overlay }: { frame: Frame; overlay: Overlay }): HTM
   const { video, track, shiftMs = 0 } = frame
   const ms = video.currentTime * 1000 - shiftMs
   const heardMs = video.paused ? ms : ms - REACTION_MS * video.playbackRate
-  const showing = lastStarted(track.cues, ms)
-  const cue = track.cues[showing]
+  const showing = indexShowing(track.cues, ms)
+  const cue = showing === undefined ? undefined : track.cues[showing]
+  if (showing === undefined || cue === undefined) {
+    return undefined
+  }
   const before = wordsIn(overlay).findLast((word) => word.closest("[data-previous]") !== null)
-  if (cue === undefined || (before !== undefined && lastStarted(track.cues, heardMs) < showing)) {
+  if (before !== undefined && lastStarted(track.cues, heardMs) < showing) {
     return before
   }
   const parts = [
