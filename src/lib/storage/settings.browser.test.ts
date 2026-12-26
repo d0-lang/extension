@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { getTextScale } from "./settings"
+import { getSubtitleSettings, getTextScale } from "./settings"
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -11,4 +11,13 @@ it.each([
   vi.stubGlobal("browser", { storage: { local: { get: async () => stored } } })
   vi.stubGlobal("matchMedia", () => ({ matches: phone }))
   expect(await getTextScale()).toBe(scale)
+})
+
+it.each([
+  ["the usual until one is picked", {}, 1],
+  ["the picked one", { subtitleScale: 0.75 }, 0.75],
+  ["the usual when the stored one is not on offer", { subtitleScale: 40 }, 1],
+])("the subtitle size is %s", async (_, stored, scale) => {
+  vi.stubGlobal("browser", { storage: { local: { get: async () => stored } } })
+  expect((await getSubtitleSettings()).scale).toBe(scale)
 })

@@ -13,8 +13,10 @@
     setSubtitleLongLines,
     setSubtitlePosition,
     setSubtitlePrevious,
+    setSubtitleScale,
     setSubtitleCalm,
     setSubtitleSlide,
+    SUBTITLE_SCALES,
     type SubtitlePosition,
     type SubtitleSettings,
   } from "$lib/storage"
@@ -61,6 +63,12 @@
   const onSlide = async (checked: boolean) => {
     settings = { ...settings, slide: checked }
     await setSubtitleSlide(checked)
+  }
+
+  const onScale = async (next: string) => {
+    const scale = Number(next)
+    settings = { ...settings, scale }
+    await setSubtitleScale(scale)
   }
 
   const onPosition = async (next: string) => {
@@ -156,6 +164,23 @@
           checked={settings.longLines}
           onCheckedChange={(checked) => void onLongLines(checked)}
         />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+        <div class="flex flex-col gap-0.5">
+          <p class="text-sm font-medium">Text size</p>
+          <p class="text-muted-foreground text-sm">How large subtitles are on videos.</p>
+        </div>
+        <Choice
+          variant="outline"
+          size="sm"
+          value={String(settings.scale)}
+          onPick={(next) => void onScale(next)}
+          aria-label="Text size"
+        >
+          {#each SUBTITLE_SCALES as scale (scale)}
+            <ToggleGroupItem value={String(scale)}>{Math.round(scale * 100)}%</ToggleGroupItem>
+          {/each}
+        </Choice>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-4 p-4">
         <div class="flex flex-col gap-0.5">

@@ -16,6 +16,9 @@ export const TEXT_SCALES: ReadonlyArray<number> = [1, 1.15, 1.3, 1.5]
 /** The same for a popover opened with a gamepad, which is likely read from further away. */
 export const PAD_TEXT_SCALES: ReadonlyArray<number> = [1, 1.25, 1.5, 1.75, 2]
 
+/** How large subtitles are, times the size they have for the player's. */
+export const SUBTITLE_SCALES: ReadonlyArray<number> = [0.75, 1, 1.25]
+
 /** Where subtitles start in the player, before a drag moves them. */
 export type SubtitlePosition = "bottom" | "top"
 
@@ -30,6 +33,8 @@ export type SubtitleSettings = {
   /** Whether a track whose cues mostly change within a couple of seconds shows without the slide. */
   calm: boolean
   position: SubtitlePosition
+  /** One of `SUBTITLE_SCALES`. */
+  scale: number
   /** Whether the colours, italics and places subtitles come with show. */
   styles: boolean
   /** Whether subtitles fill the player's width rather than keep their line breaks. YouTube's auto captions are also cut wider. */
@@ -45,6 +50,7 @@ const empty = {
     slide: true,
     calm: true,
     position: "bottom",
+    scale: 1,
     styles: true,
     longLines: false,
   } as SubtitleSettings,
@@ -82,6 +88,7 @@ export const SUBTITLE_KEYS = [
   "subtitleSlide",
   "subtitleCalm",
   "subtitlePosition",
+  "subtitleScale",
   "subtitleStyles",
   "subtitleLongLines",
 ]
@@ -92,6 +99,7 @@ export const getSubtitleSettings = async (): Promise<SubtitleSettings> => {
     subtitleSlide,
     subtitleCalm,
     subtitlePosition,
+    subtitleScale,
     subtitleStyles,
     subtitleLongLines,
   } = await browser.storage.local.get(SUBTITLE_KEYS)
@@ -103,6 +111,10 @@ export const getSubtitleSettings = async (): Promise<SubtitleSettings> => {
       typeof subtitlePosition === "string" && subtitlePositions.includes(subtitlePosition)
         ? (subtitlePosition as SubtitlePosition)
         : empty.subtitles.position,
+    scale:
+      typeof subtitleScale === "number" && SUBTITLE_SCALES.includes(subtitleScale)
+        ? subtitleScale
+        : empty.subtitles.scale,
     styles: typeof subtitleStyles === "boolean" ? subtitleStyles : empty.subtitles.styles,
     longLines: typeof subtitleLongLines === "boolean" ? subtitleLongLines : empty.subtitles.longLines,
   }
@@ -130,6 +142,10 @@ export const setSubtitleCalm = async (subtitleCalm: boolean): Promise<void> => {
 
 export const setSubtitlePosition = async (subtitlePosition: SubtitlePosition): Promise<void> => {
   await browser.storage.local.set({ subtitlePosition })
+}
+
+export const setSubtitleScale = async (subtitleScale: number): Promise<void> => {
+  await browser.storage.local.set({ subtitleScale })
 }
 
 /** Whether the extension shows the subtitles of videos on other sites, from the tracks they give the browser. */

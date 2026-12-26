@@ -68,9 +68,10 @@
       bind:this={root}
       data-dadict-captions
       class={[
-        "absolute left-1/2 w-max max-w-[90%] -translate-x-1/2 [--dadict-caption-size:15px]",
+        "absolute left-1/2 w-max max-w-[90%] -translate-x-1/2",
         settings.position === "top" ? "top-[6%]" : "bottom-[6%]",
       ]}
+      style:--dadict-caption-size={`${15 * settings.scale}px`}
     ></div>
   </div>
   <Choice

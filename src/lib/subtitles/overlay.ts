@@ -19,6 +19,8 @@ const STYLE_ID = "dadict-captions-style"
 const SIZE_RATIO = 0.045
 const MIN_SIZE_PX = 14
 const MAX_SIZE_PX = 44
+/** However small the viewer picks, as in a phone's upright player. */
+const MIN_SCALED_PX = 12
 
 /** Kept from the player, which would take them as play, pause, fullscreen or a drag. */
 const SWALLOWED = [
@@ -322,7 +324,7 @@ export const createOverlay = (
 
   const resize = new ResizeObserver(() => {
     const size = Math.min(MAX_SIZE_PX, Math.max(MIN_SIZE_PX, player.clientHeight * SIZE_RATIO))
-    setProperty("--dadict-caption-size", `${size}px`)
+    setProperty("--dadict-caption-size", `${Math.max(MIN_SCALED_PX, size * settings.scale)}px`)
     clearBars(true)
     place()
   })

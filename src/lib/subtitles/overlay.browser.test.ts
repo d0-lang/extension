@@ -447,6 +447,26 @@ describe("dragging", () => {
     expect(shown.top).toBeGreaterThan(box.getBoundingClientRect().top + box.clientHeight / 2)
   })
 
+  it.each([
+    ["the usual size", 540, 1, 24.3],
+    ["smaller", 540, 0.75, 18.225],
+    ["larger", 540, 1.25, 30.375],
+    ["larger than usual in a tall player", 1440, 1.25, 55],
+    ["larger in a phone's upright player", 219, 1.25, 17.5],
+    ["still readable when smaller there", 219, 0.75, 12],
+  ])("draws the subtitles and the translation %s", async (_, height, scale, size) => {
+    const box = player()
+    box.style.height = `${height}px`
+    createOverlay(ctx(), box, HOST, () => {}, { ...SETTINGS, scale }).show({ text: "Mamy gościa." }, "pl", {
+      cue: { text: "We have a guest." },
+      lang: "en",
+    })
+    for (const name of ["captions", "translation"]) {
+      const element = document.querySelector(`[data-dadict-${name}]`)!
+      await expect.poll(() => parseFloat(getComputedStyle(element).fontSize)).toBeCloseTo(size, 1)
+    }
+  })
+
   it("puts the subtitles back where they start", () => {
     const overlay = createOverlay(ctx(), player(), HOST, () => {}, SETTINGS)
     overlay.show({ text: "Mamy gościa." }, "pl")
