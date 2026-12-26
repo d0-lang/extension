@@ -175,6 +175,7 @@
           size="sm"
           value={String(settings.scale)}
           onPick={(next) => void onScale(next)}
+          aria-label="Text size"
         >
           {#each SUBTITLE_SCALES as scale (scale)}
             <ToggleGroupItem value={String(scale)}>{Math.round(scale * 100)}%</ToggleGroupItem>
