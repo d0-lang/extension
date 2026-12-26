@@ -450,7 +450,7 @@ describe("dragging", () => {
   it.each([
     ["the usual size", 540, 1, 24.3],
     ["smaller", 540, 0.75, 18.225],
-    ["larger", 540, 1.5, 36.45],
+    ["larger", 540, 1.25, 30.375],
     ["larger than usual in a tall player", 1440, 1.25, 55],
     ["larger in a phone's upright player", 219, 1.25, 17.5],
     ["still readable when smaller there", 219, 0.75, 12],

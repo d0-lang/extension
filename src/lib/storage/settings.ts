@@ -17,7 +17,7 @@ export const TEXT_SCALES: ReadonlyArray<number> = [1, 1.15, 1.3, 1.5]
 export const PAD_TEXT_SCALES: ReadonlyArray<number> = [1, 1.25, 1.5, 1.75, 2]
 
 /** How large subtitles are, times the size they have for the player's. */
-export const SUBTITLE_SCALES: ReadonlyArray<number> = [0.75, 1, 1.25, 1.5]
+export const SUBTITLE_SCALES: ReadonlyArray<number> = [0.75, 1, 1.25]
 
 /** Where subtitles start in the player, before a drag moves them. */
 export type SubtitlePosition = "bottom" | "top"
