@@ -94,6 +94,18 @@ describe("judge", () => {
     })
   })
 
+  it("uses the entry with the forms the AI names, else the kept one", () => {
+    const entry = (lemma: string) => ({ lemma, pos: "VERB" as const, senses: [{ glosses: ["to"] }] })
+    const named = (lemmas: Array<string>, kept: number, headword: string) =>
+      judge(
+        seed({ entries: lemmas.map(entry), entry: kept }),
+        line({ flag: "own", headword, note: "to cost" }),
+      )
+    const both = ["stać (stoję, stoisz)", "stać (stanę, staniesz)"]
+    expect(named(["stać", both[1]!], 0, both[1]!)).toMatchObject({ draft: { entry: 1 } })
+    expect(named(both, 1, "stać")).toMatchObject({ draft: { entry: 1 } })
+  })
+
   it("uses the word's own entry when the AI names one it has", () => {
     expect(judge(seed(), line({ flag: "own", headword: "Fang", note: "a haul" }))).toMatchObject({
       kind: "card",

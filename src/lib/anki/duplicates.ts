@@ -15,8 +15,11 @@ const searchText = (text: string): string => text.replace(/[\\"*_]/g, (char) => 
 export const wordSearch = (lemma: string): string => {
   const word = searchText(stressedHtml(lemma))
   const bare = bareLemma(lemma)
-  const other = bare === lemma ? `${word} (*)` : searchText(stressedHtml(bare))
-  return `"note:${NOTE_TYPE}" ("Word:${word}" or "Word:${other}")`
+  if (bare !== lemma) {
+    return `"note:${NOTE_TYPE}" ("Word:${word}" or "Word:${searchText(stressedHtml(bare))}")`
+  }
+  // `*` also spans brackets, so a card with two pairs is left out: it is on two words, like a pun.
+  return `"note:${NOTE_TYPE}" ("Word:${word}" or "Word:${word} (*)") -"Word:${word} (*(*"`
 }
 
 /** Which of `lemmas` Anki already has a DaDict note for, in one request. */

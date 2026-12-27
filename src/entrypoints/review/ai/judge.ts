@@ -1,6 +1,6 @@
 /** What each line of the AI's answer makes of its word: a card, a word to leave, or a line to ask for again. */
 import type { CardDraft, CardSeed } from "$lib/storage"
-import { sameWord } from "../fields"
+import { entryFor } from "../fields"
 import type { AnswerLine } from "./answer"
 import { flatSenses } from "./prompt"
 
@@ -106,12 +106,11 @@ const ownDraft = (seed: CardSeed, line: AnswerLine): { draft: CardDraft; headwor
   const kept = seed.entries[seed.entry]
   const headword = line.headword.trim()
   const own = { text: line.note, picked: true }
-  if (headword === "" || (kept !== undefined && sameWord(headword, kept.lemma))) {
-    return { draft: { entry: seed.entry, senses: [], own, ai: { flag: "own" } } }
-  }
-  const found = seed.entries.findIndex((entry) => sameWord(entry.lemma, headword))
-  if (found >= 0) {
-    return { draft: { entry: found, senses: [], own, ai: { flag: "own" } } }
+  // The kept entry first: the AI may name the word without the forms that tell it from another.
+  const named = headword === "" ? kept : entryFor(kept ? [kept, ...seed.entries] : seed.entries, headword)
+  if (headword === "" || named !== undefined) {
+    const entry = named === undefined ? seed.entry : seed.entries.indexOf(named)
+    return { draft: { entry, senses: [], own, ai: { flag: "own" } } }
   }
   return {
     draft: {

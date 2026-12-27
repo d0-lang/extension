@@ -182,6 +182,11 @@ const typed = (word: string): string => unstressed(word).normalize("NFC").toLowe
 /** Whether two words are the same, as typed. */
 export const sameWord = (a: string, b: string): boolean => isSameLemma(typed(a), typed(b))
 
+/** The entry for `word`: one with the same forms or none before one that only `sameWord` takes for it. */
+export const entryFor = (entries: ReadonlyArray<LookupEntry>, word: string): LookupEntry | undefined =>
+  entries.find(({ lemma }) => typed(lemma) === typed(word)) ??
+  entries.find(({ lemma }) => sameWord(lemma, word))
+
 /**
  * The entry whose reading, IPA, part of speech and recording the card gets: the first with senses picked. With only
  * the written meaning, the drafted entry, unless the card is on another word than its lemma.
