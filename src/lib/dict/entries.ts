@@ -21,6 +21,17 @@ const wordsOf = (text: string): Array<string> =>
 // Brackets hold what is learned with a word but not written with it in text, like a Latvian verb's key forms.
 const withoutBrackets = (lemma: string): string => lemma.replace(/\([^()]*\)/gu, " ")
 
+/** `lemma` without its bracketed parts: `nogrimt` of `nogrimt (nogrimstu, nogrimu)`. */
+export const bareLemma = (lemma: string): string =>
+  withoutBrackets(lemma).replace(/\s+/gu, " ").trim() || lemma
+
+/**
+ * True if `a` and `b` name one word. A server may start showing a word's forms in brackets, so a lemma without them
+ * is the same word as one with them. Different forms are different words, like Polish `stać (stoję)` and `stać (stanę)`.
+ */
+export const isSameLemma = (a: string, b: string): boolean =>
+  a === b || bareLemma(a) === b || a === bareLemma(b)
+
 /** A target's words outside brackets, when those are some but not all of its words. */
 const bareRunOf = (target: string): Array<string> | undefined => {
   const bare = wordsOf(withoutBrackets(target))

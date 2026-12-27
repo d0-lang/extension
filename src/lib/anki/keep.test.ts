@@ -34,6 +34,15 @@ describe("keptStates", () => {
     })
   })
 
+  it("counts a word kept before the server showed its forms, but not one with other forms", () => {
+    const seeds = [seed("brać", "Biorę to."), seed("stać (stoję, stoisz)", "Stoję.")]
+    expect(
+      keptStates(seeds, "de-en", ["brać (biorę, bierzesz)", "stać (stanę, staniesz)"], "Biorę to."),
+    ).toEqual({
+      "brać (biorę, bierzesz)": { here: true, elsewhere: false },
+    })
+  })
+
   it("leaves out words kept in another language", () => {
     expect(keptStates([seed("Haus", "Das Haus.", "de-ru")], "de-en", ["Haus"], "Das Haus.")).toEqual({})
   })

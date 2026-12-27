@@ -1,4 +1,5 @@
 /** Keeping words from the popover for Anki, on the page they were looked up on. */
+import { isSameLemma } from "../dict/entries"
 import type { LookupEntry } from "../dict/types"
 import { askInAnki } from "../messages"
 import { addSeed, getSeeds, removeSeed, type CardSeed } from "../storage"
@@ -40,7 +41,10 @@ const keptSeeds = (
   lemma: string | undefined,
   text: string | undefined,
 ): { here: Array<CardSeed>; elsewhere: Array<CardSeed> } => {
-  const same = seeds.filter((seed) => seed.lang === lang && keptLemma(seed) === lemma)
+  const same = seeds.filter((seed) => {
+    const kept = keptLemma(seed)
+    return seed.lang === lang && kept !== undefined && lemma !== undefined && isSameLemma(kept, lemma)
+  })
   return {
     here: same.filter((seed) => seed.sentence?.text === text),
     elsewhere: same.filter((seed) => seed.sentence?.text !== text),

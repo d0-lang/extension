@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { LookupEntry } from "$lib/dict/types"
 import type { CardSeed } from "$lib/storage"
-import { boldSpans, draftSentence, markedHtml, markedSentence, noteFields } from "./fields"
+import { boldSpans, draftSentence, markedHtml, markedSentence, noteFields, sameWord } from "./fields"
 
 const entry = (lemma: string, extra: Partial<LookupEntry> = {}): LookupEntry => ({
   lemma,
@@ -76,6 +76,13 @@ describe("draftSentence", () => {
     expect(draftSentence(seed(), draft)).toBe("Der Film **fängt** um acht Uhr **an**.")
     expect(draftSentence(seed(), { ...draft, sentence: "**fängt** … **an**" })).toBe("**fängt** … **an**")
     expect(draftSentence(seed({ sentence: undefined }), draft)).toBe("")
+  })
+})
+
+describe("sameWord", () => {
+  it("ignores stress, case and forms only one of them has", () => {
+    expect(sameWord("Писать", "писа́ть (пишу́, пи́шешь)")).toBe(true)
+    expect(sameWord("stać (stoję, stoisz)", "stać (stanę, staniesz)")).toBe(false)
   })
 })
 

@@ -1,6 +1,7 @@
 /** A kept word, with the meanings picked and the text edited for it, as the fields of a DaDict note. */
 import { escapeHtml, stressedHtml } from "$lib/anki/fields"
 import type { Field } from "$lib/anki/note-type"
+import { isSameLemma } from "$lib/dict/entries"
 import { excerptAround, placeMatch } from "$lib/dict/match"
 import type { LookupEntry } from "$lib/dict/types"
 import { posName } from "$lib/popover/labels"
@@ -176,9 +177,10 @@ const ownMeaning = (draft: CardDraft): string | undefined => {
 export const hasMeaning = (seed: CardSeed, draft: CardDraft): boolean =>
   pickedEntries(seed, draft).length > 0 || ownMeaning(draft) !== undefined
 
+const typed = (word: string): string => unstressed(word).normalize("NFC").toLowerCase()
+
 /** Whether two words are the same, as typed. */
-export const sameWord = (a: string, b: string): boolean =>
-  unstressed(a).normalize("NFC").toLowerCase() === unstressed(b).normalize("NFC").toLowerCase()
+export const sameWord = (a: string, b: string): boolean => isSameLemma(typed(a), typed(b))
 
 /**
  * The entry whose reading, IPA, part of speech and recording the card gets: the first with senses picked. With only
