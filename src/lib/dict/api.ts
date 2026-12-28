@@ -31,9 +31,10 @@ import { isDowngrade, normalizeServerUrl } from "./url"
 /** Covers reading the body too, because the signal stays attached to the response. */
 const REQUEST_TIMEOUT_MS = 10_000
 
+// Redirects are refused, because they would carry a word to an address the user never added. A server moves with new_source.
 const request = ResultAsync.fromThrowable(
   (url: string, init?: RequestInit, timeoutMs: number = REQUEST_TIMEOUT_MS) =>
-    fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }),
+    fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeoutMs) }),
   fromUnknown,
 )
 

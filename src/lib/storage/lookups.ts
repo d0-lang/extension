@@ -10,7 +10,7 @@ export type LastLookup = { word: string; lang: string; server: string }
 const lastLookupKey = (tabId: number | undefined) =>
   tabId === undefined ? "lastLookup" : `lastLookup:${tabId}`
 
-const isLastLookup = (value: unknown): value is LastLookup =>
+export const isLastLookup = (value: unknown): value is LastLookup =>
   typeof (value as LastLookup | undefined)?.word === "string" &&
   typeof (value as LastLookup).lang === "string" &&
   typeof (value as LastLookup).server === "string"

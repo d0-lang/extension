@@ -16,3 +16,10 @@ export const updateSites = async <T>(update: () => Promise<T>): Promise<T> =>
  */
 export const checkInTurn = async <T>(url: string, check: () => Promise<T>): Promise<T> =>
   await navigator.locks.request(`check:${url}`, check)
+
+/**
+ * Runs `use` once everything asked for earlier on the last lookup of tab `tabId` is done, so an older lookup never
+ * replaces a newer one, and a report opens on the newest.
+ */
+export const lastLookupInTurn = async <T>(tabId: number, use: () => Promise<T>): Promise<T> =>
+  await navigator.locks.request(`lastLookup:${tabId}`, use)

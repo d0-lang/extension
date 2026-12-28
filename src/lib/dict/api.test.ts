@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { lookup } from "./api"
+import { getKey, lookup } from "./api"
 
 const URL_ = "https://dict.example"
 
@@ -28,6 +28,14 @@ describe("lookup", () => {
     expect(asked[0]!.init?.method).toBe("POST")
     expect(new Headers(asked[0]!.init?.headers).get("content-type")).toBe("application/json")
     expect(JSON.parse(asked[0]!.init?.body as string)).toEqual({ word: "Mutter & Vater", lang: "de_en" })
+  })
+
+  it("refuses redirects, so a word stays with the server it was sent to", async () => {
+    const asked = serve(() => Response.json({ entries: [] }))
+    await lookup(URL_, "Mutter", "de_en", undefined, undefined)
+    await getKey(URL_)
+
+    expect(asked.map(({ init }) => init?.redirect)).toEqual(["error", "error"])
   })
 
   it("sends the sentence, and the clicked copy as a number", async () => {
