@@ -16,7 +16,7 @@ import {
   type CardDraft,
   type CardSeed,
 } from "$lib/storage"
-import { cardWords, hasMeaning, sameWord } from "../fields"
+import { cardWords, entryFor, hasMeaning, sameWord } from "../fields"
 import type { Review } from "../review.svelte"
 import { sendCard } from "../send"
 import { readAnswer } from "./answer"
@@ -82,7 +82,7 @@ export const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<
     undefined,
   )
   return reply.ok && reply.lang === seed.lang && reply.server === server
-    ? reply.entries.find(({ lemma }) => sameWord(lemma, headword))
+    ? entryFor(reply.entries, headword)
     : undefined
 }
 

@@ -1,4 +1,5 @@
 /** Keeping words from the popover for Anki, on the page they were looked up on. */
+import { isSameLemma } from "../dict/entries"
 import type { LookupEntry } from "../dict/types"
 import { askInAnki } from "../messages"
 import { addSeed, getSeeds, removeSeed, type CardSeed } from "../storage"
@@ -35,6 +36,19 @@ export type Keeping = {
 
 const keptLemma = (seed: CardSeed): string | undefined => seed.entries[seed.entry]?.lemma
 
+/**
+ * Those of `seeds` kept as `lemma`, else those that are the same word but for its forms. None when these are several
+ * words, like both Polish `stać` for a lemma without forms: letting one go must not take the other with it.
+ */
+const seedsOf = (seeds: Array<CardSeed>, lemma: string): Array<CardSeed> => {
+  const exact = seeds.filter((seed) => keptLemma(seed) === lemma)
+  if (exact.length > 0) {
+    return exact
+  }
+  const same = seeds.filter((seed) => isSameLemma(keptLemma(seed) ?? "", lemma))
+  return new Set(same.map(keptLemma)).size === 1 ? same : []
+}
+
 /** Seeds of `lemma` in `lang`, split by whether they were kept from the sentence `text`. */
 const keptSeeds = (
   seeds: Array<CardSeed>,
@@ -42,10 +56,19 @@ const keptSeeds = (
   lemma: string | undefined,
   text: string | undefined,
 ): { here: Array<CardSeed>; elsewhere: Array<CardSeed> } => {
-  const same = seeds.filter((seed) => seed.lang === lang && keptLemma(seed) === lemma)
+  if (lemma === undefined) {
+    return { here: [], elsewhere: [] }
+  }
+  const own = seeds.filter((seed) => seed.lang === lang)
   return {
-    here: same.filter((seed) => seed.sentence?.text === text),
-    elsewhere: same.filter((seed) => seed.sentence?.text !== text),
+    here: seedsOf(
+      own.filter((seed) => seed.sentence?.text === text),
+      lemma,
+    ),
+    elsewhere: seedsOf(
+      own.filter((seed) => seed.sentence?.text !== text),
+      lemma,
+    ),
   }
 }
 

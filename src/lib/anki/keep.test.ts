@@ -34,6 +34,23 @@ describe("keptStates", () => {
     })
   })
 
+  it("counts a word kept before the server showed its forms, but not one with other forms", () => {
+    const seeds = [seed("brać", "Biorę to."), seed("stać (stoję, stoisz)", "Stoję.")]
+    expect(
+      keptStates(seeds, "de-en", ["brać (biorę, bierzesz)", "stać (stanę, staniesz)"], "Biorę to."),
+    ).toEqual({
+      "brać (biorę, bierzesz)": { here: true, elsewhere: false },
+    })
+  })
+
+  it("takes the word kept with the same forms before one without, and none of several", () => {
+    const stand = seed("stać (stoję, stoisz)", "Stoję.")
+    const become = seed("stać (stanę, staniesz)", "Stoję.")
+    const states = (seeds: Array<CardSeed>, lemma: string) => keptStates(seeds, "de-en", [lemma], "Stoję.")
+    expect(states([stand, become], "stać")).toEqual({})
+    expect(states([stand], "stać")).toEqual({ stać: { here: true, elsewhere: false } })
+  })
+
   it("leaves out words kept in another language", () => {
     expect(keptStates([seed("Haus", "Das Haus.", "de-ru")], "de-en", ["Haus"], "Das Haus.")).toEqual({})
   })
