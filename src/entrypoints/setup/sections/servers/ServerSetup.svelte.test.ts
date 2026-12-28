@@ -149,6 +149,19 @@ describe("ServerSetup, for a server on this computer", () => {
     expect((await getServers())[LOCAL]).toMatchObject({ context: "all", legal: null })
   })
 
+  it("needs no tick when it has policies either, new or changed", async () => {
+    const legal = { privacy_link: "p", privacy_hash: "p", tos_link: "t", tos_hash: "t" }
+    const withLegal = (hash: string) => {
+      const draft = local()
+      return { ...draft, meta: { ...draft.meta, legal: { ...legal, privacy_hash: hash } } } as HandshakeOk
+    }
+    const adding = await accept(withLegal("a"))
+    expect(adding.needsPrivacyTick).toBe(false)
+    await adding.save()
+    const editing = await accept(withLegal("b"))
+    expect([editing.changedDocuments, editing.needsPrivacyTick]).toEqual([["privacy"], false])
+  })
+
   it("asks everything again once it has moved off this computer", async () => {
     await (await accept(local())).save()
     const moved = await accept(local({ url: URL_A, movedFrom: LOCAL }))

@@ -51,7 +51,7 @@ export class ServerSetup {
   privacyUnderstood = $state(false)
 
   saving = $derived(this.dialogState === "saving")
-  /** The draft runs on this computer, so without policies it is the user's own rather than for testing. */
+  /** The draft runs on this computer, so it is the user's own. */
   isLocal = $derived(this.draft !== null && isLoopback(this.draft.url))
   /** The draft has no privacy policy or terms, so it is for testing only. */
   testingOnly = $derived(this.draft !== null && this.draft.meta.legal === undefined && !this.isLocal)
@@ -71,12 +71,9 @@ export class ServerSetup {
 
   /**
    * Adding a server, or accepting its changed policies, waits until the user ticks the privacy box. One on this
-   * computer without policies has nothing to agree to.
+   * computer has nothing to agree to, as the user runs it.
    */
-  needsPrivacyTick = $derived(
-    (this.isNew && !(this.isLocal && this.draft?.meta.legal === undefined)) ||
-      this.changedDocuments.length > 0,
-  )
+  needsPrivacyTick = $derived(!this.isLocal && (this.isNew || this.changedDocuments.length > 0))
   privacyReady = $derived(!this.needsPrivacyTick || this.privacyUnderstood)
 
   selectedLanguages = $derived(
