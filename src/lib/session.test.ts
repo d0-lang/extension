@@ -40,26 +40,13 @@ describe("createSession", () => {
     expect(requestLookup).toHaveBeenCalledTimes(2)
   })
 
-  it("does not remember a pick held back in a private place", async () => {
-    const session = createSession()
-    const held = "de_en https://b.example"
-    vi.mocked(requestLookup).mockResolvedValue({ ...miss(["lv_en https://a.example"]), held: [held] })
-    await session.search("vista", null, undefined, undefined, "lv")
-    // Before the first reply nothing shows as held, so a pick then does not release it.
-    expect(vi.mocked(requestLookup).mock.lastCall?.[1].release).toBeUndefined()
-    session.pin(held)
-    await session.search("vista", null, held)
-    expect(vi.mocked(requestLookup).mock.lastCall?.[1]).toMatchObject({ pinned: held, release: true })
-    await session.search("māja", null, undefined, undefined, "lv")
-    expect(vi.mocked(requestLookup).mock.lastCall?.[1].pinned).toBeUndefined()
-  })
-
-  it("asks again for a pick it was refused before the popover showed it as held back", async () => {
+  it("releases a pick only when told to, and asks again for one it was refused before", async () => {
     const session = createSession()
     const picked = "de_en https://b.example"
     vi.mocked(requestLookup).mockResolvedValue({ ...miss(["lv_en https://a.example"]), held: [picked] })
     await session.search("vista", null, picked)
     await session.search("vista", null, picked)
+    await session.search("vista", null, picked, undefined, undefined, true)
     expect(vi.mocked(requestLookup).mock.calls.map(([, hints]) => hints.release)).toEqual([undefined, true])
   })
 

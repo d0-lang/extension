@@ -15,6 +15,8 @@ export type Shown = {
   followed: boolean
   lang: string
   server: string
+  /** Whether the server got the word only as the user picked it in a private place. */
+  released?: boolean
   entries: Array<LookupEntry>
   entry: number
 }
@@ -87,7 +89,7 @@ export const createKeeping = (sentence: { text: string; at?: number } | undefine
   kept: async (lang, lemmas, followed) =>
     keptStates(await getSeeds(), lang, lemmas, followed ? undefined : sentence?.text),
   inAnki: askInAnki,
-  toggle: async ({ word, followed, lang, server, entries, entry }) => {
+  toggle: async ({ word, followed, lang, server, released, entries, entry }) => {
     const shownSentence = followed ? undefined : sentence
     const { here } = keptSeeds(await getSeeds(), lang, entries[entry]?.lemma, shownSentence?.text)
     if (here.length > 0) {
@@ -100,6 +102,7 @@ export const createKeeping = (sentence: { text: string; at?: number } | undefine
       word,
       lang,
       server,
+      ...(released === true ? { released } : {}),
       entries,
       entry,
       sentence: shownSentence,

@@ -177,5 +177,13 @@ describe("ServerSetup, for a server on this computer", () => {
     await (await accept(withLegal({}))).save()
     const policied = await accept(withLegal({ url: URL_A, movedFrom: LOCAL }))
     expect([policied.context, policied.needsPrivacyTick]).toEqual(["unblocked", true])
+
+    // As a background check stores it.
+    stored.servers = { [URL_A]: { ...(await getServers())[LOCAL], url: URL_A, legal: undefined } }
+    const found = await accept(withLegal({ url: URL_A }))
+    expect([found.asksContext, found.context, found.needsPrivacyTick]).toEqual([true, "unblocked", true])
+    found.privacyUnderstood = true
+    await found.save()
+    expect(await saved()).toMatchObject({ context: "unblocked", legal: { privacyHash: "p" } })
   })
 })

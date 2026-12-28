@@ -229,9 +229,15 @@ it("asks a server held back in a private place only by a click, never by a key",
   target.querySelector<HTMLElement>(`[data-code="${PUBLIC}"]`)!.click()
   await vi.waitFor(() => {
     flushSync()
-    expect(search).toHaveBeenLastCalledWith(PUBLIC, "vista")
+    expect(search).toHaveBeenLastCalledWith(PUBLIC, "vista", true)
     expect(target.textContent).not.toContain("other servers are not asked")
   })
+})
+
+it("does not release a word to a server that did not show as held back", async () => {
+  const { target, search } = await openPrivate({ held: [HOME], tried: [] })
+  target.querySelector<HTMLElement>(`[data-code="${PUBLIC}"]`)!.click()
+  await vi.waitFor(() => expect(search).toHaveBeenLastCalledWith(PUBLIC, "vista", false))
 })
 
 it("offers the held back server when nothing could be asked", async () => {

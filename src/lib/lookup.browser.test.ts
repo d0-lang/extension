@@ -264,3 +264,33 @@ it("asks again for a cut piece once another language is picked on a link followe
   await vi.waitFor(() => expect(target?.textContent).toContain("は in ja_ja"))
   page.abort()
 })
+
+it.each(["privateWindows", "privateLookups", "contextSites"])("asks again once %s changes", async (key) => {
+  let changed: (changes: object) => void = () => {}
+  const sendMessage = vi.fn(async (_message: unknown) => ({
+    ok: true,
+    languages: [],
+    paused: [],
+    tried: ["pl_en https://a.example"],
+    sources: [],
+    labels: {},
+    entries: [],
+  }))
+  vi.stubGlobal("browser", {
+    storage: {
+      local: { get: async () => ({}) },
+      onChanged: { addListener: (listener: typeof changed) => (changed = listener) },
+    },
+    runtime: { sendMessage },
+  })
+  const { ctx, page } = createContext()
+  const { session } = createLookup(ctx, { isEnabled: () => true })
+  const ask = () => session.search("słowo", null, undefined, undefined, "pl")
+  await ask()
+  await ask()
+  expect(sendMessage).toHaveBeenCalledTimes(1)
+  changed({ [key]: {} })
+  await ask()
+  expect(sendMessage).toHaveBeenCalledTimes(2)
+  page.abort()
+})

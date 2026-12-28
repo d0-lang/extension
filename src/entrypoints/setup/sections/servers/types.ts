@@ -12,6 +12,8 @@ export type ServerRow = {
   /** Mapped languages the server stopped listing. Lookups skip them. */
   unoffered: Array<string>
   issue: ServerIssue["kind"] | undefined
+  /** Nothing was accepted for it yet, as when it moved off this computer. */
+  unreviewed: boolean
   /** Accepted without a privacy policy or terms, and not on this computer. */
   testing: boolean
   /** Runs on this computer. */

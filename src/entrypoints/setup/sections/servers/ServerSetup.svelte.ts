@@ -33,7 +33,7 @@ export class ServerSetup {
   draft = $state.raw<HandshakeOk | null>(null)
   selected = $state<Record<string, boolean>>({})
   context = $state<ContextSending>("unblocked")
-  /** Whether the review asks for `context`. Once it was asked for this key, it is changed under Sentences. */
+  /** Whether the review asks for `context`. Once it was asked for this key, it is changed under Privacy. */
   asksContext = $state(false)
   /** Set when the draft's server is bound and its choice stays, which another tab may have changed by the save. */
   #keepsContext = false
@@ -153,6 +153,7 @@ export class ServerSetup {
         offered: server.languages,
         unoffered: languages.filter((lang) => !server.languages.includes(lang)),
         issue: issues[server.url]?.kind,
+        unreviewed: server.legal === undefined,
         testing: server.legal === null && !isLoopback(server.url),
         local: isLoopback(server.url),
         context: server.features?.includes("context") === true ? contextSending(server) : undefined,
@@ -242,8 +243,12 @@ export class ServerSetup {
     const takesContext = result.meta.features.includes("context")
     const sameKey = bound?.key === result.key
     const local = isLoopback(result.url)
-    // What was fine for a server on this computer is asked again once it is somewhere else.
-    const left = bound !== undefined && leavesDevice(bound.url, result.url)
+    // What was fine for a server on this computer is asked again once it is somewhere else. A check that found the move
+    // stored the new address already, with nothing accepted.
+    const from = this.servers[result.movedFrom ?? ""]
+    const left =
+      (from !== undefined && leavesDevice(from.url, result.url)) ||
+      (bound !== undefined && bound.legal === undefined && !local)
     const chosen = bound === undefined || left ? "unblocked" : contextSending(bound)
     // One that does not take sentences yet is not asked about, so it gets none if it starts to.
     this.context = local && !sameKey ? "all" : !takesContext && !sameKey ? "none" : chosen

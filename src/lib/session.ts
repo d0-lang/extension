@@ -15,8 +15,6 @@ export const createSession = () => {
   let pinned: string | undefined
   /** A pair. */
   let lastWorked: string | undefined
-  /** The routes the last reply says get a word from this private place only when picked for it. */
-  let held: ReadonlyArray<string> = []
   const replies = new Map<string, LookupReply>()
   /** Counts the clears, so a reply asked for before one is not kept after it. */
   let clears = 0
@@ -24,6 +22,7 @@ export const createSession = () => {
   /**
    * `language` is the only one asked. Without it, servers rank by the pinned one and by `known`, the language the text is
    * known to be in, or else by the language detected around `element`.
+   * `release` is set only when the user picked `language` while it showed as held back in a private place.
    */
   const search = async (
     word: string,
@@ -31,13 +30,12 @@ export const createSession = () => {
     language: string | undefined,
     context?: LookupContext,
     known?: string,
+    release = false,
   ): Promise<LookupReply> => {
     const remembered = language === undefined ? pinned : undefined
-    const release = language !== undefined && held.includes(language)
     const key = JSON.stringify([language, remembered, release, word, context, known])
     const cached = replies.get(key)
     if (cached !== undefined) {
-      held = cached.held ?? []
       return cached
     }
     const clearsBefore = clears
@@ -57,7 +55,6 @@ export const createSession = () => {
       },
       context,
     )
-    held = reply.held ?? []
     if (reply.ok && reply.lang !== undefined) {
       lastWorked = reply.lang
     }
@@ -76,11 +73,9 @@ export const createSession = () => {
 
   return {
     search,
-    /** Make `language` the first asked for the rest of this page. One held back here is picked for one word only. */
+    /** Make `language` the first asked for the rest of this page. */
     pin: (language: string): void => {
-      if (!held.includes(language)) {
-        pinned = language
-      }
+      pinned = language
     },
     // `de_en` is read as German. Unset until a language has answered on this page.
     locale: (): string | undefined =>

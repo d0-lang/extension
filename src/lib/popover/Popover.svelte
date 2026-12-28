@@ -6,6 +6,7 @@
   import { sourceLinks, type SourceLink } from "$lib/dict/sources"
   import { openServers, type LookupReply } from "$lib/messages"
   import { isShownIn, type MarkStyle, type Shown } from "$lib/storage"
+  import { routeKey } from "$lib/storage/routes"
   import type { AnchorRect } from "../page/pick"
   import { AudioPlayer } from "$lib/popover/audio.svelte"
   import BackBar from "$lib/popover/BackBar.svelte"
@@ -80,7 +81,7 @@
         }
       | undefined
     /** Unset when `word` cannot be looked up. A route key becomes the default for the rest of this page. */
-    search: ((language?: string, target?: string) => Promise<LookupReply>) | undefined
+    search: ((language?: string, target?: string, release?: boolean) => Promise<LookupReply>) | undefined
     /** Look up a `see` word in `language`, a route key. */
     follow: (target: string, language: string | undefined) => Promise<LookupReply>
     /** Called with each reply once it is the one on screen, cached or not. */
@@ -212,6 +213,7 @@
       followed: shownView.followed,
       lang: result.lang,
       server: result.server,
+      released: result.held?.includes(routeKey({ lang: result.lang, url: result.server })) === true,
       entries,
       entry,
     })
@@ -416,8 +418,12 @@
     endSwitch()
   }
 
-  /** The shown reply stays until the new one is in, so the popover does not flash "Looking up…" in between. */
-  const switchLanguage = (target: string) => {
+  /**
+   * `release` is for a click on one shown as held back, which may then get this word. Never for a key, nor for one that
+   * did not show as held back.
+   * The shown reply stays until the new one is in, so the popover does not flash "Looking up…" in between.
+   */
+  const switchLanguage = (target: string, release = false) => {
     const from = view
     const index = (key: string | undefined) => languages.findIndex((route) => route.key === key)
     footerLanguage = target
@@ -426,7 +432,7 @@
       outdatedTimer = setTimeout(() => (outdated = true), OUTDATED_MS)
     }
     switching = true
-    const reply = search?.(target, from.word)
+    const reply = search?.(target, from.word, release)
     const switch_ = ++switches
     void reply?.then(() => {
       if (switch_ === switches) {
@@ -435,7 +441,7 @@
         view = {
           ...from,
           reply,
-          again: () => search?.(target, from.word),
+          again: () => search?.(target, from.word, release),
           scrollTop: undefined,
           from: sideOf(index(shownKey), index(target)),
         }
@@ -690,7 +696,7 @@
         {held}
         steps={languageAfter(1) !== undefined}
         shown={footerLanguage}
-        pick={switchLanguage}
+        pick={(key) => switchLanguage(key, held.includes(key))}
         {byPad}
       />
     {/if}

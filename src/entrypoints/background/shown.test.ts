@@ -26,6 +26,12 @@ describe("rememberShown", () => {
     expect(markLookedUp).toHaveBeenCalled()
   })
 
+  it("says when the tab is incognito", async () => {
+    const lookup = { word: "Mutter", lang: "de_en", server: "https://dict.example" }
+    await rememberShown({ type: "lookup:shown", ...lookup }, { id: 7, incognito: true })
+    expect(setLastLookup).toHaveBeenCalledWith(7, lookup, true)
+  })
+
   it("keeps nothing for a language not bound to the server, or without a tab", async () => {
     await rememberShown(
       { type: "lookup:shown", word: "va", lang: "fr_en", server: "https://dict.example" },

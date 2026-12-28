@@ -100,9 +100,12 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
         search:
           word === "" || word.length > MAX_WORD_CHARS
             ? undefined
-            : async (language?: string, target: string = word) => {
+            : async (language?: string, target: string = word, release: boolean = false) => {
                 if (language !== undefined) {
-                  session.pin(language)
+                  // One held back in a private place is picked for this word only.
+                  if (!release) {
+                    session.pin(language)
+                  }
                   cuts.forget()
                 }
                 const answered =
@@ -121,6 +124,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
                     ? { text: context.text, at: context.at }
                     : undefined,
                   known,
+                  release,
                 )
                 if (target === word && range !== undefined && range === shownRange) {
                   cuts.learn({ word, range }, reply, context)

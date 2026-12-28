@@ -145,7 +145,7 @@ describe("saveCheckedServer", () => {
     expect(stored.servers).toMatchObject({ [A]: { context: "none" }, [B]: { context: "all" } })
   })
 
-  it("no longer trusts a server that moves off this computer, but does one that moves within it", async () => {
+  it("keeps a server's trust as it moves off this computer, so words are held back until its review", async () => {
     const LOCAL = "http://localhost:8080"
     const move = async (url: string) => {
       stored.servers = { [LOCAL]: { ...server(LOCAL), features: ["context"], context: "all" } }
@@ -153,7 +153,19 @@ describe("saveCheckedServer", () => {
       return stored.servers
     }
     expect(await move("http://127.0.0.1:9000")).toMatchObject({ "http://127.0.0.1:9000": { context: "all" } })
-    expect(await move(A)).toMatchObject({ [A]: { context: "unblocked" } })
+    expect(await move(A)).toMatchObject({ [A]: { context: "all" } })
+    stored.servers = {
+      [LOCAL]: { ...server(LOCAL), context: "all", legal: null },
+      [A]: { ...server(A), context: "none" },
+    }
+    stored.serverByLang = { de_en: [A], fr_en: [LOCAL] }
+    await saveCheckedServer(server(LOCAL), (current) => ({
+      server: { ...current, url: A, legal: undefined },
+      issue: { kind: "legal" },
+    }))
+    expect(stored.servers).toMatchObject({ [A]: { context: "all" } })
+    expect(stored.serverIssues).toEqual({ [A]: { kind: "legal" } })
+    expect(stored.serverByLang).toEqual({ de_en: [A], fr_en: [A] })
   })
 
   it("keeps the choice for a server on this computer that starts taking sentences", async () => {

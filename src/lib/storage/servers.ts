@@ -344,20 +344,15 @@ export const bindServer = (
  * The choice for `next`, going by the one the user made for `bound`. A server that takes sentences for the first time was
  * never asked about, so it gets none until the user turns them on. One on this computer always has a choice. One bound
  * before features were stored keeps the default.
- * A server trusted on this computer is not once it moves off it.
  */
-const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined => {
-  if (
-    bound.features !== undefined &&
-    !takesContext(bound) &&
-    bound.tookContext !== true &&
-    takesContext(next) &&
-    !isLoopback(next.url)
-  ) {
-    return "none"
-  }
-  return leavesDevice(bound.url, next.url) && isTrusted(bound) ? "unblocked" : bound.context
-}
+const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined =>
+  bound.features !== undefined &&
+  !takesContext(bound) &&
+  bound.tookContext !== true &&
+  takesContext(next) &&
+  !isLoopback(bound.url)
+    ? "none"
+    : bound.context
 
 /**
  * Save what a check of `checked` found. `update` gets the record as it is now, since the user can accept policies or
@@ -365,6 +360,8 @@ const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending |
  * Its languages and its sentence choice stay the ones stored now, and a changed URL is a move. When the user has bound
  * the new URL too, `update` runs again on the record there, so the choice and the policies accepted there win, and its
  * languages stay as well.
+ * A server that leaves this computer keeps its own record even then. `update` pauses it, and until the user reviews it
+ * there, its trust still holds words from private places back from other servers.
  * Resolves to whether it saved: a server removed meanwhile, or bound again with another key, is left alone.
  */
 export const saveCheckedServer = (
@@ -380,15 +377,16 @@ export const saveCheckedServer = (
       }
       const found = update(current)
       const movedFrom = found.server.url === checked.url ? undefined : checked.url
-      const there = movedFrom === undefined ? undefined : servers[found.server.url]
+      const stored = movedFrom === undefined ? undefined : servers[found.server.url]
+      const there = stored?.key === checked.key ? stored : undefined
       const bound =
-        there?.key === checked.key
+        there !== undefined && !leavesDevice(checked.url, there.url)
           ? { ...current, ...there, tookContext: there.tookContext === true }
           : current
       const { server, issue } = bound === current ? found : update(bound)
       await writeServer(
         { ...server, context: checkedContext(bound, server) },
-        [...new Set([checked.url, bound.url].flatMap((url) => pairsOn(serverByLang, url)))],
+        [...new Set([checked.url, there?.url ?? checked.url].flatMap((url) => pairsOn(serverByLang, url)))],
         movedFrom,
         { issue },
       )
