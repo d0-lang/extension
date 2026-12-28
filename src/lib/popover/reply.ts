@@ -10,9 +10,9 @@ import type { DictError } from "$lib/dict/errors"
 import { isRightToLeft } from "$lib/dict/script"
 import type { LookupEntry, LookupSegment } from "$lib/dict/types"
 import type { BoundRoute } from "$lib/dict/lookup"
-import { languageName, sourceOf } from "$lib/languages"
+import { languageName } from "$lib/languages"
 import { answeredRoute, type LookupReply } from "$lib/messages"
-import { routeKey } from "$lib/storage/routes"
+import { routeKey, sourceOf } from "$lib/storage/routes"
 
 /**
  * `clicked` are the parts the looked-up word is in, when the split is of a longer word around it.
