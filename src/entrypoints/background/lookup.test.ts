@@ -132,11 +132,13 @@ describe("answer, on a private site with a trusted server", () => {
   })
 
   it("sends another server the word alone, when the user picks it for that word", async () => {
-    await ask({ pinned: `de_en ${PUBLIC}` })
+    await ask({ pinned: `de_en ${PUBLIC}`, release: true })
     expect(sent).toEqual([{ url: PUBLIC, body: { word: "vista", lang: "de_en" } }])
     sent = []
     await ask({ pinned: `lv_en ${PUBLIC}`, remembered: true })
-    expect(asked()).toEqual([HOME])
+    // Picked in a popover from before the site was private.
+    await ask({ pinned: `lv_en ${PUBLIC}` })
+    expect(asked()).toEqual([HOME, HOME])
   })
 
   it("asks every server elsewhere, and there too when set to or without a trusted one", async () => {
@@ -151,7 +153,8 @@ describe("answer, on a private site with a trusted server", () => {
       sent = []
       await ask()
       expect(asked()).toEqual([HOME, PUBLIC, PUBLIC])
-      expect(sent.at(-1)?.body).toEqual({ word: "vista", lang: "de_en" })
+      const [home, ...others] = sent.map(({ body }) => "context" in body)
+      expect([home, others]).toEqual([false, [false, false]])
     }
   })
 })

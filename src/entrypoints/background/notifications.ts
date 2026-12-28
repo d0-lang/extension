@@ -16,6 +16,12 @@ const notificationText = (result: CheckResult): { title: string; message: string
         message: "Lookups to it are paused until you check why in DaDict settings.",
       }
     case "legal":
+      if (result.movedFrom !== undefined) {
+        return {
+          title: `${result.name} moved off this computer`,
+          message: `It now answers at ${result.url}. Lookups to it are paused until you review it in DaDict settings.`,
+        }
+      }
       return {
         title: `${result.name} changed its policies`,
         message:

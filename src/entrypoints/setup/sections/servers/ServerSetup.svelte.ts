@@ -70,10 +70,13 @@ export class ServerSetup {
   )
 
   /**
-   * Adding a server, or accepting its changed policies, waits until the user ticks the privacy box. One on this
-   * computer has nothing to agree to, as the user runs it.
+   * Adding a server, or accepting its changed policies, waits until the user ticks the privacy box. So does one that
+   * nothing was accepted for, like one that moved off this computer. One on it has nothing to agree to, as the user
+   * runs it.
    */
-  needsPrivacyTick = $derived(!this.isLocal && (this.isNew || this.changedDocuments.length > 0))
+  needsPrivacyTick = $derived(
+    !this.isLocal && (this.isNew || this.accepted === undefined || this.changedDocuments.length > 0),
+  )
   privacyReady = $derived(!this.needsPrivacyTick || this.privacyUnderstood)
 
   selectedLanguages = $derived(
@@ -244,7 +247,7 @@ export class ServerSetup {
     const chosen = bound === undefined || left ? "unblocked" : contextSending(bound)
     // One that does not take sentences yet is not asked about, so it gets none if it starts to.
     this.context = local && !sameKey ? "all" : !takesContext && !sameKey ? "none" : chosen
-    this.accepted = left && bound.legal === null ? undefined : bound?.legal
+    this.accepted = left ? undefined : bound?.legal
     // A testing server the user already accepted does not warn again.
     const warns = result.meta.legal === undefined && !local && this.accepted !== null
     this.asksContext =

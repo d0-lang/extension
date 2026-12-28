@@ -11,6 +11,7 @@ import {
   trustedServers,
   withoutWww,
   type BoundServer,
+  type PrivateLookups,
 } from "$lib/storage"
 import { getSubtitleSwitch, switchedSiteOf, type SwitchedSite } from "$lib/subtitle-sites"
 
@@ -20,7 +21,7 @@ export type SiteSwitches = {
   name: string
   /** The blocked entries it falls under, which switching sentences on removes. */
   blocks: Array<string>
-  /** Whether servers get sentences from here. Unset when blocking the site would not decide it. */
+  /** Whether servers get sentences from here. Unset when blocking the site would not decide it, or `isPrivate` says it. */
   sentences: boolean | undefined
   /** Whether words from here stay with the `trusted` servers. Unset when blocking the site would not decide it. */
   isPrivate: { on: boolean; trusted: Array<string> } | undefined
@@ -28,10 +29,15 @@ export type SiteSwitches = {
   subtitles: { site: SwitchedSite; on: boolean } | undefined
 }
 
-/** Whether blocking a site keeps every sentence on it: a server gets some, and none gets them from all sites. */
-const blockingDecides = (servers: ReadonlyArray<BoundServer>): boolean => {
+/**
+ * Whether blocking a site keeps every sentence on it: a server gets some, and none gets them from private places, which
+ * the ones set to all sites do unless every server gets the word only.
+ */
+const blockingDecides = (servers: ReadonlyArray<BoundServer>, lookups: PrivateLookups): boolean => {
   const sending = servers.map(contextSending)
-  return sending.includes("unblocked") && !sending.includes("all")
+  return lookups === "every"
+    ? sending.some((choice) => choice !== "none")
+    : sending.includes("unblocked") && !sending.includes("all")
 }
 
 /**
@@ -65,7 +71,9 @@ export const readSite = async (
       ? { on: blocks.length > 0, trusted: trusted.map(({ name }) => name) }
       : undefined
   const sentences =
-    !decided && blockingDecides(sentenceServers(servers, serverByLang)) ? blocks.length === 0 : undefined
+    !decided && isPrivate === undefined && blockingDecides(sentenceServers(servers, serverByLang), lookups)
+      ? blocks.length === 0
+      : undefined
   const subtitles = site === undefined || on === undefined ? undefined : { site, on }
   return sentences === undefined && isPrivate === undefined && subtitles === undefined
     ? undefined

@@ -221,7 +221,9 @@ const openPrivate = async (reply: Partial<LookupReply>, languages = [HOME, PUBLI
 
 it("asks a server held back in a private place only by a click, never by a key", async () => {
   const { target, search } = await openPrivate({})
-  document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyC", key: "c", bubbles: true }))
+  // As Z and C do, which only take real key presses.
+  openControls()!.stepLanguage(1)
+  openControls()!.stepLanguage(-1)
   flushSync()
   expect(search).toHaveBeenCalledTimes(1)
   target.querySelector<HTMLElement>(`[data-code="${PUBLIC}"]`)!.click()

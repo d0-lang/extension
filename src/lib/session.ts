@@ -33,7 +33,8 @@ export const createSession = () => {
     known?: string,
   ): Promise<LookupReply> => {
     const remembered = language === undefined ? pinned : undefined
-    const key = JSON.stringify([language, remembered, word, context, known])
+    const release = language !== undefined && held.includes(language)
+    const key = JSON.stringify([language, remembered, release, word, context, known])
     const cached = replies.get(key)
     if (cached !== undefined) {
       held = cached.held ?? []
@@ -45,6 +46,7 @@ export const createSession = () => {
       {
         pinned: language ?? remembered,
         ...(remembered === undefined ? {} : { remembered: true }),
+        ...(release ? { release: true } : {}),
         detected:
           language !== undefined
             ? []

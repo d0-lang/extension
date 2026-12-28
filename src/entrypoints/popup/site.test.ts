@@ -66,7 +66,10 @@ describe("readSite", () => {
     stored.contextSites = { "example.com": false }
     expect(await readSite({ url: "https://example.com/" })).toMatchObject({ isPrivate: { on: true } })
     stored.privateLookups = "every"
-    expect(await readSite({ url: "https://example.com/" })).toBeUndefined()
+    expect(await readSite({ url: "https://example.com/" })).toMatchObject({
+      isPrivate: undefined,
+      sentences: false,
+    })
   })
 
   it("offers nothing in an incognito window, unless those do not count as private", async () => {

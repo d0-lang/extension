@@ -40,7 +40,10 @@ export const isDailyCheck = (alarm: { name: string }): boolean => alarm.name ===
  * `gone` changes nothing either: the user removed or replaced the server while it was checked.
  */
 export type CheckResult = { name: string; url: string } & (
-  { kind: "ok" | "failed" | "gone" } | { kind: "moved"; movedFrom: string } | { kind: ServerIssue["kind"] }
+  | { kind: "ok" | "failed" | "gone" }
+  | { kind: "moved"; movedFrom: string }
+  | { kind: "legal"; movedFrom?: string }
+  | { kind: "identity" | "broken" }
 )
 
 const checkServer = (server: BoundServer): ResultAsync<CheckResult, Error> =>
@@ -63,11 +66,13 @@ const checkNow = (server: BoundServer): ResultAsync<CheckResult, Error> =>
     }
     const { url, meta, movedFrom } = result.value
     let changed = false
+    let left = false
     // Languages the server stopped listing stay mapped, so they come back if it lists them again.
     // Changed policies stay unaccepted until the user reviews them.
     const saved = yield* saveCheckedServer(server, (current) => {
-      // Without policies was fine for a server on this computer. Anywhere else the user is asked first.
-      const accepted = current.legal === null && leavesDevice(current.url, url) ? undefined : current.legal
+      // The user agreed to nothing for a server on this computer, so anywhere else they are asked first.
+      left = leavesDevice(current.url, url)
+      const accepted = left ? undefined : current.legal
       changed = legalChanged(accepted, meta.legal)
       return {
         server: {
@@ -90,7 +95,12 @@ const checkNow = (server: BoundServer): ResultAsync<CheckResult, Error> =>
       return ok(gone)
     }
     if (changed) {
-      return ok<CheckResult>({ kind: "legal", name: meta.name, url })
+      return ok<CheckResult>({
+        kind: "legal",
+        name: meta.name,
+        url,
+        ...(left && movedFrom !== undefined ? { movedFrom } : {}),
+      })
     }
     // Explanations are a display extra, so a failed fetch keeps the last copy and the check goes on.
     const labels = await refreshLabels(url)

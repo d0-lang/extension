@@ -13,6 +13,8 @@ export type LookupHints = {
   remembered?: boolean
   /** Whether only the pinned route may get the word, with no other server tried once it is gone. */
   strict?: boolean
+  /** Whether the user picked `pinned` while it showed as held back in a private place, so it may get this word. */
+  release?: boolean
 }
 
 // `de_en` is German to English. A detected `zh-Hant` is matched as `zh`.

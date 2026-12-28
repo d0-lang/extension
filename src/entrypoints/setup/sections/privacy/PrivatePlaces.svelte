@@ -168,7 +168,10 @@
     <!-- Not read yet. -->
   {:else if trusted.length === 0}
     <p class="text-muted-foreground text-sm">
-      Servers get only the word from here. Once one is set to “From all sites”, the others get nothing.
+      Servers get only the word from here.
+      {#if lookups === "trusted"}
+        Once one is set to “From all sites”, the others get nothing.
+      {/if}
     </p>
   {:else}
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border px-4 py-3">

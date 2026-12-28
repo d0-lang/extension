@@ -40,7 +40,8 @@ export const answer = async (
   tab: Tab | undefined,
 ): Promise<LookupReply> => {
   const isPrivate = await isPrivatePlace(host, tab)
-  const plan = await planLookup(word, hints, isPrivate && (await getPrivateLookups()) === "trusted")
+  const lookups = isPrivate ? await getPrivateLookups() : undefined
+  const plan = await planLookup(word, hints, lookups === "trusted")
   if (plan.isErr()) {
     return { ok: false, languages: [], paused: [], tried: [], error: plan.error }
   }
@@ -48,7 +49,9 @@ export const answer = async (
   const tried = targets.map(({ key }) => key)
   let review: LegalReview | undefined
   const hasReview = async (url: string) => (review = await legalReview(url)) !== undefined
-  return lookupWord(word, plan.value, context, isPrivate, hasReview).match(
+  // "Every server" is the word only, for the ones set to all sites too.
+  const sentence = lookups === "every" ? undefined : context
+  return lookupWord(word, plan.value, sentence, isPrivate, hasReview).match(
     (outcome): LookupReply => ({ ok: true, languages, paused, held, tried, ...outcome }),
     (error): LookupReply => ({
       ok: false,

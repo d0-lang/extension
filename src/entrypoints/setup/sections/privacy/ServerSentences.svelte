@@ -10,11 +10,11 @@
     DropdownMenuTrigger,
   } from "$lib/components/ui/dropdown-menu"
   import { isLoopback } from "$lib/dict/url"
-  import { contextSending, getServers, setServerContext, type ContextSending } from "$lib/storage"
+  import { contextSending, getServers, isTrusted, setServerContext, type ContextSending } from "$lib/storage"
 
   /**
    * Which sites each server gets sentences from. Only servers that take sentences are listed, and those on this
-   * computer, as the choice also says whether private places trust a server.
+   * computer or trusted already, as the choice also says whether private places trust a server.
    */
 
   type Row = { url: string; key: string; name: string; sending: ContextSending }
@@ -34,7 +34,10 @@
     const servers = Object.values(await getServers())
     bound = servers.length
     rows = servers
-      .filter(({ url, features }) => features?.includes("context") === true || isLoopback(url))
+      .filter(
+        (server) =>
+          server.features?.includes("context") === true || isLoopback(server.url) || isTrusted(server),
+      )
       .map((server) => ({
         url: server.url,
         key: server.key,

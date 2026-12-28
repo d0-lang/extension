@@ -99,7 +99,7 @@
     {
       value: "all",
       label: "From all sites",
-      hint: "Private places too. There, only servers with this setting are asked.",
+      hint: "Private places too, where by default only servers with this setting are asked.",
     },
     {
       value: "unblocked",

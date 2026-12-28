@@ -166,7 +166,16 @@ describe("ServerSetup, for a server on this computer", () => {
     await (await accept(local())).save()
     const moved = await accept(local({ url: URL_A, movedFrom: LOCAL }))
     expect([moved.testingOnly, moved.legalLock.locked]).toEqual([true, true])
-    expect([moved.asksContext, moved.context]).toEqual([true, "none"])
+    expect([moved.asksContext, moved.context, moved.needsPrivacyTick]).toEqual([true, "none", true])
     moved.closeDialog()
+
+    const legal = { privacy_link: "p", privacy_hash: "p", tos_link: "t", tos_hash: "t" }
+    const withLegal = (over: object) => {
+      const draft = local(over)
+      return { ...draft, meta: { ...draft.meta, legal } } as HandshakeOk
+    }
+    await (await accept(withLegal({}))).save()
+    const policied = await accept(withLegal({ url: URL_A, movedFrom: LOCAL }))
+    expect([policied.context, policied.needsPrivacyTick]).toEqual(["unblocked", true])
   })
 })

@@ -197,8 +197,8 @@ export const planLookup = (
 ): ResultAsync<LookupPlan, DictError> =>
   loadTargets().map(({ targets, paused, trusts }) => {
     const held = trustedOnly && trusts ? targets.filter(({ trusted }) => !trusted) : []
-    // A pick remembered from an earlier word is not one for this word.
-    const picked = hints.remembered === true ? [] : held.filter(({ key }) => key === hints.pinned)
+    // Any other pick was made before the place was private, or for an earlier word.
+    const picked = hints.release === true ? held.filter(({ key }) => key === hints.pinned) : []
     return {
       languages: targets.map(boundRoute),
       paused,
