@@ -1,5 +1,4 @@
-import { sourceOf } from "../languages"
-import { namesRoute, parseRoute, type Route } from "../storage/routes"
+import { namesRoute, parseRoute, sourceOf, type Route } from "../storage/routes"
 import { canWrite } from "./script"
 
 /** What the page knows about its language. */

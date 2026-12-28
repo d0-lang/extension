@@ -1,5 +1,5 @@
 /** Human names for languages and language pairs, in the browser's language. */
-import { orderRoutes, routeKey, type Route } from "./storage/routes"
+import { orderRoutes, routeKey, sourceOf, type Route } from "./storage/routes"
 import type { ChipNames, LanguagePair, SourceLanguage } from "./storage"
 
 const names = new Intl.DisplayNames(undefined, { type: "language", fallback: "code" })
@@ -16,9 +16,6 @@ export const languageName = (code: string): string => {
 
 /** `de_en` → "German → English". */
 export const pairName = (pair: LanguagePair): string => pair.split("_").map(languageName).join(" → ")
-
-/** `de_en` → `de`. */
-export const sourceOf = (pair: LanguagePair): string => pair.split("_", 1)[0] ?? pair
 
 /** The word languages of `routes`, each once, in the user's language order. */
 export const sourceLanguages = (

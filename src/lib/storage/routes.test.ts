@@ -23,11 +23,11 @@ describe("orderRoutes", () => {
   ]
 
   it("puts the ordered routes first", () => {
-    expect(orderRoutes(routes, [`ja_en ${B}`, `pl_en ${A}`]).map(routeKey)).toEqual([
-      `ja_en ${B}`,
+    expect(orderRoutes(routes, [`pl_en ${A}`, `ja_en ${B}`, `ja_en ${A}`]).map(routeKey)).toEqual([
       `pl_en ${A}`,
-      `de_en ${A}`,
+      `ja_en ${B}`,
       `ja_en ${A}`,
+      `de_en ${A}`,
     ])
   })
 
@@ -38,6 +38,31 @@ describe("orderRoutes", () => {
       `de_en ${A}`,
       `pl_en ${A}`,
     ])
+  })
+
+  it("puts a new pair next to the others of its source language", () => {
+    const bound = ["ru_en", "lv_en", "de_en", "uk_en", "lv_lv", "fi_en"].map((lang) => ({ lang, url: A }))
+    const near = ["ru_en", "lv_en", "lv_lv", "de_en", "uk_en", "fi_en"]
+    expect(orderRoutes(bound, []).map(({ lang }) => lang)).toEqual(near)
+    const order = ["ru_en", "lv_en", "de_en", "uk_en"].map((lang) => `${lang} ${A}`)
+    expect(orderRoutes(bound, order).map(({ lang }) => lang)).toEqual(near)
+  })
+
+  it("puts a pair's new server right after its other one", () => {
+    const bound = [...routes, { lang: "ja_ja", url: A }]
+    expect(orderRoutes(bound, [`ja_en ${A}`, `ja_ja ${A}`, `de_en ${A}`]).map(routeKey)).toEqual([
+      `ja_en ${A}`,
+      `ja_en ${B}`,
+      `ja_ja ${A}`,
+      `de_en ${A}`,
+      `pl_en ${A}`,
+    ])
+  })
+
+  it("leaves a pair the user moved away from its source language there", () => {
+    const bound = ["lv_en", "lv_lv", "de_en"].map((lang) => ({ lang, url: A }))
+    const order = ["lv_en", "de_en", "lv_lv"].map((lang) => `${lang} ${A}`)
+    expect(orderRoutes(bound, order).map(routeKey)).toEqual(order)
   })
 
   it("skips ordered routes that are not bound", () => {

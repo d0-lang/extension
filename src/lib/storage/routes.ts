@@ -19,13 +19,28 @@ export const parseRoute = (key: string): Route | undefined => {
 export const namesRoute = (key: string, route: Route): boolean =>
   key === route.lang || key === routeKey(route)
 
-/** `routes` with the ones `order` names first, as they are there. The rest keep their place after them. */
+/** `de_en` → `de`. */
+export const sourceOf = (pair: LanguagePair): string => pair.split("_", 1)[0] ?? pair
+
+/** `placed` with `route` after the last one of its pair, or else of its source language, or else at the end. */
+const placeNear = <T extends Route>(placed: ReadonlyArray<T>, route: T): Array<T> => {
+  const samePair = placed.findLastIndex(({ lang }) => lang === route.lang)
+  const near =
+    samePair === -1 ? placed.findLastIndex(({ lang }) => sourceOf(lang) === sourceOf(route.lang)) : samePair
+  return near === -1 ? [...placed, route] : placed.toSpliced(near + 1, 0, route)
+}
+
+/**
+ * `routes` as `order` has them. One it does not name, like a newly added one, goes next to the others of its source
+ * language, or at the end when it is the first.
+ */
 export const orderRoutes = <T extends Route>(
   routes: ReadonlyArray<T>,
   order: ReadonlyArray<string>,
-): Array<T> => [
-  ...new Set([...order.flatMap((key) => routes.filter((route) => namesRoute(key, route))), ...routes]),
-]
+): Array<T> => {
+  const named = new Set(order.flatMap((key) => routes.filter((route) => namesRoute(key, route))))
+  return routes.filter((route) => !named.has(route)).reduce<Array<T>>(placeNear, [...named])
+}
 
 /** Every pair on every server, pair by pair. */
 export const routesOf = (serverByLang: ServerByLang): Array<Route> =>
