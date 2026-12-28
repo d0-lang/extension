@@ -5,6 +5,7 @@ import { fromUnknown, type DictError } from "./dict/errors"
 import type { LegalDocument } from "./dict/legal"
 import type { BoundRoute, LookupOutcome } from "./dict/lookup"
 import type { LookupHints } from "./dict/rank"
+import { isLastLookup, type LastLookup } from "./storage/lookups"
 import { parseRoute, type Route } from "./storage/routes"
 import type { PendingLegal } from "./storage/servers"
 
@@ -45,10 +46,10 @@ export type LookupReply = {
 } & (({ ok: true } & LookupOutcome) | { ok: false; error: DictError; review?: LegalReview })
 
 /**
- * Content to background: the popover shows `word`, answered or missed in `lang` on `server`, which the report page
- * then offers.
+ * Content to background: the popover shows `lookup`, answered or missed, which the report page then offers. Unset when
+ * it shows a word no server was asked for, or a failure, so there is nothing to offer.
  */
-export type ShownLookupMessage = { type: "lookup:shown"; word: string; lang: string; server: string }
+export type ShownLookupMessage = { type: "lookup:shown"; lookup?: LastLookup }
 
 /** Content to background: fetch the recording at `url`, so the request carries nothing of the page. */
 export type AudioRequestMessage = { type: "audio:request"; url: string }
@@ -66,9 +67,8 @@ export const isLookupRequestMessage = (message: unknown): message is LookupReque
 
 export const isShownLookupMessage = (message: unknown): message is ShownLookupMessage =>
   (message as ShownLookupMessage | undefined)?.type === "lookup:shown" &&
-  typeof (message as ShownLookupMessage).word === "string" &&
-  typeof (message as ShownLookupMessage).lang === "string" &&
-  typeof (message as ShownLookupMessage).server === "string"
+  ((message as ShownLookupMessage).lookup === undefined ||
+    isLastLookup((message as ShownLookupMessage).lookup))
 
 const isLookupContext = (value: unknown): value is LookupContext | undefined =>
   value === undefined ||
@@ -112,23 +112,18 @@ export const answeredRoute = (reply: LookupReply): Route | undefined =>
 
 /**
  * The route a report on `reply` goes to: the one that answered, or on a miss the one ranked first.
- * Unset when the lookup failed.
+ * Unset when the lookup failed, or no route was asked.
  */
 export const reportRoute = (reply: LookupReply): Route | undefined =>
   reply.ok ? (answeredRoute(reply) ?? parseRoute(reply.tried[0] ?? "")) : undefined
 
-/** Tell the background which answer the popover shows. Sends nothing when the lookup failed. */
+/** Tell the background which answer the popover shows, or that it shows none to report. */
 export const sendShownLookup = (word: string, reply: LookupReply): void => {
   const route = reportRoute(reply)
-  if (route === undefined) {
-    return
-  }
   browser.runtime
     .sendMessage({
       type: "lookup:shown",
-      word,
-      lang: route.lang,
-      server: route.url,
+      ...(route === undefined ? {} : { lookup: { word, lang: route.lang, server: route.url } }),
     } satisfies ShownLookupMessage)
     .catch((error: unknown) => console.warn("Could not keep the shown lookup", error))
 }
