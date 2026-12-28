@@ -21,16 +21,32 @@ export const findPlayer = (): HTMLElement | null =>
 
 export const videoIn = (player: HTMLElement): HTMLVideoElement | null => player.querySelector("video")
 
+/** How far each bar reached into the player when it was last laid out. */
+const lastReach = new WeakMap<HTMLElement, number>()
+
+/** How far `bar` reaches into its player, by `measure`. */
+const reachOf = (bar: HTMLElement | null, measure: (box: DOMRect) => number): number => {
+  if (bar === null) {
+    return 0
+  }
+  // Holding Space or the mouse for 2x takes the bars out this way until it ends. Bars gone for good go by a class.
+  if (bar.style.display === "none") {
+    return lastReach.get(bar) ?? 0
+  }
+  const box = bar.getBoundingClientRect()
+  const reach = box.height === 0 ? 0 : Math.max(0, measure(box))
+  lastReach.set(bar, reach)
+  return reach
+}
+
 /** YouTube's player, for the subtitles shown in it. */
 export const YOUTUBE_HOST: Host = {
   bars: (player) => {
     const box = player.getBoundingClientRect()
-    // Players without a title, like the watch page's, keep the bar empty or hidden.
-    const title = player.querySelector(".ytp-chrome-top")?.getBoundingClientRect()
-    const controls = player.querySelector(".ytp-chrome-bottom")?.getBoundingClientRect()
     return {
-      top: title === undefined || title.height === 0 ? 0 : Math.max(0, title.bottom - box.top),
-      bottom: controls === undefined || controls.height === 0 ? 0 : Math.max(0, box.bottom - controls.top),
+      // Players without a title, like the watch page's, keep the bar empty or hidden.
+      top: reachOf(player.querySelector(".ytp-chrome-top"), (title) => title.bottom - box.top),
+      bottom: reachOf(player.querySelector(".ytp-chrome-bottom"), (controls) => box.bottom - controls.top),
     }
   },
   ownSubtitles: ".ytp-caption-window-container",
