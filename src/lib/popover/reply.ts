@@ -137,6 +137,10 @@ export const missText = (
   return `No ${languageName(source)} entry for ${word}${all ? "" : ` in ${names}`}.`
 }
 
+/** Whether servers were left out of the lookup as it is from a private place. Not once the user picked one of them. */
+export const hasHeld = ({ held = [], tried }: LookupReply): boolean =>
+  held.length > 0 && !tried.some((key) => held.includes(key))
+
 /**
  * Why a miss may not be one: the routes it skipped because their server is paused. `review` is that server, when they
  * share one, for the link to its review.

@@ -15,6 +15,8 @@ export const createSession = () => {
   let pinned: string | undefined
   /** A pair. */
   let lastWorked: string | undefined
+  /** The routes the last reply says get a word from this private place only when picked for it. */
+  let held: ReadonlyArray<string> = []
   const replies = new Map<string, LookupReply>()
   /** Counts the clears, so a reply asked for before one is not kept after it. */
   let clears = 0
@@ -34,6 +36,7 @@ export const createSession = () => {
     const key = JSON.stringify([language, remembered, word, context, known])
     const cached = replies.get(key)
     if (cached !== undefined) {
+      held = cached.held ?? []
       return cached
     }
     const clearsBefore = clears
@@ -52,6 +55,7 @@ export const createSession = () => {
       },
       context,
     )
+    held = reply.held ?? []
     if (reply.ok && reply.lang !== undefined) {
       lastWorked = reply.lang
     }
@@ -70,9 +74,11 @@ export const createSession = () => {
 
   return {
     search,
-    /** Make `language` the first asked for the rest of this page. */
+    /** Make `language` the first asked for the rest of this page. One held back here is picked for one word only. */
     pin: (language: string): void => {
-      pinned = language
+      if (!held.includes(language)) {
+        pinned = language
+      }
     },
     // `de_en` is read as German. Unset until a language has answered on this page.
     locale: (): string | undefined =>

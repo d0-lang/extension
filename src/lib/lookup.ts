@@ -2,6 +2,7 @@
 import { createKeeping } from "$lib/anki/keep"
 import { openReport, sendShownLookup } from "$lib/messages"
 import {
+  PRIVATE_KEYS,
   getAnkiEnabled,
   getMarkStyle,
   getPadTextScale,
@@ -215,10 +216,10 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     show: ({ word, element, context }, anchor) => void open(word, anchor, element, undefined, context),
   })
   listenWhileValid(ctx, browser.storage.onChanged, (changes) => {
-    // A server's sentence setting and the blocked sites decide what an answer was based on. The order decides which
+    // A server's sentence setting and the private places decide what an answer was based on. The order decides which
     // language it came from. Answers also carry the footer's names and the paused servers they skipped.
     if (
-      ["servers", "serverByLang", "contextSites", "languageOrder", "chipNames", "serverIssues"].some(
+      ["servers", "serverByLang", ...PRIVATE_KEYS, "languageOrder", "chipNames", "serverIssues"].some(
         (key) => key in changes,
       )
     ) {

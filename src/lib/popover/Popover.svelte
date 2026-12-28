@@ -18,6 +18,7 @@
     errorText,
     missText,
     partsRunLeft,
+    hasHeld,
     pausedNote,
     shownEntries,
     shownLanguage,
@@ -233,6 +234,10 @@
   let lock = $state<{ side: Side; minHeight: number }>()
   /** Bound routes from the last reply. */
   let languages = $state.raw<Array<BoundRoute>>([])
+  /** Keys of the ones a word from this private place goes to only when the user picks one. */
+  let held = $state.raw<Array<string>>([])
+  /** With any held back the footer shows even one language, as picking it is the only way to ask it. */
+  const hasFooter = $derived(languages.length > 1 || held.length > 0)
   /** The route key the footer marks: the one being looked up, then the one that answered. */
   let footerLanguage = $state<string>()
   /** The route key that answered, which the footer moves off as another language is picked. */
@@ -459,6 +464,7 @@
         return
       }
       languages = result.languages
+      held = result.held ?? []
       shownKey = shownLanguage(result)
       if (!switching) {
         footerLanguage = shownLanguage(result)
@@ -490,15 +496,17 @@
       untrack(() => view.from),
     )
 
+  /** The language `step` goes to. Never one held back, so no key sends a word out of a private place by accident. */
+  const languageAfter = (step: 1 | -1): BoundRoute | undefined => {
+    const open = languages.filter(({ key }) => !held.includes(key))
+    const next = steppedLanguage(open, footerLanguage, step)
+    return next?.key === footerLanguage ? undefined : next
+  }
+
   /** Wraps around. False while the footer is not shown, so the key reaches the page. */
   const stepLanguage = (step: 1 | -1): boolean => {
-    const next = steppedLanguage(languages, footerLanguage, step)
-    if (
-      languages.length < 2 ||
-      view.sources !== undefined ||
-      view.reply === undefined ||
-      next === undefined
-    ) {
+    const next = languageAfter(step)
+    if (!hasFooter || view.sources !== undefined || view.reply === undefined || next === undefined) {
       return false
     }
     languageBar?.press(step)
@@ -531,6 +539,14 @@
     }),
   )
 </script>
+
+{#snippet heldNote(result: LookupReply)}
+  {#if hasHeld(result)}
+    <p class="text-muted-foreground px-2.5 pb-2 text-pretty">
+      This is a private place, so other servers are not asked. Pick one below to send it this word.
+    </p>
+  {/if}
+{/snippet}
 
 <!-- Its own direction, as the page's would mirror half of it. Text in another direction says so itself. -->
 <div
@@ -598,14 +614,18 @@
             <p {@attach arrive} class="relative text-destructive px-2.5 py-2 wrap-anywhere" role="alert">
               {errorText(result.error)}
             </p>
+            {@render heldNote(result)}
           {:else if entries.length === 0}
             <p {@attach arrive} class="relative text-muted-foreground px-2.5 py-2 wrap-anywhere">
-              {missText(
-                view.word,
-                result.languages.filter(({ key }) => result.tried.includes(key)),
-                [...result.languages, ...result.paused],
-              )}
+              {result.tried.length === 0 && hasHeld(result)
+                ? `${view.word} was not looked up.`
+                : missText(
+                    view.word,
+                    result.languages.filter(({ key }) => result.tried.includes(key)),
+                    [...result.languages, ...result.paused],
+                  )}
             </p>
+            {@render heldNote(result)}
             {#if result.paused.length > 0}
               {@const note = pausedNote(result.paused)}
               <div class="flex items-center gap-3 px-2.5 pb-2">
@@ -663,8 +683,16 @@
       {/key}
     </div>
     <!-- Outside the view, so it stays while another language loads and scrolls from where it was. -->
-    {#if languages.length > 1 && view.sources === undefined}
-      <LanguageBar bind:this={languageBar} {languages} shown={footerLanguage} pick={switchLanguage} {byPad} />
+    {#if hasFooter && view.sources === undefined}
+      <LanguageBar
+        bind:this={languageBar}
+        {languages}
+        {held}
+        steps={languageAfter(1) !== undefined}
+        shown={footerLanguage}
+        pick={switchLanguage}
+        {byPad}
+      />
     {/if}
   {/if}
 </div>

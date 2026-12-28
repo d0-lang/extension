@@ -2,9 +2,13 @@
 import {
   blockedSitesOf,
   contextSending,
+  getPrivateLookups,
+  getPrivateWindows,
   getServerByLang,
   getServers,
+  pairsOn,
   sentenceServers,
+  trustedServers,
   withoutWww,
   type BoundServer,
 } from "$lib/storage"
@@ -18,6 +22,8 @@ export type SiteSwitches = {
   blocks: Array<string>
   /** Whether servers get sentences from here. Unset when blocking the site would not decide it. */
   sentences: boolean | undefined
+  /** Whether words from here stay with the `trusted` servers. Unset when blocking the site would not decide it. */
+  isPrivate: { on: boolean; trusted: Array<string> } | undefined
   /** Unset for a site whose subtitles have no switch of their own. */
   subtitles: { site: SwitchedSite; on: boolean } | undefined
 }
@@ -28,29 +34,48 @@ const blockingDecides = (servers: ReadonlyArray<BoundServer>): boolean => {
   return sending.includes("unblocked") && !sending.includes("all")
 }
 
-/** Unset for a page that is not on a site, and when nothing can be switched on it. */
-export const readSite = async (url: string | undefined): Promise<SiteSwitches | undefined> => {
-  const page = URL.parse(url ?? "")
+/**
+ * What can be switched for the site in `tab`. Unset for a page that is not on a site, and when nothing can be. In an
+ * incognito window that counts as private, blocking the site changes nothing.
+ */
+export const readSite = async (
+  tab: { url?: string | undefined; incognito?: boolean } | undefined,
+): Promise<SiteSwitches | undefined> => {
+  const page = URL.parse(tab?.url ?? "")
   if (page === null || !["http:", "https:"].includes(page.protocol)) {
     return undefined
   }
   const host = page.hostname
   const site = switchedSiteOf(host)
-  const [servers, serverByLang, blocks, on] = await Promise.all([
+  const [servers, serverByLang, blocks, lookups, windows, on] = await Promise.all([
     getServers(),
     getServerByLang(),
     blockedSitesOf(host),
+    getPrivateLookups(),
+    getPrivateWindows(),
     site === undefined ? undefined : getSubtitleSwitch(site),
   ])
-  const sentences = blockingDecides(sentenceServers(servers, serverByLang)) ? blocks.length === 0 : undefined
+  const decided = tab?.incognito === true && windows
+  const trusted = lookups === "trusted" ? trustedServers(servers, serverByLang) : []
+  const others = Object.values(servers).filter(
+    (server) => !trusted.includes(server) && pairsOn(serverByLang, server.url).length > 0,
+  )
+  const isPrivate =
+    !decided && trusted.length > 0 && others.length > 0
+      ? { on: blocks.length > 0, trusted: trusted.map(({ name }) => name) }
+      : undefined
+  const sentences =
+    !decided && blockingDecides(sentenceServers(servers, serverByLang)) ? blocks.length === 0 : undefined
   const subtitles = site === undefined || on === undefined ? undefined : { site, on }
-  return sentences === undefined && subtitles === undefined
+  return sentences === undefined && isPrivate === undefined && subtitles === undefined
     ? undefined
     : {
         host,
-        name: (sentences === undefined ? undefined : blocks[0]) ?? withoutWww(host),
+        name:
+          (sentences === undefined && isPrivate === undefined ? undefined : blocks[0]) ?? withoutWww(host),
         blocks,
         sentences,
+        isPrivate,
         subtitles,
       }
 }

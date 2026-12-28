@@ -40,6 +40,16 @@ describe("createSession", () => {
     expect(requestLookup).toHaveBeenCalledTimes(2)
   })
 
+  it("does not remember a pick held back in a private place", async () => {
+    const session = createSession()
+    const held = "de_en https://b.example"
+    vi.mocked(requestLookup).mockResolvedValue({ ...miss(["lv_en https://a.example"]), held: [held] })
+    await session.search("vista", null, undefined, undefined, "lv")
+    session.pin(held)
+    await session.search("māja", null, undefined, undefined, "lv")
+    expect(vi.mocked(requestLookup).mock.lastCall?.[1].pinned).toBeUndefined()
+  })
+
   it("keeps a miss, but not one where every server was paused", async () => {
     const session = createSession()
     vi.mocked(requestLookup).mockResolvedValue(miss([]))

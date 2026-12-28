@@ -32,7 +32,7 @@
       getServerIssues(),
       getAnkiEnabled(),
       getSeeds(),
-      currentTab().then((tab) => readSite(tab?.url)),
+      currentTab().then(readSite),
     ])
     if (enabled.status === "fulfilled") {
       lookupEnabled = enabled.value

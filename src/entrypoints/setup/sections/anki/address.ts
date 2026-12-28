@@ -1,17 +1,12 @@
 import { DEFAULT_ANKI_URL } from "$lib/anki/connect"
+import { isLoopback } from "$lib/dict/url"
 
 /** The add-on's default port, for an address typed without one. */
 const ANKI_PORT = "8765"
 
 /** Whether requests to `url` cross a network unencrypted: plain `http` to anywhere but this computer. */
-export const isPlainRemote = (url: string): boolean => {
-  const parsed = URL.parse(url)
-  if (parsed === null || parsed.protocol !== "http:") {
-    return false
-  }
-  const host = parsed.hostname
-  return !(host === "localhost" || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host))
-}
+export const isPlainRemote = (url: string): boolean =>
+  URL.parse(url)?.protocol === "http:" && !isLoopback(url)
 
 /**
  * The AnkiConnect address a typed one means, or unset when it is not one. Empty is the default address.

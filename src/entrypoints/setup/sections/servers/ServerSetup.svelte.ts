@@ -5,6 +5,7 @@
  */
 import { ResultAsync } from "neverthrow"
 import { acceptedLegal, changedDocuments, creditSources, refreshLabels, type HandshakeOk } from "$lib/dict"
+import { isLoopback, leavesDevice } from "$lib/dict/url"
 import {
   bindServer,
   contextSending,
@@ -50,8 +51,10 @@ export class ServerSetup {
   privacyUnderstood = $state(false)
 
   saving = $derived(this.dialogState === "saving")
+  /** The draft runs on this computer, so without policies it is the user's own rather than for testing. */
+  isLocal = $derived(this.draft !== null && isLoopback(this.draft.url))
   /** The draft has no privacy policy or terms, so it is for testing only. */
-  testingOnly = $derived(this.draft !== null && this.draft.meta.legal === undefined)
+  testingOnly = $derived(this.draft !== null && this.draft.meta.legal === undefined && !this.isLocal)
   /** Policies the draft changed since the user accepted them. Saving accepts them. */
   changedDocuments = $derived(
     this.draft === null ? [] : changedDocuments(this.accepted, this.draft.meta.legal),
@@ -66,8 +69,14 @@ export class ServerSetup {
       !(this.draft.movedFrom !== undefined && this.draft.movedFrom in this.servers),
   )
 
-  /** Adding a server, or accepting its changed policies, waits until the user ticks the privacy box. */
-  needsPrivacyTick = $derived(this.isNew || this.changedDocuments.length > 0)
+  /**
+   * Adding a server, or accepting its changed policies, waits until the user ticks the privacy box. One on this
+   * computer without policies has nothing to agree to.
+   */
+  needsPrivacyTick = $derived(
+    (this.isNew && !(this.isLocal && this.draft?.meta.legal === undefined)) ||
+      this.changedDocuments.length > 0,
+  )
   privacyReady = $derived(!this.needsPrivacyTick || this.privacyUnderstood)
 
   selectedLanguages = $derived(
@@ -144,7 +153,8 @@ export class ServerSetup {
         offered: server.languages,
         unoffered: languages.filter((lang) => !server.languages.includes(lang)),
         issue: issues[server.url]?.kind,
-        testing: server.legal === null,
+        testing: server.legal === null && !isLoopback(server.url),
+        local: isLoopback(server.url),
         context: server.features?.includes("context") === true ? contextSending(server) : undefined,
         sources: server.sources ?? [],
       }
@@ -231,14 +241,18 @@ export class ServerSetup {
     const bound = this.servers[result.url] ?? this.servers[result.movedFrom ?? ""]
     const takesContext = result.meta.features.includes("context")
     const sameKey = bound?.key === result.key
+    const local = isLoopback(result.url)
+    // What was fine for a server on this computer is asked again once it is somewhere else.
+    const left = bound !== undefined && leavesDevice(bound.url, result.url)
+    const chosen = bound === undefined || left ? "unblocked" : contextSending(bound)
     // One that does not take sentences yet is not asked about, so it gets none if it starts to.
-    this.context =
-      !takesContext && !sameKey ? "none" : bound === undefined ? "unblocked" : contextSending(bound)
-    this.accepted = bound?.legal
+    this.context = local && !sameKey ? "all" : !takesContext && !sameKey ? "none" : chosen
+    this.accepted = left && bound.legal === null ? undefined : bound?.legal
     // A testing server the user already accepted does not warn again.
-    const warns = result.meta.legal === undefined && bound?.legal !== null
-    this.asksContext = takesContext && (warns || !sameKey || bound?.features?.includes("context") !== true)
-    this.#keepsContext = sameKey && !warns && !this.asksContext
+    const warns = result.meta.legal === undefined && !local && this.accepted !== null
+    this.asksContext =
+      takesContext && (warns || left || !sameKey || bound?.features?.includes("context") !== true)
+    this.#keepsContext = sameKey && !warns && !left && !this.asksContext
     if (warns) {
       this.legalLock.start()
       // Without policies, sentences go only once the user turns them on in this warning.

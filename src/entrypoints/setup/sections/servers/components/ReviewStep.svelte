@@ -96,11 +96,15 @@
   }
 
   const contextOptions = [
-    { value: "all", label: "From all sites" },
+    {
+      value: "all",
+      label: "From all sites",
+      hint: "Private places too, where only servers with this are asked.",
+    },
     {
       value: "unblocked",
-      label: "From all sites except blocked ones",
-      hint: "Blocked sites are under Sentences in settings.",
+      label: "Except private places",
+      hint: "Private sites and incognito windows. They are under Privacy in settings.",
     },
     { value: "none", label: "Never" },
   ] satisfies Array<{ value: ContextSending; label: string; hint?: string }>
@@ -345,9 +349,13 @@
       <div class="flex flex-col gap-1">
         <p class="font-medium">Privacy</p>
         <p class="text-muted-foreground">
-          This server sees every word you look up, and your IP address.{takesContext
-            ? " If you let it, it also gets the sentence around each word."
-            : ""}
+          {#if setup.isLocal && legal === undefined}
+            This server runs on this computer. What it does with your words is up to the program behind it.
+          {:else}
+            This server sees every word you look up, and your IP address.{takesContext
+              ? " If you let it, it also gets the sentence around each word."
+              : ""}
+          {/if}
         </p>
         {#if legal !== undefined}
           <p class="text-muted-foreground">

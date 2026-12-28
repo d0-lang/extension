@@ -21,10 +21,20 @@ export const getLastLookup = async (tabId: number | undefined): Promise<LastLook
   return isLastLookup(lookup) ? lookup : undefined
 }
 
-/** Stores only the three fields, whatever else `lookup` carries, for the tab and as the last in any tab. */
-export const setLastLookup = async (tabId: number, { word, lang, server }: LastLookup): Promise<void> => {
+/**
+ * Stores only the three fields, whatever else `lookup` carries, for the tab and as the last in any tab. One from an
+ * `incognito` tab is for that tab alone, so it goes with it.
+ */
+export const setLastLookup = async (
+  tabId: number,
+  { word, lang, server }: LastLookup,
+  incognito = false,
+): Promise<void> => {
   const lookup = { word, lang, server }
-  await browser.storage.session.set({ [lastLookupKey(tabId)]: lookup, [lastLookupKey(undefined)]: lookup })
+  await browser.storage.session.set({
+    [lastLookupKey(tabId)]: lookup,
+    ...(incognito ? {} : { [lastLookupKey(undefined)]: lookup }),
+  })
 }
 
 export const clearLastLookup = async (tabId: number): Promise<void> => {

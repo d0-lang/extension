@@ -19,24 +19,21 @@ describe("rememberShown", () => {
   it("keeps the word, language and server, and ticks off a first lookup", async () => {
     await rememberShown(
       { type: "lookup:shown", word: "Mutter", lang: "de_en", server: "https://dict.example" },
-      7,
+      { id: 7, incognito: false },
     )
-    expect(setLastLookup).toHaveBeenCalledWith(7, {
-      word: "Mutter",
-      lang: "de_en",
-      server: "https://dict.example",
-    })
+    const lookup = { word: "Mutter", lang: "de_en", server: "https://dict.example" }
+    expect(setLastLookup).toHaveBeenCalledWith(7, lookup, false)
     expect(markLookedUp).toHaveBeenCalled()
   })
 
   it("keeps nothing for a language not bound to the server, or without a tab", async () => {
     await rememberShown(
       { type: "lookup:shown", word: "va", lang: "fr_en", server: "https://dict.example" },
-      7,
+      { id: 7, incognito: false },
     )
     await rememberShown(
       { type: "lookup:shown", word: "Mutter", lang: "de_en", server: "https://third.example" },
-      7,
+      { id: 7, incognito: false },
     )
     await rememberShown(
       { type: "lookup:shown", word: "Mutter", lang: "de_en", server: "https://dict.example" },

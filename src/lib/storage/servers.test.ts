@@ -145,6 +145,24 @@ describe("saveCheckedServer", () => {
     expect(stored.servers).toMatchObject({ [A]: { context: "none" }, [B]: { context: "all" } })
   })
 
+  it("no longer trusts a server that moves off this computer, but does one that moves within it", async () => {
+    const LOCAL = "http://localhost:8080"
+    const move = async (url: string) => {
+      stored.servers = { [LOCAL]: { ...server(LOCAL), features: ["context"], context: "all" } }
+      await saveCheckedServer(server(LOCAL), (current) => ({ server: { ...current, url } }))
+      return stored.servers
+    }
+    expect(await move("http://127.0.0.1:9000")).toMatchObject({ "http://127.0.0.1:9000": { context: "all" } })
+    expect(await move(A)).toMatchObject({ [A]: { context: "unblocked" } })
+  })
+
+  it("keeps the choice for a server on this computer that starts taking sentences", async () => {
+    const LOCAL = "http://localhost:8080"
+    stored.servers = { [LOCAL]: { ...server(LOCAL), features: [], context: "all" } }
+    await saveCheckedServer(server(LOCAL), (current) => ({ server: { ...current, features: ["context"] } }))
+    expect(stored.servers).toMatchObject({ [LOCAL]: { context: "all" } })
+  })
+
   it("keeps the choice and languages of a server already bound where another one moves", async () => {
     const takes = { features: ["context"] }
     stored.servers = {

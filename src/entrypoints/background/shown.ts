@@ -8,10 +8,10 @@ import { getServerByLang, markLookedUp, setLastLookup } from "$lib/storage"
  */
 export const rememberShown = async (
   { word, lang, server }: ShownLookupMessage,
-  tabId: number | undefined,
+  tab: { id?: number | undefined; incognito?: boolean } | undefined,
 ) => {
   const bound = (await getServerByLang())[lang]?.includes(server) === true
-  if (tabId !== undefined && bound) {
-    await Promise.all([setLastLookup(tabId, { word, lang, server }), markLookedUp()])
+  if (tab?.id !== undefined && bound) {
+    await Promise.all([setLastLookup(tab.id, { word, lang, server }, tab.incognito), markLookedUp()])
   }
 }

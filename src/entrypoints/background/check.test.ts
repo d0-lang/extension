@@ -127,4 +127,16 @@ describe("checkOneServer", () => {
     await Promise.all([checkOneServer(URL_), checkOneServer(URL_)])
     expect(stored.serverIssues).toEqual({ [URL_]: { kind: "legal", pending } })
   })
+
+  it("pauses a server without policies once it moves off this computer", async () => {
+    const LOCAL = "http://localhost:8080"
+    const { legal: _none, ...meta } = changed.meta
+    stored.servers = { [LOCAL]: { ...server, url: LOCAL, legal: null } }
+    stored.serverByLang = { de_en: [LOCAL] }
+    answer = () => okAsync({ ...changed, meta, url: LOCAL } as HandshakeOk)
+    expect((await checkOneServer(LOCAL))._unsafeUnwrap()?.kind).toBe("ok")
+    answer = () => okAsync({ ...changed, meta, movedFrom: LOCAL } as HandshakeOk)
+    expect((await checkOneServer(LOCAL))._unsafeUnwrap()?.kind).toBe("legal")
+    expect(stored.serverIssues).toEqual({ [URL_]: { kind: "legal" } })
+  })
 })

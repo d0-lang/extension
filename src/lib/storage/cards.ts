@@ -55,6 +55,7 @@ export type CardSeed = {
   entry: number
   /** The sentence the word was looked up in, and which copy of it. Unset for a followed link. */
   sentence?: { text: string; at?: number }
+  /** Both empty for one kept in an incognito window. */
   page: { url: string; title: string }
   draft?: CardDraft
 }

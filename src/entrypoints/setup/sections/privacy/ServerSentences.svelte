@@ -9,15 +9,19 @@
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
   } from "$lib/components/ui/dropdown-menu"
+  import { isLoopback } from "$lib/dict/url"
   import { contextSending, getServers, setServerContext, type ContextSending } from "$lib/storage"
 
-  /** Which sites each server gets sentences from. Only servers that take sentences are listed. */
+  /**
+   * Which sites each server gets sentences from. Only servers that take sentences are listed, and those on this
+   * computer, as the choice also says whether private places trust a server.
+   */
 
   type Row = { url: string; key: string; name: string; sending: ContextSending }
 
   const choices: Array<{ value: ContextSending; label: string }> = [
     { value: "all", label: "From all sites" },
-    { value: "unblocked", label: "Except sites below" },
+    { value: "unblocked", label: "Except private places" },
     { value: "none", label: "Never" },
   ]
 
@@ -30,7 +34,7 @@
     const servers = Object.values(await getServers())
     bound = servers.length
     rows = servers
-      .filter(({ features }) => features?.includes("context") === true)
+      .filter(({ url, features }) => features?.includes("context") === true || isLoopback(url))
       .map((server) => ({
         url: server.url,
         key: server.key,

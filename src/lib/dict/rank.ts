@@ -63,8 +63,8 @@ export const rankRoutes = <T extends Route>(
 }
 
 /**
- * `open` routes to try, in order. The hints pick the languages with the `paused` routes counted in, so a word whose own
- * servers are all paused goes to none, rather than to another language's server. They also decide whether a pick stays
+ * `open` routes to try, in order. The hints pick the languages with the `paused` routes counted in, which are any that
+ * may not be asked now, so a word whose own servers are all paused goes to none, rather than to another language's server. They also decide whether a pick stays
  * alone, as pausing the page's own language does not change which page it is.
  */
 export const rankOpenRoutes = <T extends Route>(

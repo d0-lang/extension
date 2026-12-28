@@ -76,6 +76,12 @@ export const keepState = (
   return { here: where?.here ?? false, elsewhere: where?.elsewhere ?? false, anki }
 }
 
+/** An incognito window's page stays out of what is stored, which outlives the window. */
+const keptPage = (): CardSeed["page"] =>
+  browser.extension.inIncognitoContext
+    ? { url: "", title: "" }
+    : { url: location.href, title: document.title }
+
 /** For a lookup in `sentence`, which a followed link's card does not get. */
 export const createKeeping = (sentence: { text: string; at?: number } | undefined): Keeping => ({
   kept: async (lang, lemmas, followed) =>
@@ -97,7 +103,7 @@ export const createKeeping = (sentence: { text: string; at?: number } | undefine
       entries,
       entry,
       sentence: shownSentence,
-      page: { url: location.href, title: document.title },
+      page: keptPage(),
     })
   },
 })

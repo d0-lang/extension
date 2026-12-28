@@ -9,6 +9,7 @@ import {
   refreshLabels,
   type ServerLegal,
 } from "$lib/dict"
+import { leavesDevice } from "$lib/dict/url"
 import { toError } from "$lib/errors"
 import {
   getServers,
@@ -65,7 +66,9 @@ const checkNow = (server: BoundServer): ResultAsync<CheckResult, Error> =>
     // Languages the server stopped listing stay mapped, so they come back if it lists them again.
     // Changed policies stay unaccepted until the user reviews them.
     const saved = yield* saveCheckedServer(server, (current) => {
-      changed = legalChanged(current.legal, meta.legal)
+      // Without policies was fine for a server on this computer. Anywhere else the user is asked first.
+      const accepted = current.legal === null && leavesDevice(current.url, url) ? undefined : current.legal
+      changed = legalChanged(accepted, meta.legal)
       return {
         server: {
           url,
@@ -74,7 +77,7 @@ const checkNow = (server: BoundServer): ResultAsync<CheckResult, Error> =>
           languages: meta.languages,
           verificationUrls: meta.verification_urls,
           features: meta.features,
-          legal: changed ? current.legal : acceptedLegal(meta.legal),
+          legal: changed ? accepted : acceptedLegal(meta.legal),
           // Not a policy change, so a new list is saved without asking.
           sources: creditSources(meta.sources),
           // Not a policy change either, so lookups go on.

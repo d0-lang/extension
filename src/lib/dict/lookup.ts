@@ -8,9 +8,11 @@ import {
   getServerLabels,
   getServers,
   getLanguageOrder,
+  isTrusted,
   orderRoutes,
   routeKey,
   routesOf,
+  trustedServers,
   type ContextSending,
   type CreditSource,
   type PairLabels,
@@ -31,6 +33,7 @@ export type BoundRoute = Route & { key: string; name: string; serverName: string
 /** `context` is `none` when the server does not list the `context` feature. `legal` is its `X-Legal` header. */
 type Target = BoundRoute & {
   context: ContextSending
+  trusted: boolean
   legal: string | undefined
   sources: Array<CreditSource>
   labels: PairLabels
@@ -51,8 +54,11 @@ export type LookupOutcome = {
 /** Whether the user has changed policies to review for the server at a URL, asked when it refuses a lookup over them. */
 type HasReview = (url: string) => Promise<boolean>
 
-/** `paused` are bound routes whose server has an issue the user has not resolved. */
-type Targets = { targets: Array<Target>; paused: Array<BoundRoute> }
+/**
+ * `paused` are bound routes whose server has an issue the user has not resolved.
+ * `trusts` is whether any server is trusted with private places, paused or not.
+ */
+type Targets = { targets: Array<Target>; paused: Array<BoundRoute>; trusts: boolean }
 
 // A pair its server stopped listing cannot answer. The rest come in the order the user put them in, and are numbered
 // with the paused ones in their place, so a pause does not rename the others.
@@ -88,17 +94,19 @@ const loadTargets = (): ResultAsync<Targets, DictError> =>
           return {
             ...route,
             context: server?.features?.includes("context") === true ? contextSending(server) : "none",
+            trusted: server !== undefined && isTrusted(server),
             legal: legalHeader(server?.legal),
             sources: server?.sources ?? [],
             labels: serverLabels[route.url]?.[route.lang] ?? {},
           }
         }),
       paused: bound.filter(isPaused),
+      trusts: trustedServers(servers, serverByLang).length > 0,
     }
   })
 
-const sendsContext = (sending: ContextSending, siteBlocked: boolean): boolean =>
-  sending === "all" || (sending === "unblocked" && !siteBlocked)
+const sendsContext = (sending: ContextSending, isPrivate: boolean): boolean =>
+  sending === "all" || (sending === "unblocked" && !isPrivate)
 
 /**
  * First target with entries. A failure only surfaces if no target answered at all.
@@ -109,7 +117,7 @@ const sendsContext = (sending: ContextSending, siteBlocked: boolean): boolean =>
 const tryTargets = (
   word: string,
   context: LookupContext | undefined,
-  siteBlocked: boolean,
+  isPrivate: boolean,
   hasReview: HasReview,
   targets: ReadonlyArray<Target>,
   firstFailure: DictError | undefined = undefined,
@@ -126,7 +134,7 @@ const tryTargets = (
       target.url,
       word,
       target.lang,
-      sendsContext(target.context, siteBlocked) ? context : undefined,
+      sendsContext(target.context, isPrivate) ? context : undefined,
       target.legal,
       ...(rest.length > 0 ? [FALLBACK_TIMEOUT_MS] : []),
     )
@@ -144,8 +152,8 @@ const tryTargets = (
     }
     return ok(
       yield* result.isOk()
-        ? tryTargets(word, context, siteBlocked, hasReview, rest, firstFailure, true)
-        : tryTargets(word, context, siteBlocked, hasReview, rest, firstFailure ?? result.error, sawMiss),
+        ? tryTargets(word, context, isPrivate, hasReview, rest, firstFailure, true)
+        : tryTargets(word, context, isPrivate, hasReview, rest, firstFailure ?? result.error, sawMiss),
     )
   })
 
@@ -171,30 +179,55 @@ export const boundLanguages = (): ResultAsync<
 export type LookupPlan = {
   languages: Array<BoundRoute>
   paused: Array<BoundRoute>
+  /** Keys of the `languages` this word goes to only when the user picks one for it. */
+  held: Array<string>
   /** The ones to ask, in order. */
   targets: Array<Target>
 }
 
-/** Ranks the bound routes for `word` by `hints`, without the ones whose server has an issue the user has not resolved. */
-export const planLookup = (word: string, hints: LookupHints): ResultAsync<LookupPlan, DictError> =>
-  loadTargets().map(({ targets, paused }) => ({
-    languages: targets.map(boundRoute),
-    paused,
-    targets: rankOpenRoutes(word, targets, paused, hints),
-  }))
+/**
+ * Ranks the bound routes for `word` by `hints`, without the ones whose server has an issue the user has not resolved.
+ * With `trustedOnly` and a trusted server, the others are held back like paused ones, even when no trusted server has
+ * the word's language or can be reached.
+ */
+export const planLookup = (
+  word: string,
+  hints: LookupHints,
+  trustedOnly: boolean,
+): ResultAsync<LookupPlan, DictError> =>
+  loadTargets().map(({ targets, paused, trusts }) => {
+    const held = trustedOnly && trusts ? targets.filter(({ trusted }) => !trusted) : []
+    // A pick remembered from an earlier word is not one for this word.
+    const picked = hints.remembered === true ? [] : held.filter(({ key }) => key === hints.pinned)
+    return {
+      languages: targets.map(boundRoute),
+      paused,
+      held: held.map(({ key }) => key),
+      targets:
+        picked.length > 0
+          ? picked
+          : rankOpenRoutes(
+              word,
+              targets.filter((target) => !held.includes(target)),
+              [...paused, ...held],
+              hints,
+            ),
+    }
+  })
 
 /**
  * Look `word` up in the plan's targets, stopping at the first hit.
- * `context` only goes to servers that list the `context` feature and are set to take it from this site.
+ * `context` only goes to servers that list the `context` feature and are set to take it from this place, which
+ * `isPrivate` says is a private one.
  * With only paused routes for it, the word is a miss, which the plan's `paused` explains.
  */
 export const lookupWord = (
   word: string,
   { languages, paused, targets }: LookupPlan,
   context: LookupContext | undefined,
-  siteBlocked: boolean,
+  isPrivate: boolean,
   hasReview: HasReview,
 ): ResultAsync<LookupOutcome, DictError> =>
   languages.length === 0 && paused.length === 0
     ? errAsync(noServerError())
-    : tryTargets(word, context, siteBlocked, hasReview, targets)
+    : tryTargets(word, context, isPrivate, hasReview, targets)

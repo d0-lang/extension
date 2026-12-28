@@ -121,3 +121,39 @@ describe("ServerSetup, on which sites a server gets sentences from", () => {
     expect(await saved()).toMatchObject({ key: "new", context: "none" })
   })
 })
+
+describe("ServerSetup, for a server on this computer", () => {
+  const LOCAL = "http://localhost:8080"
+  const local = (over: object = {}) => {
+    const { meta, ...rest } = handshake(["context"], "key")
+    return { ...rest, meta: { ...meta, legal: undefined }, url: LOCAL, ...over } as unknown as HandshakeOk
+  }
+  const accept = async (draft: HandshakeOk) => {
+    const setup = new ServerSetup()
+    await setup.load()
+    setup.openAdd()
+    setup.acceptDraft(draft)
+    setup.selected = { de_en: true }
+    return setup
+  }
+
+  it("needs no policies, wait or tick, and trusts it", async () => {
+    const adding = await accept(local())
+    expect([adding.testingOnly, adding.legalLock.locked, adding.needsPrivacyTick]).toEqual([
+      false,
+      false,
+      false,
+    ])
+    expect([adding.asksContext, adding.context]).toEqual([true, "all"])
+    await adding.save()
+    expect((await getServers())[LOCAL]).toMatchObject({ context: "all", legal: null })
+  })
+
+  it("asks everything again once it has moved off this computer", async () => {
+    await (await accept(local())).save()
+    const moved = await accept(local({ url: URL_A, movedFrom: LOCAL }))
+    expect([moved.testingOnly, moved.legalLock.locked]).toEqual([true, true])
+    expect([moved.asksContext, moved.context]).toEqual([true, "none"])
+    moved.closeDialog()
+  })
+})

@@ -3,6 +3,7 @@
  * `bindServer` writes one server record and maps the selected language pairs onto it.
  */
 import { ResultAsync } from "neverthrow"
+import { isLoopback, leavesDevice } from "../dict/url"
 import { toError } from "../errors"
 import { getServerLabels, type ServerLabels } from "./labels"
 import { getChipNames, getLanguageOrder, type ChipNames } from "./languages"
@@ -51,11 +52,21 @@ export type AcceptedLegal = { privacyLink: string; privacyHash: string; tosLink:
 /** Policies a server changed to, waiting for the user, with the server's own summaries of the change. */
 export type PendingLegal = AcceptedLegal & { privacyChange?: string; tosChange?: string }
 
-/** Which sites a server gets the sentence around the word from. `unblocked` is every site but the blocked ones. */
+/** Which sites a server gets the sentence around the word from. `unblocked` is every one but the private places. */
 export type ContextSending = "all" | "unblocked" | "none"
 
 /** What a server was set to, with the default for servers bound before it was asked. */
 export const contextSending = (server: BoundServer): ContextSending => server.context ?? "unblocked"
+
+/**
+ * Whether `server` is trusted with private places: it is set to get sentences from everywhere. The choice counts while
+ * the server does not list `context` too, so its private words do not go to others meanwhile.
+ */
+export const isTrusted = (server: BoundServer): boolean => contextSending(server) === "all"
+
+/** The trusted servers with a language mapped to them. While there are any, private words can stay with them. */
+export const trustedServers = (servers: Servers, serverByLang: ServerByLang): Array<BoundServer> =>
+  Object.values(servers).filter((server) => isTrusted(server) && pairsOn(serverByLang, server.url).length > 0)
 
 /** The servers in `servers` that take sentences and answer a language now, so their choice decides what is sent. */
 export const sentenceServers = (servers: Servers, serverByLang: ServerByLang): Array<BoundServer> =>
@@ -331,13 +342,22 @@ export const bindServer = (
 
 /**
  * The choice for `next`, going by the one the user made for `bound`. A server that takes sentences for the first time was
- * never asked about, so it gets none until the user turns them on. One bound before features were stored keeps the
- * default.
+ * never asked about, so it gets none until the user turns them on. One on this computer always has a choice. One bound
+ * before features were stored keeps the default.
+ * A server trusted on this computer is not once it moves off it.
  */
-const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined =>
-  bound.features !== undefined && !takesContext(bound) && bound.tookContext !== true && takesContext(next)
-    ? "none"
-    : bound.context
+const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined => {
+  if (
+    bound.features !== undefined &&
+    !takesContext(bound) &&
+    bound.tookContext !== true &&
+    takesContext(next) &&
+    !isLoopback(next.url)
+  ) {
+    return "none"
+  }
+  return leavesDevice(bound.url, next.url) && isTrusted(bound) ? "unblocked" : bound.context
+}
 
 /**
  * Save what a check of `checked` found. `update` gets the record as it is now, since the user can accept policies or

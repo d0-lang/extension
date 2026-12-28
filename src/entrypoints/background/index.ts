@@ -106,7 +106,7 @@ export default defineBackground(() => {
       return true
     }
     if (isShownLookupMessage(message)) {
-      rememberShown(message, sender.tab?.id).catch((error) =>
+      rememberShown(message, sender.tab).catch((error) =>
         console.warn("Could not keep the last lookup", error),
       )
       return

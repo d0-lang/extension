@@ -67,7 +67,7 @@
 
   const contextText: Record<ContextSending, string> = {
     all: "Gets sentences from all sites",
-    unblocked: "Gets sentences, except from blocked sites",
+    unblocked: "Gets sentences, except from private places",
     none: "Gets no sentences",
   }
 
@@ -199,6 +199,12 @@
                         >Testing</span
                       >
                     {/if}
+                    {#if row.local}
+                      <span
+                        class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium"
+                        >On this computer</span
+                      >
+                    {/if}
                   </div>
                   <p class="text-muted-foreground truncate font-mono text-xs">{row.url}</p>
                 </div>
@@ -288,7 +294,7 @@
               {/if}
               {#if row.context !== undefined}
                 <p class="text-muted-foreground text-sm">
-                  <a href="#sentences" class="hover:text-foreground underline-offset-3 hover:underline"
+                  <a href="#privacy" class="hover:text-foreground underline-offset-3 hover:underline"
                     >{contextText[row.context]}</a
                   >
                 </p>
