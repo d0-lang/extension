@@ -99,12 +99,12 @@
     {
       value: "all",
       label: "From all sites",
-      hint: "Private places too, where only servers with this are asked.",
+      hint: "Private places too. There, only servers with this setting are asked.",
     },
     {
       value: "unblocked",
       label: "Except private places",
-      hint: "Private sites and incognito windows. They are under Privacy in settings.",
+      hint: `Private sites and ${import.meta.env.FIREFOX ? "private" : "incognito"} windows. They are under Privacy in settings.`,
     },
     { value: "none", label: "Never" },
   ] satisfies Array<{ value: ContextSending; label: string; hint?: string }>
