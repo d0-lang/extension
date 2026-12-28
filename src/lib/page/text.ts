@@ -1,4 +1,8 @@
-/** The page's text as it reads, joined across the inline elements a word can be cut into, like letters lit up in synced lyrics. */
+/**
+ * The page's text as it reads, joined across the inline elements a word can be cut into, like letters lit up in synced
+ * lyrics. Without the marks written into it (`marked.ts`), which no index into a run counts.
+ */
+import { plainData, toPage, toPlain } from "./marked"
 
 /** `inline-block` too, because per-letter effects need it for transforms. */
 const INLINE_DISPLAYS = new Set([
@@ -96,7 +100,7 @@ export const runAround = (
       next = step()
     ) {
       found.push(next)
-      counted += countedLength(next.data)
+      counted += countedLength(plainData(next))
       // An empty text node has no box to measure from.
       last = next.data === "" ? last : next
     }
@@ -114,7 +118,7 @@ export const runAround = (
   const nodes: TextRun["nodes"] = []
   for (const part of [...before, node, ...after]) {
     nodes.push({ node: part, start: text.length })
-    text += part.data
+    text += plainData(part)
   }
   return { text, nodes }
 }
@@ -123,7 +127,7 @@ export const runAround = (
 export const indexIn = (run: TextRun, node: Node, offset: number): number => {
   const found = run.nodes.find((part) => part.node === node)
   if (found !== undefined) {
-    return found.start + offset
+    return found.start + toPlain(found.node, offset)
   }
   // A selection can start or end between elements instead of inside a text node.
   const boundary = (node.ownerDocument ?? document).createRange()
@@ -160,10 +164,13 @@ const positionIn = (
   index: number,
   side: "start" | "end",
 ): { node: Text; offset: number } | undefined => {
-  const found = run.nodes.find(({ node, start }) =>
-    side === "start" ? index < start + node.data.length : index <= start + node.data.length,
-  )
-  return found === undefined ? undefined : { node: found.node, offset: index - found.start }
+  const found = run.nodes.find(({ node, start }) => {
+    const end = start + plainData(node).length
+    return side === "start" ? index < end : index <= end
+  })
+  return found === undefined
+    ? undefined
+    : { node: found.node, offset: toPage(found.node, index - found.start) }
 }
 
 /** A range over `[start, end)` of the run, which can span several text nodes. */
@@ -182,10 +189,11 @@ export const rangeIn = (run: TextRun, start: number, end: number): Range | undef
 /** How far apart two pieces of text may sit on a line and still read as one word. */
 const TOUCHING_PX = 1
 
+/** The boxes of the character at `at` of the author's text, with the marks on it. */
 const charRects = (text: Text, at: number): Array<DOMRect> => {
   const char = text.ownerDocument.createRange()
-  char.setStart(text, at)
-  char.setEnd(text, at + 1)
+  char.setStart(text, toPage(text, at))
+  char.setEnd(text, toPage(text, at + 1))
   return [...char.getClientRects()]
 }
 
@@ -199,7 +207,7 @@ const touching = (before: Text, after: Text): boolean => {
   if (before.data === "" || after.data === "") {
     return false
   }
-  const last = charRects(before, before.data.length - 1).at(-1)
+  const last = charRects(before, plainData(before).length - 1).at(-1)
   const first = charRects(after, 0)[0]
   if (last === undefined || first === undefined) {
     return false

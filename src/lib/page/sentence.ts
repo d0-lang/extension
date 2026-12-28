@@ -19,6 +19,8 @@ export type Sentence = {
   at: number | undefined
   /** The parts of `text` a context entry's `match` names, placed around the word. Empty when they don't fit. */
   rangesOf: (match: ReadonlyArray<string>) => Array<Range>
+  /** Covers the looked-up word alone, also when it was picked by a selection that takes in more. */
+  wordRange: () => Range | undefined
   /** Where the looked-up word starts inside the copy of `part` that covers it. Unset when no copy does. */
   offsetIn: (part: string) => number | undefined
 }
@@ -77,6 +79,8 @@ export const sentenceAround = (
       (clicked < 0 ? undefined : placeMatch(sentence, match, clicked))?.flatMap(
         ([from, to]) => rangeIn(run, toRaw(from), toRaw(to - 1) + 1) ?? [],
       ) ?? [],
+    wordRange: () =>
+      clicked < 0 ? undefined : rangeIn(run, toRaw(clicked), toRaw(clicked + spaced.length - 1) + 1),
     offsetIn: (part) => {
       const start = clicked < 0 ? undefined : placeMatch(sentence, [part], clicked)?.[0]?.[0]
       return start === undefined ? undefined : clicked - start

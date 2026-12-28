@@ -10,6 +10,7 @@ import {
   getShownLabels,
   getTextScale,
   getTheme,
+  getWordMarks,
 } from "$lib/storage"
 import { isDark } from "$lib/theme"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
@@ -20,9 +21,11 @@ import { MAX_WORD_CHARS, selectedText, wordAt, type AnchorRect, type WordHit } f
 import { isDarkBehind } from "./page/scheme"
 import { watchTouchSelection } from "./page/select"
 import { sentenceAround, type Sentence } from "./page/sentence"
+import { markWord } from "./page/word-marks"
 import { createPopoverHost } from "./popover/mount"
 import { createSession } from "./session"
 import type { Subtitles, SubtitlesOptions } from "./subtitles/controller"
+import { forgetMarks, keepMarks } from "./subtitles/kept-marks"
 
 /** How far `range` moves from where it is now, or `undefined` while it is not drawn. */
 const movesOf = (range: Range): (() => { x: number; y: number } | undefined) => {
@@ -50,13 +53,23 @@ export type LookupOptions = {
 export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: LookupOptions) => {
   /** Covers the word the popover is open on, when it is the one under the cursor. */
   let shownRange: Range | undefined
+  /** Counts the popovers opened and closed, so an answer that lands late is known as one. */
+  let opens = 0
   let subtitles: Subtitles | undefined
   const session = createSession()
   const cuts = createCuts(ctx)
   const popover = createPopoverHost(ctx, css)
   popover.onClose(() => {
     shownRange = undefined
+    opens++
   })
+
+  /** Shows `word` on the page with its marks, or without those of an answer from another language. */
+  const showMarks = async (range: Range, word: string, marked: string | undefined) => {
+    if (await getWordMarks()) {
+      keepMarks(range, word, markWord(range, word, marked) ? marked : undefined)
+    }
+  }
 
   const open = (
     word: string,
@@ -71,6 +84,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     byPad = false,
   ) => {
     shownRange = range
+    const thisOpen = ++opens
     const letter = range === undefined || byPad ? 0 : cuts.pointedLetter({ word, range })
     // Measured now, as the popover opens only once the settings are read, and subtitles can move by then.
     const moved = range === undefined ? undefined : movesOf(range)
@@ -133,6 +147,10 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
                     const around = sentenceAround(own.range, own.word, known ?? session.locale())
                     void open(own.word, own.anchor, element, own.range, around, known, byPad)
                   }
+                }
+                const marking = range ?? context?.wordRange()
+                if (target === word && reply.ok && marking !== undefined && thisOpen === opens) {
+                  await showMarks(marking, word, reply.marked)
                 }
                 return reply
               },
@@ -229,6 +247,9 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     ) {
       session.clearReplies()
       cuts.forget()
+    }
+    if ("wordMarks" in changes) {
+      forgetMarks()
     }
   })
 

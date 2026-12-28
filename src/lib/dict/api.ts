@@ -168,14 +168,16 @@ export const lookup = (
       return err(rejection.data.error === "bad_request" ? badRequestError() : unsupportedLangError())
     }
 
-    const { entries, segments } = yield* parseBody(
+    const { entries, segments, marked } = yield* parseBody(
       lookupResultSchema,
       yield* parseJson(text, "lookup"),
       "lookup",
     )
-    return ok(
-      segments !== undefined && isValidSplit(segments, word, entries) ? { entries, segments } : { entries },
-    )
+    return ok({
+      entries,
+      ...(segments !== undefined && isValidSplit(segments, word, entries) ? { segments } : {}),
+      ...(marked === undefined ? {} : { marked }),
+    })
   })
 
 /**

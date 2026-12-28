@@ -30,6 +30,36 @@ const pages: Record<string, TestPage> = {
   <p class="expect">собака shows noun, f and anim, and стол shows m and inan. Hovering or tabbing to f, m, anim or pf shows its name, and anim and pf their text too. inan has no explanation and takes no focus. собака's second sense, написать and нравится show example sentences under their glosses, each with its translation muted under it. собака's first sense has none.</p>
 </section>`,
   },
+  marks: {
+    title: "Stress and vowel marks",
+    summary: "With the marks server, a looked-up word gets its marks on the page and keeps them.",
+    body: `
+<section lang="ru">
+  <h2>Russian</h2>
+  <p>Дедушка вернулся без руки, но мои руки целы. За старый замок повесили ржавый замок. Подожди еще, города далеко.</p>
+  <p class="expect">руки turns into руки́ and then ру́ки, and замок into за́мок and then замо́к. еще turns into ещё. The line does not move. Looking up a word beside a marked one sends the sentence without the marks.</p>
+</section>
+<section lang="uk">
+  <h2>Cut into elements</h2>
+  <p>Я пам'ятаю твої сло<b>ва</b> досі.</p>
+  <p class="expect">слова gets its accent inside the bold part.</p>
+</section>
+<section lang="ar" dir="rtl">
+  <h2 dir="ltr">Arabic</h2>
+  <p style="font-size:26px">قرأت ثلاثة كتب عن تاريخ المدينة في العطلة.</p>
+  <p class="expect" dir="ltr">كتب and المدينة get their vowels, and stay joined.</p>
+</section>
+<section lang="ru">
+  <h2>Left alone</h2>
+  <p contenteditable="true">Здесь можно писать: города.</p>
+  <p id="redrawn">Счётчик 0: города.</p>
+  <p class="expect">города gets no accent in the text you can write in. In the line that is written again every 5 seconds, the accent goes with the old text, and a lookup puts it back.</p>
+</section>`,
+    script: `
+const redrawn = document.getElementById("redrawn").firstChild
+let count = 0
+setInterval(() => { redrawn.data = "Счётчик " + ++count + ": города." }, 5000)`,
+  },
   moving: {
     title: "Text that moves",
     summary: "The underline stays on the word while the text moves without the page scrolling.",

@@ -1,4 +1,5 @@
 /** What the user right-clicked: read on `contextmenu`, because the page may change before the menu item is pressed. */
+import { withoutMarks } from "./marked"
 import { sentenceAround, type Sentence } from "./sentence"
 import { indexIn, joinedInWord, rangeIn, runAround, textRects } from "./text"
 import { tokensAt } from "$lib/tokenize"
@@ -111,11 +112,12 @@ export type Selected = {
 /** What is selected on the page, if anything. */
 export const selectedText = (locale: string | undefined): Selected | undefined => {
   const selection = window.getSelection()
-  const word = selection?.toString().trim() ?? ""
-  if (selection === null || word === "" || selection.rangeCount === 0) {
+  const text = selection?.toString().trim() ?? ""
+  if (selection === null || text === "" || selection.rangeCount === 0) {
     return undefined
   }
   const range = selection.getRangeAt(0)
+  const word = withoutMarks(text, range)
   const ancestor = range.commonAncestorContainer
   return {
     word,

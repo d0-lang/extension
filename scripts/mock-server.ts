@@ -278,6 +278,20 @@ const scenarios: Record<string, Scenario> = {
     expect:
       "The whole word is underlined (勉強しています, 食べました). The popover header splits it (勉強 + し + てい + ます), the piece you held over is tinted, and 勉強する or 食べる comes first with its kana reading under it. Without sentences, 勉強 and 食 answer only themselves.",
   },
+  marks: {
+    name: "Test Marks",
+    languages: ["ru_en", "uk_en", "ar_en"],
+    verificationUrls: [`${ORIGIN}/pages/marks`],
+    features: ["context"],
+    section: "steps",
+    summary: "Answers with the word's stress or vowel marks, which its text leaves out.",
+    steps: [
+      "Add it, tick all its languages, and let it take sentences.",
+      `Open ${ORIGIN}/pages/marks and follow it.`,
+    ],
+    expect:
+      "The word on the page gets its marks as the popover shows its answer, and keeps them once it closes.",
+  },
   broken: {
     name: "Broken Signature",
     languages: ["it_en"],
@@ -328,6 +342,23 @@ const scenarios: Record<string, Scenario> = {
 const VOCABULARY: Record<string, Array<string>> = {
   pl_en: ["monarchia", "władza", "państwo", "państwach", "cesarstwo", "cesarstwa", "rzymskiego", "tytuły"],
   de_en: ["weltschmerz", "kaiser", "reich", "haus", "zeitgeist"],
+}
+
+/** The marks the `marks` scenario sends for a word, by what stands before it in the sentence where that decides. */
+const MARKS: Record<string, Array<{ after?: string; marked: string }>> = {
+  руки: [
+    { after: "без ", marked: "руки́" },
+    { after: "мои ", marked: "ру́ки" },
+  ],
+  замок: [
+    { after: "старый ", marked: "за́мок" },
+    { after: "ржавый ", marked: "замо́к" },
+  ],
+  еще: [{ marked: "ещё" }],
+  города: [{ marked: "города́" }],
+  слова: [{ after: "твої ", marked: "слова́" }],
+  كتب: [{ marked: "كُتُب" }],
+  المدينة: [{ marked: "الْمَدِينَة" }],
 }
 
 /** What a same-language pair answers: definitions, which run as long as a sentence. */
@@ -668,7 +699,7 @@ const lookup = async (id: string, scenario: Scenario, request: Request) => {
     return json({ error: "legal_changed" }, { status: 412 })
   }
   const body: unknown = await request.json().catch(() => undefined)
-  const { word, lang, context } =
+  const { word, lang, context, at } =
     typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {}
   if (typeof word !== "string" || word === "" || typeof lang !== "string") {
     return json({ error: "bad_request" }, { status: 400 })
@@ -678,6 +709,21 @@ const lookup = async (id: string, scenario: Scenario, request: Request) => {
   }
   if (lang === "ja_en") {
     return lookupJapanese(word, typeof context === "string" ? context : null)
+  }
+  if (id === "marks") {
+    // Up to the copy of the word that was clicked.
+    const before =
+      typeof context === "string"
+        ? context
+            .split(word)
+            .slice(0, typeof at === "number" ? at : 1)
+            .join(word)
+        : ""
+    const marked = MARKS[word.toLowerCase()]?.find(({ after = "" }) => before.endsWith(after))?.marked
+    return json({
+      entries: [{ lemma: marked ?? word, pos: "NOUN", senses: [{ glosses: [`${word} in ${lang}`] }] }],
+      ...(marked === undefined ? {} : { marked }),
+    })
   }
   const credited = id === "credits" ? CREDITED_WORDS[lang]?.[word.toLowerCase()] : undefined
   if (credited !== undefined) {
