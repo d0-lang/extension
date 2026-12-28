@@ -121,3 +121,69 @@ describe("ServerSetup, on which sites a server gets sentences from", () => {
     expect(await saved()).toMatchObject({ key: "new", context: "none" })
   })
 })
+
+describe("ServerSetup, for a server on this computer", () => {
+  const LOCAL = "http://localhost:8080"
+  const local = (over: object = {}) => {
+    const { meta, ...rest } = handshake(["context"], "key")
+    return { ...rest, meta: { ...meta, legal: undefined }, url: LOCAL, ...over } as unknown as HandshakeOk
+  }
+  const accept = async (draft: HandshakeOk) => {
+    const setup = new ServerSetup()
+    await setup.load()
+    setup.openAdd()
+    setup.acceptDraft(draft)
+    setup.selected = { de_en: true }
+    return setup
+  }
+
+  it("needs no policies, wait or tick, and trusts it", async () => {
+    const adding = await accept(local())
+    expect([adding.testingOnly, adding.legalLock.locked, adding.needsPrivacyTick]).toEqual([
+      false,
+      false,
+      false,
+    ])
+    expect([adding.asksContext, adding.context]).toEqual([true, "all"])
+    await adding.save()
+    expect((await getServers())[LOCAL]).toMatchObject({ context: "all", legal: null })
+  })
+
+  it("needs no tick when it has policies either, new or changed", async () => {
+    const legal = { privacy_link: "p", privacy_hash: "p", tos_link: "t", tos_hash: "t" }
+    const withLegal = (hash: string) => {
+      const draft = local()
+      return { ...draft, meta: { ...draft.meta, legal: { ...legal, privacy_hash: hash } } } as HandshakeOk
+    }
+    const adding = await accept(withLegal("a"))
+    expect(adding.needsPrivacyTick).toBe(false)
+    await adding.save()
+    const editing = await accept(withLegal("b"))
+    expect([editing.changedDocuments, editing.needsPrivacyTick]).toEqual([["privacy"], false])
+  })
+
+  it("asks everything again once it has moved off this computer", async () => {
+    await (await accept(local())).save()
+    const moved = await accept(local({ url: URL_A, movedFrom: LOCAL }))
+    expect([moved.testingOnly, moved.legalLock.locked]).toEqual([true, true])
+    expect([moved.asksContext, moved.context, moved.needsPrivacyTick]).toEqual([true, "none", true])
+    moved.closeDialog()
+
+    const legal = { privacy_link: "p", privacy_hash: "p", tos_link: "t", tos_hash: "t" }
+    const withLegal = (over: object) => {
+      const draft = local(over)
+      return { ...draft, meta: { ...draft.meta, legal } } as HandshakeOk
+    }
+    await (await accept(withLegal({}))).save()
+    const policied = await accept(withLegal({ url: URL_A, movedFrom: LOCAL }))
+    expect([policied.context, policied.needsPrivacyTick]).toEqual(["none", true])
+
+    // As a background check stores it.
+    stored.servers = { [URL_A]: { ...(await getServers())[LOCAL], url: URL_A, legal: undefined } }
+    const found = await accept(withLegal({ url: URL_A }))
+    expect([found.asksContext, found.context, found.needsPrivacyTick]).toEqual([true, "none", true])
+    found.privacyUnderstood = true
+    await found.save()
+    expect(await saved()).toMatchObject({ context: "none", legal: { privacyHash: "p" } })
+  })
+})

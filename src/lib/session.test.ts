@@ -40,6 +40,16 @@ describe("createSession", () => {
     expect(requestLookup).toHaveBeenCalledTimes(2)
   })
 
+  it("releases a pick only when told to, and asks again for one it was refused before", async () => {
+    const session = createSession()
+    const picked = "de_en https://b.example"
+    vi.mocked(requestLookup).mockResolvedValue({ ...miss(["lv_en https://a.example"]), held: [picked] })
+    await session.search("vista", null, picked)
+    await session.search("vista", null, picked)
+    await session.search("vista", null, picked, undefined, undefined, true)
+    expect(vi.mocked(requestLookup).mock.calls.map(([, hints]) => hints.release)).toEqual([undefined, true])
+  })
+
   it("keeps a miss, but not one where every server was paused", async () => {
     const session = createSession()
     vi.mocked(requestLookup).mockResolvedValue(miss([]))

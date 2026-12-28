@@ -9,11 +9,17 @@
   /** `shown` is the key of the route in use. `pick` gets the key of the one picked. */
   let {
     languages,
+    held = [],
+    steps = true,
     shown,
     pick,
     byPad = false,
   }: {
     languages: Array<BoundRoute>
+    /** Keys of the ones that get a word from this private place only when picked. */
+    held?: Array<string>
+    /** Whether the keys, or the stick, have another language to go to. */
+    steps?: boolean
     shown: string | undefined
     pick: (key: string) => void
     /** Whether a gamepad opened the popover, so its left stick shows in place of the keys. */
@@ -176,7 +182,9 @@
 </script>
 
 <div class="mt-auto flex shrink-0 items-center gap-2 border-t p-2 select-none">
-  {#if byPad}
+  {#if !steps}
+    <!-- Only a click picks one here. -->
+  {:else if byPad}
     <StickHint bind:this={stickLeft} side={-1} title="Left stick: previous language" />
   {:else}
     <Keycap bind:ref={previous} class="touch:hidden shrink-0" title="Previous language">Z</Keycap>
@@ -209,11 +217,12 @@
           active
             ? "text-foreground"
             : "text-muted-foreground hover:bg-accent hover:text-foreground before:absolute before:inset-0 before:border-border before:rounded-md before:border",
+          !active && held.includes(key) && "opacity-70 before:border-dashed",
         ]}
         aria-pressed={active}
-        title="Use {pairName(
-          lang,
-        )} from {serverName} on this page. Change the order and names under Appearance in settings."
+        title={held.includes(key)
+          ? `Send this word to ${serverName} for ${pairName(lang)}. It gets none from private places by itself.`
+          : `Use ${pairName(lang)} from ${serverName} on this page. Change the order and names under Appearance in settings.`}
         onclick={() => pick(key)}
       >
         {#if active}
@@ -228,7 +237,9 @@
       </button>
     {/each}
   </div>
-  {#if byPad}
+  {#if !steps}
+    <!-- Nor here. -->
+  {:else if byPad}
     <StickHint bind:this={stickRight} side={1} title="Left stick: next language" />
   {:else}
     <Keycap bind:ref={next} class="touch:hidden shrink-0" title="Next language">C</Keycap>

@@ -22,6 +22,7 @@ export const createSession = () => {
   /**
    * `language` is the only one asked. Without it, servers rank by the pinned one and by `known`, the language the text is
    * known to be in, or else by the language detected around `element`.
+   * `release` is set only when the user picked `language` while it showed as held back in a private place.
    */
   const search = async (
     word: string,
@@ -29,9 +30,10 @@ export const createSession = () => {
     language: string | undefined,
     context?: LookupContext,
     known?: string,
+    release = false,
   ): Promise<LookupReply> => {
     const remembered = language === undefined ? pinned : undefined
-    const key = JSON.stringify([language, remembered, word, context, known])
+    const key = JSON.stringify([language, remembered, release, word, context, known])
     const cached = replies.get(key)
     if (cached !== undefined) {
       return cached
@@ -42,6 +44,7 @@ export const createSession = () => {
       {
         pinned: language ?? remembered,
         ...(remembered === undefined ? {} : { remembered: true }),
+        ...(release ? { release: true } : {}),
         detected:
           language !== undefined
             ? []

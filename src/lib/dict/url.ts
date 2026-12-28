@@ -28,5 +28,14 @@ export const normalizeServerUrl = (value: string): Result<string, DictError> => 
   return ok(`${url.origin}${url.pathname.replace(/\/+$/, "")}`)
 }
 
+/** Whether `url` is on this computer. */
+export const isLoopback = (url: string): boolean => {
+  const host = URL.parse(url)?.hostname ?? ""
+  return /^(.+\.)?localhost$/.test(host) || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host)
+}
+
+/** Whether a server that moved off this computer is now someone else's to run, as far as the client can tell. */
+export const leavesDevice = (from: string, to: string): boolean => isLoopback(from) && !isLoopback(to)
+
 export const isDowngrade = (from: string, to: string): boolean =>
   from.startsWith("https:") && to.startsWith("http:")

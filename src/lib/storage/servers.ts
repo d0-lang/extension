@@ -3,6 +3,7 @@
  * `bindServer` writes one server record and maps the selected language pairs onto it.
  */
 import { ResultAsync } from "neverthrow"
+import { isLoopback, leavesDevice } from "../dict/url"
 import { toError } from "../errors"
 import { getServerLabels, type ServerLabels } from "./labels"
 import { getChipNames, getLanguageOrder, type ChipNames } from "./languages"
@@ -51,11 +52,21 @@ export type AcceptedLegal = { privacyLink: string; privacyHash: string; tosLink:
 /** Policies a server changed to, waiting for the user, with the server's own summaries of the change. */
 export type PendingLegal = AcceptedLegal & { privacyChange?: string; tosChange?: string }
 
-/** Which sites a server gets the sentence around the word from. `unblocked` is every site but the blocked ones. */
+/** Which sites a server gets the sentence around the word from. `unblocked` is every one but the private places. */
 export type ContextSending = "all" | "unblocked" | "none"
 
 /** What a server was set to, with the default for servers bound before it was asked. */
 export const contextSending = (server: BoundServer): ContextSending => server.context ?? "unblocked"
+
+/**
+ * Whether `server` is trusted with private places: it is set to get sentences from everywhere. The choice counts while
+ * the server does not list `context` too, so its private words do not go to others meanwhile.
+ */
+export const isTrusted = (server: BoundServer): boolean => contextSending(server) === "all"
+
+/** The trusted servers with a language mapped to them. While there are any, private words can stay with them. */
+export const trustedServers = (servers: Servers, serverByLang: ServerByLang): Array<BoundServer> =>
+  Object.values(servers).filter((server) => isTrusted(server) && pairsOn(serverByLang, server.url).length > 0)
 
 /** The servers in `servers` that take sentences and answer a language now, so their choice decides what is sent. */
 export const sentenceServers = (servers: Servers, serverByLang: ServerByLang): Array<BoundServer> =>
@@ -331,11 +342,16 @@ export const bindServer = (
 
 /**
  * The choice for `next`, going by the one the user made for `bound`. A server that takes sentences for the first time was
- * never asked about, so it gets none until the user turns them on. One bound before features were stored keeps the
- * default.
+ * never asked about, so it gets none until the user turns them on. One on this computer always has a choice, which it
+ * also keeps after a move off it, until the user reviews that. One bound before features were stored keeps the default.
  */
 const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined =>
-  bound.features !== undefined && !takesContext(bound) && bound.tookContext !== true && takesContext(next)
+  bound.features !== undefined &&
+  !takesContext(bound) &&
+  bound.tookContext !== true &&
+  takesContext(next) &&
+  !isLoopback(bound.url) &&
+  !(bound.legal === undefined && isTrusted(bound))
     ? "none"
     : bound.context
 
@@ -345,6 +361,8 @@ const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending |
  * Its languages and its sentence choice stay the ones stored now, and a changed URL is a move. When the user has bound
  * the new URL too, `update` runs again on the record there, so the choice and the policies accepted there win, and its
  * languages stay as well.
+ * A server that leaves this computer keeps its own record even then. `update` pauses it, and until the user reviews it
+ * there, its trust still holds words from private places back from other servers.
  * Resolves to whether it saved: a server removed meanwhile, or bound again with another key, is left alone.
  */
 export const saveCheckedServer = (
@@ -360,15 +378,16 @@ export const saveCheckedServer = (
       }
       const found = update(current)
       const movedFrom = found.server.url === checked.url ? undefined : checked.url
-      const there = movedFrom === undefined ? undefined : servers[found.server.url]
+      const stored = movedFrom === undefined ? undefined : servers[found.server.url]
+      const there = stored?.key === checked.key ? stored : undefined
       const bound =
-        there?.key === checked.key
+        there !== undefined && !leavesDevice(checked.url, there.url)
           ? { ...current, ...there, tookContext: there.tookContext === true }
           : current
       const { server, issue } = bound === current ? found : update(bound)
       await writeServer(
         { ...server, context: checkedContext(bound, server) },
-        [...new Set([checked.url, bound.url].flatMap((url) => pairsOn(serverByLang, url)))],
+        [...new Set([checked.url, there?.url ?? checked.url].flatMap((url) => pairsOn(serverByLang, url)))],
         movedFrom,
         { issue },
       )

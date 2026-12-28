@@ -52,9 +52,10 @@ export type ReportAsk = {
 
 /**
  * The entry for `headword` from the language's default server, asked alone. Unset when that is not the server the
- * word came from, or it cannot answer now, so the word goes to no other server.
+ * word came from, or it cannot answer now, so the word goes to no other server. Unset too when that server got the
+ * word only as the user picked it in a private place.
  */
-const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<LookupEntry | undefined> => {
+export const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<LookupEntry | undefined> => {
   const [serverByLang, servers, issues] = await Promise.all([
     getServerByLang(),
     getServers(),
@@ -63,6 +64,7 @@ const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<LookupE
   const server = serverByLang[seed.lang]?.[0]
   if (
     server !== seed.server ||
+    seed.released === true ||
     issues[server] !== undefined ||
     servers[server]?.languages.includes(seed.lang) !== true
   ) {

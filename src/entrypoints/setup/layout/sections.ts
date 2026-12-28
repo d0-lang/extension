@@ -5,7 +5,7 @@ export const sections = [
   { id: "start", label: "Get started", group: "Welcome" },
   { id: "servers", label: "Servers", group: "Dictionaries" },
   { id: "integrations", label: "Integrations", group: "Sites" },
-  { id: "sentences", label: "Sentences", group: "Sites" },
+  { id: "privacy", label: "Privacy", group: "Sites" },
   { id: "appearance", label: "Appearance", group: "Display" },
   { id: "subtitles", label: "Subtitles", group: "Display" },
   { id: "hotkeys", label: "Hotkeys", group: "Display" },

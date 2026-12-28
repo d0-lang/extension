@@ -65,9 +65,18 @@
     },
   } satisfies Record<ServerIssue["kind"], unknown>
 
+  const issueOf = (kind: ServerIssue["kind"], unreviewed: boolean) =>
+    kind === "legal" && unreviewed
+      ? {
+          ...issueText.legal,
+          title: "This server waits for your review",
+          text: "It may have moved off this computer. Check its address and privacy, then lookups resume.",
+        }
+      : issueText[kind]
+
   const contextText: Record<ContextSending, string> = {
     all: "Gets sentences from all sites",
-    unblocked: "Gets sentences, except from blocked sites",
+    unblocked: "Gets sentences, except from private places",
     none: "Gets no sentences",
   }
 
@@ -199,6 +208,12 @@
                         >Testing</span
                       >
                     {/if}
+                    {#if row.local}
+                      <span
+                        class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium"
+                        >On this computer</span
+                      >
+                    {/if}
                   </div>
                   <p class="text-muted-foreground truncate font-mono text-xs">{row.url}</p>
                 </div>
@@ -223,7 +238,7 @@
                 </DropdownMenu>
               </div>
               {#if row.issue !== undefined}
-                {@const issue = issueText[row.issue]}
+                {@const issue = issueOf(row.issue, row.unreviewed)}
                 <div
                   class={[
                     "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md px-3 py-2.5",
@@ -288,7 +303,7 @@
               {/if}
               {#if row.context !== undefined}
                 <p class="text-muted-foreground text-sm">
-                  <a href="#sentences" class="hover:text-foreground underline-offset-3 hover:underline"
+                  <a href="#privacy" class="hover:text-foreground underline-offset-3 hover:underline"
                     >{contextText[row.context]}</a
                   >
                 </p>

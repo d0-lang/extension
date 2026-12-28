@@ -168,3 +168,80 @@ it("closes an explanation the mouse holds open too, when stepping on and going b
   await settle([])
   expect(openControls()!.closeTag()).toBe(false)
 })
+
+const HOME = "lv_en https://home.example"
+const PUBLIC = "lv_en https://public.example"
+
+/** A miss in a private place, where the public server is held back until it is picked. */
+const openPrivate = async (reply: Partial<LookupReply>, languages = [HOME, PUBLIC]) => {
+  const search = vi.fn((key?: string) =>
+    Promise.resolve({
+      ok: true,
+      languages: languages.map((route) => {
+        const [lang = "", url = ""] = route.split(" ")
+        return { key: route, lang, url, name: url.slice(8, 12), serverName: url }
+      }),
+      paused: [],
+      held: [PUBLIC],
+      tried: [key ?? HOME],
+      lang: undefined,
+      server: undefined,
+      sources: [],
+      labels: {},
+      entries: [],
+      ...(key === undefined ? reply : {}),
+    } as LookupReply),
+  )
+  const target = document.body.appendChild(document.createElement("div"))
+  const app = mount(Popover, {
+    target,
+    props: {
+      word: "vista",
+      anchor: { top: 10, bottom: 30, left: 10, right: 50 },
+      dark: false,
+      shownIpa: { on: true, off: [] },
+      shownLabels: { on: true, off: [] },
+      markStyle: "background",
+      highlight: undefined,
+      marks: undefined,
+      search,
+      follow: search,
+      shown: () => {},
+    } as never,
+  })
+  mounted.push(() => void unmount(app))
+  const shows = (text: string) =>
+    vi.waitFor(() => {
+      flushSync()
+      expect(target.textContent).toContain(text)
+    })
+  await shows("other servers are not asked")
+  return { target, search, shows }
+}
+
+it("asks a server held back in a private place only by a click, never by a key", async () => {
+  const { target, search } = await openPrivate({})
+  // As Z and C do, which only take real key presses.
+  openControls()!.stepLanguage(1)
+  openControls()!.stepLanguage(-1)
+  flushSync()
+  expect(search).toHaveBeenCalledTimes(1)
+  target.querySelector<HTMLElement>(`[data-code="${PUBLIC}"]`)!.click()
+  await vi.waitFor(() => {
+    flushSync()
+    expect(search).toHaveBeenLastCalledWith(PUBLIC, "vista", true)
+    expect(target.textContent).not.toContain("other servers are not asked")
+  })
+})
+
+it("does not release a word to a server that did not show as held back", async () => {
+  const { target, search } = await openPrivate({ held: [HOME], tried: [] })
+  target.querySelector<HTMLElement>(`[data-code="${PUBLIC}"]`)!.click()
+  await vi.waitFor(() => expect(search).toHaveBeenLastCalledWith(PUBLIC, "vista", false))
+})
+
+it("offers the held back server when nothing could be asked", async () => {
+  const { target, shows } = await openPrivate({ tried: [] }, [PUBLIC])
+  await shows("vista was not looked up.")
+  expect(target.querySelectorAll("[data-code]")).toHaveLength(1)
+})

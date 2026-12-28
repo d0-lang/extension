@@ -51,10 +51,13 @@ export type CardSeed = {
   lang: LanguagePair
   /** The server that answered, whose own host may serve the audio. */
   server: string
+  /** Set when that server got this word only as the user picked it in a private place, so it gets no other for it. */
+  released?: boolean
   entries: Array<LookupEntry>
   entry: number
   /** The sentence the word was looked up in, and which copy of it. Unset for a followed link. */
   sentence?: { text: string; at?: number }
+  /** Both empty for one kept in an incognito window. */
   page: { url: string; title: string }
   draft?: CardDraft
 }

@@ -35,11 +35,13 @@ export type LegalReview = {
  * Plain data, because a `Result` does not survive messaging. `languages` are the bound routes a lookup can ask.
  * `paused` are bound but skipped until the user resolves their server's issue.
  * `tried` are the keys of the routes asked, in order, whether or not one answered.
+ * `held` are the keys of the `languages` a word from this private place goes to only when the user picks one for it.
  */
 export type LookupReply = {
   languages: Array<BoundRoute>
   paused: Array<BoundRoute>
   tried: Array<string>
+  held?: Array<string>
 } & (({ ok: true } & LookupOutcome) | { ok: false; error: DictError; review?: LegalReview })
 
 /**

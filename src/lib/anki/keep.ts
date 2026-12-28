@@ -15,6 +15,8 @@ export type Shown = {
   followed: boolean
   lang: string
   server: string
+  /** Whether the server got the word only as the user picked it in a private place. */
+  released?: boolean
   entries: Array<LookupEntry>
   entry: number
 }
@@ -76,12 +78,18 @@ export const keepState = (
   return { here: where?.here ?? false, elsewhere: where?.elsewhere ?? false, anki }
 }
 
+/** An incognito window's page stays out of what is stored, which outlives the window. */
+const keptPage = (): CardSeed["page"] =>
+  browser.extension.inIncognitoContext
+    ? { url: "", title: "" }
+    : { url: location.href, title: document.title }
+
 /** For a lookup in `sentence`, which a followed link's card does not get. */
 export const createKeeping = (sentence: { text: string; at?: number } | undefined): Keeping => ({
   kept: async (lang, lemmas, followed) =>
     keptStates(await getSeeds(), lang, lemmas, followed ? undefined : sentence?.text),
   inAnki: askInAnki,
-  toggle: async ({ word, followed, lang, server, entries, entry }) => {
+  toggle: async ({ word, followed, lang, server, released, entries, entry }) => {
     const shownSentence = followed ? undefined : sentence
     const { here } = keptSeeds(await getSeeds(), lang, entries[entry]?.lemma, shownSentence?.text)
     if (here.length > 0) {
@@ -94,10 +102,11 @@ export const createKeeping = (sentence: { text: string; at?: number } | undefine
       word,
       lang,
       server,
+      ...(released === true ? { released } : {}),
       entries,
       entry,
       sentence: shownSentence,
-      page: { url: location.href, title: document.title },
+      page: keptPage(),
     })
   },
 })

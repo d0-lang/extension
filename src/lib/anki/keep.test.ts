@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import type { LookupEntry } from "../dict/types"
 import type { CardSeed } from "../storage"
-import { keepState, keptStates } from "./keep"
+import { createKeeping, keepState, keptStates } from "./keep"
 
 const seed = (lemma: string, sentence: string | undefined, lang = "de-en"): CardSeed => ({
   id: crypto.randomUUID(),
@@ -48,5 +48,40 @@ describe("keepState", () => {
 
   it("has none for a word neither kept nor in Anki", () => {
     expect(keepState({}, [], "Haus")).toBeUndefined()
+  })
+})
+
+describe("createKeeping", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("stores the page's address and title, but not from an incognito window", async () => {
+    vi.stubGlobal("location", { href: "https://example.com/a" })
+    vi.stubGlobal("document", { title: "A page" })
+    const keptFrom = async (inIncognitoContext: boolean) => {
+      const stored: Record<string, unknown> = {}
+      vi.stubGlobal("browser", {
+        extension: { inIncognitoContext },
+        storage: {
+          local: { get: async () => ({}), set: async (values: object) => void Object.assign(stored, values) },
+        },
+      })
+      await createKeeping({ text: "Das Haus." }).toggle({
+        word: "Haus",
+        followed: false,
+        lang: "de_en",
+        server: "https://dict.example",
+        released: true,
+        entries: [{ lemma: "Haus" } as LookupEntry],
+        entry: 0,
+      })
+      return Object.values(stored)[0]
+    }
+    expect(await keptFrom(false)).toMatchObject({
+      released: true,
+      page: { url: "https://example.com/a", title: "A page" },
+    })
+    expect(await keptFrom(true)).toMatchObject({ page: { url: "", title: "" } })
   })
 })

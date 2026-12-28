@@ -7,9 +7,9 @@
   import KeyboardIcon from "@lucide/svelte/icons/keyboard"
   import PaletteIcon from "@lucide/svelte/icons/palette"
   import PlugIcon from "@lucide/svelte/icons/plug"
+  import LockIcon from "@lucide/svelte/icons/lock"
   import ServerIcon from "@lucide/svelte/icons/server"
   import SparklesIcon from "@lucide/svelte/icons/sparkles"
-  import TextQuoteIcon from "@lucide/svelte/icons/text-quote"
   import Deck from "$lib/components/Deck.svelte"
   import { reportPagePath } from "$lib/report-page"
   import { cn } from "$lib/utils"
@@ -37,7 +37,7 @@
     start: SparklesIcon,
     servers: ServerIcon,
     integrations: PlugIcon,
-    sentences: TextQuoteIcon,
+    privacy: LockIcon,
     appearance: PaletteIcon,
     subtitles: CaptionsIcon,
     hotkeys: KeyboardIcon,
@@ -54,7 +54,7 @@
     summary.loaded
       ? {
           servers: serversNote(summary.servers, summary.issues),
-          sentences: blockedNote(summary.blocked),
+          privacy: blockedNote(summary.blocked),
           start: start === undefined ? undefined : startNote(start.done, start.total),
         }
       : {},

@@ -37,8 +37,8 @@ afterEach(() => {
 })
 
 const search = (hasReview: (url: string) => Promise<boolean>, hints: Partial<LookupHints> = {}) =>
-  planLookup("Haus", { pinned: undefined, detected: [], lastWorked: undefined, ...hints }).andThen((plan) =>
-    lookupWord("Haus", plan, undefined, false, hasReview),
+  planLookup("Haus", { pinned: undefined, detected: [], lastWorked: undefined, ...hints }, false).andThen(
+    (plan) => lookupWord("Haus", plan, undefined, false, hasReview),
   )
 
 describe("lookupWord, when a server refuses over changed policies", () => {

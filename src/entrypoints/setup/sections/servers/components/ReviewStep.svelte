@@ -96,11 +96,15 @@
   }
 
   const contextOptions = [
-    { value: "all", label: "From all sites" },
+    {
+      value: "all",
+      label: "From all sites",
+      hint: "Private places too, where by default only servers with this setting are asked.",
+    },
     {
       value: "unblocked",
-      label: "From all sites except blocked ones",
-      hint: "Blocked sites are under Sentences in settings.",
+      label: "Except private places",
+      hint: `Private sites and ${import.meta.env.FIREFOX ? "private" : "incognito"} windows. They are under Privacy in settings.`,
     },
     { value: "none", label: "Never" },
   ] satisfies Array<{ value: ContextSending; label: string; hint?: string }>
@@ -342,35 +346,42 @@
         </div>
       {/if}
 
-      <div class="flex flex-col gap-1">
-        <p class="font-medium">Privacy</p>
-        <p class="text-muted-foreground">
-          This server sees every word you look up, and your IP address.{takesContext
-            ? " If you let it, it also gets the sentence around each word."
-            : ""}
-        </p>
-        {#if legal !== undefined}
+      <!-- Nothing new to say of the user's own server once it is added. -->
+      {#if !setup.isLocal || setup.isNew}
+        <div class="flex flex-col gap-1">
+          <p class="font-medium">Privacy</p>
           <p class="text-muted-foreground">
-            Learn more in its
-            <a class="text-foreground underline" href={legal.privacy_link} target="_blank" rel="noreferrer"
-              >privacy policy</a
-            >
-            and
-            <a class="text-foreground underline" href={legal.tos_link} target="_blank" rel="noreferrer"
-              >terms of service</a
-            >.
+            {#if setup.isLocal}
+              This server runs on this computer. What it does with your words is up to the program behind it.
+            {:else}
+              This server sees every word you look up, and your IP address.{takesContext
+                ? " If you let it, it also gets the sentence around each word."
+                : ""}
+            {/if}
           </p>
-        {/if}
-        {#if setup.needsPrivacyTick}
-          <Label
-            for="privacy-understood"
-            class="hover:bg-muted/50 has-focus-visible:bg-muted/50 -mx-2 mt-1 cursor-pointer gap-3 rounded-md px-2 py-2 font-normal"
-          >
-            <Checkbox id="privacy-understood" bind:checked={setup.privacyUnderstood} />
-            <span>I understand what this server gets</span>
-          </Label>
-        {/if}
-      </div>
+          {#if legal !== undefined}
+            <p class="text-muted-foreground">
+              Learn more in its
+              <a class="text-foreground underline" href={legal.privacy_link} target="_blank" rel="noreferrer"
+                >privacy policy</a
+              >
+              and
+              <a class="text-foreground underline" href={legal.tos_link} target="_blank" rel="noreferrer"
+                >terms of service</a
+              >.
+            </p>
+          {/if}
+          {#if setup.needsPrivacyTick}
+            <Label
+              for="privacy-understood"
+              class="hover:bg-muted/50 has-focus-visible:bg-muted/50 -mx-2 mt-1 cursor-pointer gap-3 rounded-md px-2 py-2 font-normal"
+            >
+              <Checkbox id="privacy-understood" bind:checked={setup.privacyUnderstood} />
+              <span>I understand what this server gets</span>
+            </Label>
+          {/if}
+        </div>
+      {/if}
 
       {#if sources.length > 0}
         <SourceCredits {sources} offered={languages} />

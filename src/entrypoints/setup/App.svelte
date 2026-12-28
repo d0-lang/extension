@@ -9,7 +9,7 @@
   import Gamepad from "./sections/gamepad/Gamepad.svelte"
   import Hotkeys from "./sections/hotkeys/Hotkeys.svelte"
   import Integrations from "./sections/integrations/Integrations.svelte"
-  import Sentences from "./sections/sentences/Sentences.svelte"
+  import Privacy from "./sections/privacy/Privacy.svelte"
   import Servers from "./sections/servers"
   import GetStarted from "./sections/start/GetStarted.svelte"
   import { StartProgress } from "./sections/start/progress.svelte"
@@ -67,8 +67,8 @@
             <Servers />
           {:else if open === "integrations"}
             <Integrations />
-          {:else if open === "sentences"}
-            <Sentences />
+          {:else if open === "privacy"}
+            <Privacy />
           {:else if open === "appearance"}
             <Appearance />
           {:else if open === "subtitles"}

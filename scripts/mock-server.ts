@@ -110,7 +110,7 @@ const scenarios: Record<string, Scenario> = {
     summary:
       "Fifty languages into English, eleven into other languages, twelve sources, and it takes sentences.",
     expect:
-      "Languages are grouped by the language they translate into. The list scrolls, Select all shows, and Sentences sits below it with All sites except blocked ones picked. Edit does not ask again, and Sentences in settings shows the choice that was saved. Sources show three, then 9 more sources.",
+      "Languages are grouped by the language they translate into. The list scrolls, Select all shows, and Sentences sits below it with From all sites picked, as it runs on this computer. Edit does not ask again, and Privacy in settings shows the choice that was saved. Sources show three, then 9 more sources.",
   },
   overlap: {
     name: "German and Polish",
@@ -192,7 +192,7 @@ const scenarios: Record<string, Scenario> = {
     section: "adds",
     summary: "Lists no privacy policy or terms, and takes sentences.",
     expect:
-      'No seal, and an amber "For testing only". Add for testing counts down 5 seconds. The card shows Testing. Edit languages later does not count down again.',
+      'At localhost it is yours: no warning, no countdown and no privacy box, From all sites picked, and the card shows On this computer. Added at this machine\'s network address instead: no seal, and an amber "For testing only". Add for testing counts down 5 seconds. The card shows Testing. Edit languages later does not count down again.',
   },
   policy: {
     name: "Changing Policy",

@@ -145,6 +145,53 @@ describe("saveCheckedServer", () => {
     expect(stored.servers).toMatchObject({ [A]: { context: "none" }, [B]: { context: "all" } })
   })
 
+  it("keeps a server's trust as it moves off this computer, so words are held back until its review", async () => {
+    const LOCAL = "http://localhost:8080"
+    const move = async (url: string) => {
+      stored.servers = { [LOCAL]: { ...server(LOCAL), features: ["context"], context: "all" } }
+      await saveCheckedServer(server(LOCAL), (current) => ({ server: { ...current, url } }))
+      return stored.servers
+    }
+    expect(await move("http://127.0.0.1:9000")).toMatchObject({ "http://127.0.0.1:9000": { context: "all" } })
+    expect(await move(A)).toMatchObject({ [A]: { context: "all" } })
+    stored.servers = {
+      [LOCAL]: { ...server(LOCAL), context: "all", legal: null },
+      [A]: { ...server(A), context: "none" },
+    }
+    stored.serverByLang = { de_en: [A], fr_en: [LOCAL] }
+    await saveCheckedServer(server(LOCAL), (current) => ({
+      server: { ...current, url: A, legal: undefined },
+      issue: { kind: "legal" },
+    }))
+    expect(stored.servers).toMatchObject({ [A]: { context: "all" } })
+    expect(stored.serverIssues).toEqual({ [A]: { kind: "legal" } })
+    expect(stored.serverByLang).toEqual({ de_en: [A], fr_en: [A] })
+  })
+
+  it("keeps the trust of a moved server that starts taking sentences before its review", async () => {
+    const LOCAL = "http://localhost:8080"
+    stored.servers = { [LOCAL]: { ...server(LOCAL), features: [], context: "all", legal: null } }
+    const issue = { kind: "legal" } as const
+    await saveCheckedServer(server(LOCAL), (current) => ({
+      server: { ...current, url: A, features: ["context"], legal: undefined },
+      issue,
+    }))
+    expect(stored.servers).toMatchObject({ [A]: { context: "all" } })
+    stored.servers = { [A]: { ...server(A), features: [], context: "all" } }
+    await saveCheckedServer(server(A), (current) => ({
+      server: { ...current, features: ["context"] },
+      issue,
+    }))
+    expect(stored.servers).toMatchObject({ [A]: { context: "all" } })
+  })
+
+  it("keeps the choice for a server on this computer that starts taking sentences", async () => {
+    const LOCAL = "http://localhost:8080"
+    stored.servers = { [LOCAL]: { ...server(LOCAL), features: [], context: "all" } }
+    await saveCheckedServer(server(LOCAL), (current) => ({ server: { ...current, features: ["context"] } }))
+    expect(stored.servers).toMatchObject({ [LOCAL]: { context: "all" } })
+  })
+
   it("keeps the choice and languages of a server already bound where another one moves", async () => {
     const takes = { features: ["context"] }
     stored.servers = {

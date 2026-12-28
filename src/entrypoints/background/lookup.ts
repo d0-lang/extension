@@ -1,7 +1,7 @@
 /** Answers the content script's lookup requests. */
 import { lookupWord, planLookup } from "$lib/dict"
 import type { LegalReview, LookupReply, LookupRequestMessage } from "$lib/messages"
-import { isSiteBlocked } from "$lib/storage"
+import { getPrivateLookups, getPrivateWindows, isSiteBlocked } from "$lib/storage"
 import { legalReview } from "./legal"
 
 /**
@@ -11,14 +11,18 @@ import { legalReview } from "./legal"
 export const senderHost = ({ url, origin }: { url?: string; origin?: string }): string | undefined =>
   URL.parse(url ?? "")?.hostname || URL.parse(origin ?? "")?.hostname || undefined
 
-type Tab = { url?: string | undefined }
+type Tab = { url?: string | undefined; incognito?: boolean }
 
 /**
- * Whether a sentence picked on `host`, a frame in `tab`, stays here: when the frame's site or the tab's is blocked, or
- * one of them is not known. The browser leaves out the address of a tab the extension may not read.
+ * Whether `host`, a frame in `tab`, is a private place: when the frame's site or the tab's is blocked, or one of them is
+ * not known, or the window is incognito and those count. The browser leaves out the address of a tab the extension may
+ * not read.
  */
-export const keepsSentence = async (host: string | undefined, tab: Tab | undefined): Promise<boolean> => {
+export const isPrivatePlace = async (host: string | undefined, tab: Tab | undefined): Promise<boolean> => {
   if (host === undefined || (tab !== undefined && tab.url === undefined)) {
+    return true
+  }
+  if (tab?.incognito === true && (await getPrivateWindows())) {
     return true
   }
   const page = URL.parse(tab?.url ?? "")?.hostname || host
@@ -35,20 +39,25 @@ export const answer = async (
   host: string | undefined,
   tab: Tab | undefined,
 ): Promise<LookupReply> => {
-  const [plan, siteBlocked] = await Promise.all([planLookup(word, hints), keepsSentence(host, tab)])
+  const isPrivate = await isPrivatePlace(host, tab)
+  const lookups = isPrivate ? await getPrivateLookups() : undefined
+  const plan = await planLookup(word, hints, lookups === "trusted")
   if (plan.isErr()) {
     return { ok: false, languages: [], paused: [], tried: [], error: plan.error }
   }
-  const { languages, paused, targets } = plan.value
+  const { languages, paused, held, targets } = plan.value
   const tried = targets.map(({ key }) => key)
   let review: LegalReview | undefined
   const hasReview = async (url: string) => (review = await legalReview(url)) !== undefined
-  return lookupWord(word, plan.value, context, siteBlocked, hasReview).match(
-    (outcome): LookupReply => ({ ok: true, languages, paused, tried, ...outcome }),
+  // "Every server" is the word only, for the ones set to all sites too.
+  const sentence = lookups === "every" ? undefined : context
+  return lookupWord(word, plan.value, sentence, isPrivate, hasReview).match(
+    (outcome): LookupReply => ({ ok: true, languages, paused, held, tried, ...outcome }),
     (error): LookupReply => ({
       ok: false,
       languages,
       paused,
+      held,
       tried,
       error,
       ...(review === undefined ? {} : { review }),
