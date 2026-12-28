@@ -29,7 +29,8 @@ const reachOf = (bar: HTMLElement | null, measure: (box: DOMRect) => number): nu
   if (bar === null) {
     return 0
   }
-  // Holding Space or the mouse for 2x takes the bars out this way until it ends. Bars gone for good go by a class.
+  // Holding Space or the mouse for 2x takes the bars out this way until it ends. So does the miniplayer, which shows
+  // no subtitles.
   if (bar.style.display === "none") {
     return lastReach.get(bar) ?? 0
   }
