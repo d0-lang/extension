@@ -249,7 +249,9 @@ export class ServerSetup {
     const left =
       (from !== undefined && leavesDevice(from.url, result.url)) ||
       (bound !== undefined && bound.legal === undefined && !local)
-    const chosen = bound === undefined || left ? "unblocked" : contextSending(bound)
+    const before = bound === undefined ? "unblocked" : contextSending(bound)
+    // Trust does not carry over, and nothing is sent that the user did not pick again.
+    const chosen = left && before === "all" ? "none" : before
     // One that does not take sentences yet is not asked about, so it gets none if it starts to.
     this.context = local && !sameKey ? "all" : !takesContext && !sameKey ? "none" : chosen
     this.accepted = left ? undefined : bound?.legal

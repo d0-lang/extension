@@ -55,7 +55,7 @@ export type ReportAsk = {
  * word came from, or it cannot answer now, so the word goes to no other server. Unset too when that server got the
  * word only as the user picked it in a private place.
  */
-const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<LookupEntry | undefined> => {
+export const lookUpHeadword = async (seed: CardSeed, headword: string): Promise<LookupEntry | undefined> => {
   const [serverByLang, servers, issues] = await Promise.all([
     getServerByLang(),
     getServers(),

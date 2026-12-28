@@ -342,15 +342,16 @@ export const bindServer = (
 
 /**
  * The choice for `next`, going by the one the user made for `bound`. A server that takes sentences for the first time was
- * never asked about, so it gets none until the user turns them on. One on this computer always has a choice. One bound
- * before features were stored keeps the default.
+ * never asked about, so it gets none until the user turns them on. One on this computer always has a choice, which it
+ * also keeps after a move off it, until the user reviews that. One bound before features were stored keeps the default.
  */
 const checkedContext = (bound: BoundServer, next: BoundServer): ContextSending | undefined =>
   bound.features !== undefined &&
   !takesContext(bound) &&
   bound.tookContext !== true &&
   takesContext(next) &&
-  !isLoopback(bound.url)
+  !isLoopback(bound.url) &&
+  !(bound.legal === undefined && isTrusted(bound))
     ? "none"
     : bound.context
 

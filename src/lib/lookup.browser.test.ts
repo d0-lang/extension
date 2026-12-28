@@ -5,6 +5,11 @@ import type { WordHit } from "./page/pick"
 
 // A test cannot press Alt as the user does.
 vi.mock("./page/user-input", () => ({ isFromUser: () => true }))
+// Nor click as the user does.
+vi.mock("./popover/keyboard", async (original) => ({
+  ...(await original<typeof import("./popover/keyboard")>()),
+  isUserKeep: () => true,
+}))
 
 /** A content script's context, which ends with `page`. */
 const createContext = () => {
@@ -292,5 +297,83 @@ it.each(["privateWindows", "privateLookups", "contextSites"])("asks again once %
   changed({ [key]: {} })
   await ask()
   expect(sendMessage).toHaveBeenCalledTimes(2)
+  page.abort()
+})
+
+it("releases a word to a held back server only when it is clicked, and remembers that for the kept word alone", async () => {
+  const HOME = "de_en https://home.example"
+  const PUBLIC = "de_en https://public.example"
+  const asked: Array<{ word: string; hints: object }> = []
+  const stored: Record<string, unknown> = { ankiEnabled: true }
+  vi.stubGlobal("browser", {
+    extension: { inIncognitoContext: false },
+    storage: {
+      local: {
+        get: async () => ({ ...stored }),
+        set: async (values: object) => void Object.assign(stored, values),
+      },
+      onChanged: { addListener: () => {} },
+    },
+    runtime: {
+      sendMessage: async ({
+        type,
+        word,
+        hints,
+      }: {
+        type: string
+        word: string
+        hints: { release?: boolean }
+      }) => {
+        if (type !== "lookup:request") {
+          return undefined
+        }
+        asked.push({ word, hints })
+        const answer = { lang: "de_en", server: "https://public.example" }
+        return {
+          ok: true,
+          languages: [HOME, PUBLIC].map((key, index) => {
+            const [lang, url] = key.split(" ")
+            return { key, lang, url, name: `de${index + 1}`, serverName: url }
+          }),
+          paused: [],
+          held: [PUBLIC],
+          tried: [hints.release === true ? PUBLIC : HOME],
+          sources: [],
+          labels: {},
+          entries:
+            hints.release === true ? [{ lemma: word, pos: "X", senses: [{ glosses: ["a meaning"] }] }] : [],
+          ...(hints.release === true ? answer : {}),
+        }
+      },
+    },
+  })
+  let target: HTMLElement | undefined
+  vi.stubGlobal(
+    "createShadowRootUi",
+    async (_ctx: unknown, { onMount }: { onMount: (target: HTMLElement) => void }) => ({
+      mount: () => onMount((target = document.body.appendChild(document.createElement("div")))),
+      remove: () => target?.remove(),
+    }),
+  )
+  const { ctx, page } = createContext()
+  const { subtitleOptions, session } = createLookup(ctx, { isEnabled: () => true })
+  subtitleOptions.lookUp(hitOnPage(), "de", false)
+  const shown = <T extends Element>(selector: string) =>
+    vi.waitFor(() => {
+      const found = target?.querySelector<T>(selector)
+      expect(found).toBeTruthy()
+      return found!
+    })
+  ;(await shown<HTMLElement>(`[data-code="${PUBLIC}"]`)).click()
+  ;(await shown<HTMLElement>("[data-keep]")).click()
+  expect(asked.at(-1)).toMatchObject({ word: "słowo", hints: { pinned: PUBLIC, release: true } })
+  await vi.waitFor(() =>
+    expect(Object.entries(stored).find(([key]) => key.startsWith("card:"))?.[1]).toMatchObject({
+      released: true,
+    }),
+  )
+  await session.search("inne", null, undefined, undefined, "de")
+  expect(asked.at(-1)).toMatchObject({ word: "inne", hints: { pinned: undefined } })
+  expect(asked.at(-1)?.hints).not.toHaveProperty("release")
   page.abort()
 })
