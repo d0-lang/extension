@@ -1,12 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { openReportBeside } from "./report"
 import { rememberShown } from "./shown"
+
+/** What the read of the bound servers waits for. */
+let bindingsRead: Promise<void> = Promise.resolve()
 
 const setLastLookup = vi.fn(async () => {})
 const clearLastLookup = vi.fn(async () => {})
 const markLookedUp = vi.fn(async () => {})
 
 vi.mock("$lib/storage", () => ({
-  getServerByLang: async () => ({ de_en: ["https://other.example", "https://dict.example"] }),
+  getServerByLang: async () => {
+    await bindingsRead
+    return { de_en: ["https://other.example", "https://dict.example"] }
+  },
   setLastLookup: (...args: Array<unknown>) => setLastLookup(...(args as [])),
   clearLastLookup: (...args: Array<unknown>) => clearLastLookup(...(args as [])),
   markLookedUp: () => markLookedUp(),
@@ -55,5 +62,37 @@ describe("rememberShown", () => {
     await rememberShown({ type: "lookup:shown" }, undefined)
     expect(setLastLookup).not.toHaveBeenCalled()
     expect(clearLastLookup).not.toHaveBeenCalled()
+  })
+})
+
+describe("in one tab", () => {
+  afterEach(() => {
+    bindingsRead = Promise.resolve()
+    vi.unstubAllGlobals()
+  })
+
+  it("keeps the order of what was shown, and opens a report only after it", async () => {
+    const done: Array<string> = []
+    setLastLookup.mockImplementationOnce(async () => void done.push("stored"))
+    clearLastLookup.mockImplementationOnce(async () => void done.push("cleared"))
+    vi.stubGlobal("browser", {
+      runtime: { getURL: (path: string) => path },
+      tabs: { create: async () => void done.push("report") },
+    })
+    let finishRead = () => {}
+    bindingsRead = new Promise((resolve) => (finishRead = resolve))
+
+    const older = rememberShown({ type: "lookup:shown", lookup }, { id: 7 })
+    const newer = rememberShown({ type: "lookup:shown" }, { id: 7 })
+    const report = openReportBeside({ id: 7, index: 0, windowId: 1 } as Parameters<
+      typeof openReportBeside
+    >[0])
+    // Long enough for the newer ones to finish first if they did not wait.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(done).toEqual([])
+    finishRead()
+    await Promise.all([older, newer, report])
+
+    expect(done).toEqual(["stored", "cleared", "report"])
   })
 })

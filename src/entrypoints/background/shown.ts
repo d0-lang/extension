@@ -1,6 +1,7 @@
 /** Keeps the lookup each tab's popover shows, for the report page, and ticks the first one off in Get started. */
 import type { ShownLookupMessage } from "$lib/messages"
 import { clearLastLookup, getServerByLang, markLookedUp, setLastLookup } from "$lib/storage"
+import { lastLookupInTurn } from "$lib/storage/lock"
 
 /**
  * Stores `word`, `lang` and `server`, never the sentence or the page.
@@ -10,13 +11,16 @@ import { clearLastLookup, getServerByLang, markLookedUp, setLastLookup } from "$
 export const rememberShown = async (
   { lookup }: ShownLookupMessage,
   tab: { id?: number | undefined; incognito?: boolean } | undefined,
-) => {
-  if (tab?.id === undefined) {
+): Promise<void> => {
+  const tabId = tab?.id
+  if (tabId === undefined) {
     return
   }
-  if (lookup === undefined || (await getServerByLang())[lookup.lang]?.includes(lookup.server) !== true) {
-    await clearLastLookup(tab.id)
-    return
-  }
-  await Promise.all([setLastLookup(tab.id, lookup, tab.incognito), markLookedUp()])
+  await lastLookupInTurn(tabId, async () => {
+    if (lookup === undefined || (await getServerByLang())[lookup.lang]?.includes(lookup.server) !== true) {
+      await clearLastLookup(tabId)
+      return
+    }
+    await Promise.all([setLastLookup(tabId, lookup, tab?.incognito), markLookedUp()])
+  })
 }
