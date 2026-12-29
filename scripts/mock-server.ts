@@ -719,7 +719,7 @@ const lookup = async (id: string, scenario: Scenario, request: Request) => {
             .slice(0, typeof at === "number" ? at : 1)
             .join(word)
         : ""
-    const marked = MARKS[word.toLowerCase()]?.find(({ after = "" }) => before.endsWith(after))?.marked
+    const marked = MARKS[word]?.find(({ after = "" }) => before.endsWith(after))?.marked
     return json({
       entries: [{ lemma: marked ?? word, pos: "NOUN", senses: [{ glosses: [`${word} in ${lang}`] }] }],
       ...(marked === undefined ? {} : { marked }),

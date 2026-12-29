@@ -30,9 +30,9 @@ const over = (element: Element, word: string, copy = 1): Range => {
 }
 
 describe("lettersToMark", () => {
-  it("finds the letters that get a mark, and keeps the page's capitals", () => {
-    expect(lettersToMark("Руки", "руки́")).toEqual([{ at: 3, from: "и", to: "и́" }])
-    expect(lettersToMark("ЕЩЕ", "ещё")).toEqual([{ at: 2, from: "Е", to: "Ё" }])
+  it("finds the letters that get a mark", () => {
+    expect(lettersToMark("Руки", "Руки́")).toEqual([{ at: 3, from: "и", to: "и́" }])
+    expect(lettersToMark("ЕЩЕ", "ЕЩЁ")).toEqual([{ at: 2, from: "Е", to: "Ё" }])
     expect(lettersToMark("كتب", "كُتُب")).toEqual([
       { at: 0, from: "ك", to: "كُ" },
       { at: 1, from: "ت", to: "تُ" },
@@ -43,6 +43,7 @@ describe("lettersToMark", () => {
   it("takes only the same word, with marks added and none taken off", () => {
     expect(lettersToMark("руки", "рука́")).toBeUndefined()
     expect(lettersToMark("руки", "ру́ки!")).toBeUndefined()
+    expect(lettersToMark("Руки", "руки́")).toBeUndefined()
     expect(lettersToMark("за́мок", "замо́к")).toBeUndefined()
     expect(lettersToMark("ещё", "еще")).toBeUndefined()
     expect(lettersToMark("руки", `руки${"́".repeat(40)}`)).toBeUndefined()

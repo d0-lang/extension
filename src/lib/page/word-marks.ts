@@ -32,7 +32,7 @@ const split = (letter: string): { base: string; marks: Array<string> } => {
 }
 
 /**
- * The letters of `word` that differ in `marked`, the same word with its marks. The page's own marks and capitals stay.
+ * The letters of `word` that differ in `marked`, the same word with its marks. The page's own marks stay.
  * Undefined when `marked` is anything but `word` with marks added, as it comes from a server.
  */
 export const lettersToMark = (word: string, marked: string): Array<MarkedLetter> | undefined => {
@@ -47,7 +47,7 @@ export const lettersToMark = (word: string, marked: string): Array<MarkedLetter>
     const { base, marks } = split(from)
     const other = split(others[index]!)
     if (
-      base.toLowerCase() !== other.base.toLowerCase() ||
+      base !== other.base ||
       other.marks.length > Math.max(MAX_MARKS, marks.length) ||
       !other.marks.every((mark) => /\p{Mn}/u.test(mark)) ||
       !marks.every((mark) => other.marks.includes(mark))
