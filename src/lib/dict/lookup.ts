@@ -34,7 +34,7 @@ export type BoundRoute = Route & { key: string; name: string; serverName: string
 type Target = BoundRoute & {
   context: ContextSending
   trusted: boolean
-  legal: string | undefined
+  legal: string
   sources: Array<CreditSource>
   labels: PairLabels
 }

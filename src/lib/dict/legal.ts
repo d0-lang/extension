@@ -60,12 +60,8 @@ export const legalChanged = (
 }
 
 /**
- * The `X-Legal` header naming the policies the user accepted, `none` for a server added without any.
- * Unset for records stored before policies were read, which a server answers as before.
+ * The `X-Legal` header naming the policies the user accepted. `none` for a server added without any, and for records
+ * stored before policies were read.
  */
-export const legalHeader = (accepted: AcceptedLegal | null | undefined): string | undefined =>
-  accepted === undefined
-    ? undefined
-    : accepted === null
-      ? "none"
-      : `${accepted.privacyHash} ${accepted.tosHash}`
+export const legalHeader = (accepted: AcceptedLegal | null | undefined): string =>
+  accepted == null ? "none" : `${accepted.privacyHash} ${accepted.tosHash}`
