@@ -26,11 +26,4 @@ describe("SenseExamples", () => {
     expect(second?.map((line) => line.textContent)).toEqual(["Детям очень понравился зоопарк."])
     unmount(app)
   })
-
-  it("draws a stress mark over its letter, as in the headword", () => {
-    const target = document.body.appendChild(document.createElement("div"))
-    const app = mount(SenseExamples, { target, props: { examples: [{ text: "Мне нра́вится." }] } })
-    expect(target.querySelector(".dict-stress")?.textContent).toBe("а")
-    unmount(app)
-  })
 })

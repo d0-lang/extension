@@ -7,6 +7,7 @@
   import Deck from "$lib/components/Deck.svelte"
   import { playDeck } from "$lib/components/deck"
   import { linkSense, playableAudio } from "$lib/dict/entries"
+  import { isArabic } from "$lib/dict/script"
   import type { LookupEntry } from "$lib/dict/types"
   import type { PairLabels } from "$lib/storage"
   import type { AudioPlayer } from "./audio.svelte"
@@ -15,7 +16,6 @@
   import { isUserKeep } from "./keyboard"
   import { explanationOf, posName } from "./labels"
   import SourcesButton from "./SourcesButton.svelte"
-  import Stressed from "./Stressed.svelte"
 
   let {
     entries,
@@ -90,8 +90,12 @@
       <div class="flex items-start gap-2">
         <!-- Inline, so the tags follow a long headword onto its last line. -->
         <div class="min-w-0 flex-1 leading-6 wrap-anywhere">
-          <h2 class="inline text-base font-semibold" dir="auto">
-            <Stressed text={entry.lemma} />
+          <!-- Bold runs the vowel marks of Arabic together, and many fonts draw its letters small. -->
+          <h2
+            class={["inline", isArabic(entry.lemma) ? "text-xl font-normal" : "text-base font-semibold"]}
+            dir="auto"
+          >
+            {entry.lemma}
           </h2>
           {#if posName(entry.pos) !== ""}{" "}<span class="text-muted-foreground text-xs"
               >{posName(entry.pos)}</span
@@ -162,7 +166,7 @@
       </div>
       <!-- Kana words often come with themselves as the reading. -->
       {#if entry.pron?.reading !== undefined && entry.pron.reading !== entry.lemma}
-        <p class="wrap-anywhere" dir="auto"><Stressed text={entry.pron.reading} /></p>
+        <p class="wrap-anywhere" dir="auto">{entry.pron.reading}</p>
       {/if}
       {#if showIpa && ipa.length > 0}
         <p class="text-muted-foreground text-xs wrap-anywhere">

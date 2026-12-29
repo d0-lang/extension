@@ -5,7 +5,7 @@ import { isSameLemma } from "$lib/dict/entries"
 import { excerptAround, placeMatch } from "$lib/dict/match"
 import type { LookupEntry } from "$lib/dict/types"
 import { posName } from "$lib/popover/labels"
-import { unstressed } from "$lib/popover/stress"
+import { unstressed } from "$lib/anki/stress"
 import type { CardDraft, CardSeed } from "$lib/storage"
 
 /** A card's sentence is cut to the clauses around the word past this, which is about two lines on a phone. */

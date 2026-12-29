@@ -1,5 +1,5 @@
 /** What a report on the AI's word should say, for the user to copy into the server's report form piece by piece. */
-import { unstressed } from "$lib/popover/stress"
+import { unstressed } from "$lib/anki/stress"
 import type { ReportAsk } from "./sort.svelte"
 
 /** One piece of a report, as a form might ask for it. */

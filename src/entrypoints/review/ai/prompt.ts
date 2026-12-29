@@ -1,7 +1,7 @@
 /** The prompt that asks an AI chat to pick each kept word's meaning, and the one that asks again for lines it got wrong. */
 import { languageName } from "$lib/languages"
 import { posName } from "$lib/popover/labels"
-import { unstressed } from "$lib/popover/stress"
+import { unstressed } from "$lib/anki/stress"
 import type { CardSeed } from "$lib/storage"
 
 /** A kept word in a prompt, with the short id its line in the answer starts with. */

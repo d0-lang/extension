@@ -199,7 +199,7 @@
   {#if open !== undefined}
     <!-- As `.dict-popover` sets it up on a page, with the system font a page's popover uses. -->
     <div
-      class="bg-popover text-popover-foreground absolute z-10 flex w-75 max-w-full flex-col rounded-lg border text-sm shadow-lg [--radius:7px] [font-family:ui-sans-serif,system-ui,sans-serif]"
+      class="bg-popover text-popover-foreground absolute z-10 flex w-75 max-w-full flex-col rounded-lg border text-sm shadow-lg [--radius:7px] [font-family:Dict_Cyrillic,ui-sans-serif,system-ui,sans-serif]"
       style:left="{open.left}px"
       style:top="{open.top}px"
       bind:this={popover}

@@ -11,7 +11,7 @@
     DialogHeader,
     DialogTitle,
   } from "$lib/components/ui/dialog"
-  import { unstressed } from "$lib/popover/stress"
+  import { unstressed } from "$lib/anki/stress"
   import { reportDetails } from "./report"
   import type { AiSort } from "./sort.svelte"
 

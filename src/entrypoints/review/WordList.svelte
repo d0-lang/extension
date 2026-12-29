@@ -2,7 +2,6 @@
   import { flip } from "svelte/animate"
   import { prefersReducedMotion } from "svelte/motion"
   import { fly } from "svelte/transition"
-  import Stressed from "$lib/popover/Stressed.svelte"
   import { cn } from "$lib/utils"
   import type { CardSeed } from "$lib/storage"
   import type { Leave } from "./review.svelte"
@@ -43,7 +42,7 @@
         onclick={() => show(seed.id)}
       >
         <span class="flex items-baseline justify-between gap-2">
-          <span class="truncate text-sm font-medium" dir="auto"><Stressed text={lemma} /></span>
+          <span class="truncate text-sm font-medium" dir="auto">{lemma}</span>
           <span class="text-muted-foreground shrink-0 text-xs">{seed.lang.split("_", 1)[0]}</span>
         </span>
         <span class="text-muted-foreground truncate text-xs" dir="auto"

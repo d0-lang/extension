@@ -7,7 +7,6 @@
   import { Button } from "$lib/components/ui/button"
   import Keycap from "$lib/components/Keycap.svelte"
   import { posName } from "$lib/popover/labels"
-  import Stressed from "$lib/popover/Stressed.svelte"
   import type { CardDraft, CardSeed } from "$lib/storage"
   import { hasMeaning } from "./fields"
   import Meanings from "./Meanings.svelte"
@@ -99,7 +98,7 @@
                 ]}
                 onclick={() => review.pickEntry(index)}
               >
-                <span class="font-medium"><Stressed text={option.lemma} /></span>
+                <span class="font-medium">{option.lemma}</span>
                 <span class="text-muted-foreground text-xs">{posName(option.pos)}</span>
               </button>
             {/each}
@@ -109,7 +108,7 @@
         {#if entry !== undefined && review.inAnki[entry.lemma] === true}
           <p class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
             <InfoIcon class="size-4 shrink-0" />
-            <span>Anki already has a card for <Stressed text={entry.lemma} />.</span>
+            <span>Anki already has a card for {entry.lemma}.</span>
           </p>
         {/if}
 
