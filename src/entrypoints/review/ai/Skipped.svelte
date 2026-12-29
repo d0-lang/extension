@@ -2,7 +2,7 @@
   import Keycap from "$lib/components/Keycap.svelte"
   import { Button } from "$lib/components/ui/button"
   import { Checkbox } from "$lib/components/ui/checkbox"
-  import { unstressed } from "$lib/popover/stress"
+  import { unstressed } from "$lib/anki/stress"
   import type { AiSort } from "./sort.svelte"
 
   let { sort }: { sort: AiSort } = $props()

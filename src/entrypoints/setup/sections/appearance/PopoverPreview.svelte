@@ -137,7 +137,7 @@
   </p>
   <!-- As `.dict-popover` sets it up on a page, with the system font a page's popover uses. -->
   <div
-    class="dict-popover bg-popover text-popover-foreground flex w-full flex-col rounded-lg border text-sm shadow-lg [--radius:7px] [font-family:ui-sans-serif,system-ui,sans-serif]"
+    class="dict-popover bg-popover text-popover-foreground flex w-full flex-col rounded-lg border text-sm shadow-lg [--radius:7px] [font-family:Dict_Cyrillic,ui-sans-serif,system-ui,sans-serif]"
     style:--popover-scale={textScale}
     role="dialog"
     aria-label="Popover preview"

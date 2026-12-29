@@ -66,7 +66,7 @@ hr#answer { border: 0; border-top: 1px solid var(--border, #d4d4d4); margin: 0.7
 .meaning p { margin: 0; }
 .source { margin-top: 0.75rem; }
 .source a { color: inherit; }
-/* Many fonts put U+0301 after the letter instead of over it, so the accent is drawn, as in the popover. */
+/* Many fonts put U+0301 after the letter instead of over it, so the accent is drawn. */
 .stress { position: relative; }
 .stress::after {
   content: "";

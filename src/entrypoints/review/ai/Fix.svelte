@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { unstressed } from "$lib/popover/stress"
+  import { unstressed } from "$lib/anki/stress"
   import PasteBox from "./PasteBox.svelte"
   import type { AiSort } from "./sort.svelte"
 

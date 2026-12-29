@@ -1,6 +1,6 @@
 /** What the card view says about an AI card, beside the card itself. */
 import { posName } from "$lib/popover/labels"
-import { unstressed } from "$lib/popover/stress"
+import { unstressed } from "$lib/anki/stress"
 import type { CardDraft, CardSeed } from "$lib/storage"
 import { cardWords, sameWord } from "../fields"
 

@@ -1,4 +1,4 @@
-/* The sizes, the stress mark and the playing dots, for the popover and the settings preview of it. */
+/* The sizes and the playing dots, for the popover and the settings preview of it. */
 
 /* A page can set any root font size, so nothing here may scale with rem. The text size setting sets the scale. */
 .dict-popover {
@@ -7,32 +7,6 @@
   --text-xs: calc(12px * var(--popover-scale));
   --text-sm: calc(14px * var(--popover-scale));
   --text-base: calc(16px * var(--popover-scale));
-}
-
-.dict-stress {
-  position: relative;
-}
-
-/* An acute drawn over the letter. Sized in em, so it follows the headword's size and sits above x-height. */
-.dict-stress::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 0.1em;
-  width: 0.08em;
-  height: 0.26em;
-  border-radius: 0.04em;
-  background: currentColor;
-  transform: translateX(-20%) rotate(40deg);
-  pointer-events: none;
-}
-
-.dict-stress[data-lift="1"]::after {
-  top: -0.15em;
-}
-
-.dict-stress[data-lift="2"]::after {
-  top: -0.36em;
 }
 
 .dict-playing {
