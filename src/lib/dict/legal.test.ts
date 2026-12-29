@@ -58,8 +58,8 @@ describe("legalHeader", () => {
     expect(legalHeader(accepted)).toBe(`${hash("a")} ${hash("b")}`)
   })
 
-  it("is none for a server added without policies, and unset for an old record", () => {
+  it("is none for a server added without policies, and for an old record", () => {
     expect(legalHeader(null)).toBe("none")
-    expect(legalHeader(undefined)).toBeUndefined()
+    expect(legalHeader(undefined)).toBe("none")
   })
 })

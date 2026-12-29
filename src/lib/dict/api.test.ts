@@ -20,7 +20,7 @@ afterEach(() => {
 describe("lookup", () => {
   it("posts the word in the body and keeps it out of the URL", async () => {
     const asked = serve(() => Response.json({ entries: [] }))
-    const result = await lookup(URL_, "Mutter & Vater", "de_en", undefined, undefined)
+    const result = await lookup(URL_, "Mutter & Vater", "de_en", undefined, "none")
 
     expect(result.isOk()).toBe(true)
     expect(asked).toHaveLength(1)
@@ -32,7 +32,7 @@ describe("lookup", () => {
 
   it("refuses redirects, so a word stays with the server it was sent to", async () => {
     const asked = serve(() => Response.json({ entries: [] }))
-    await lookup(URL_, "Mutter", "de_en", undefined, undefined)
+    await lookup(URL_, "Mutter", "de_en", undefined, "none")
     await getKey(URL_)
 
     expect(asked.map(({ init }) => init?.redirect)).toEqual(["error", "error"])
@@ -40,8 +40,8 @@ describe("lookup", () => {
 
   it("sends the sentence, and the clicked copy as a number", async () => {
     const asked = serve(() => Response.json({ entries: [] }))
-    await lookup(URL_, "восток", "ru_en", { text: "С востока на восток.", at: 2 }, undefined)
-    await lookup(URL_, "восток", "ru_en", { text: "На восток.", at: undefined }, undefined)
+    await lookup(URL_, "восток", "ru_en", { text: "С востока на восток.", at: 2 }, "none")
+    await lookup(URL_, "восток", "ru_en", { text: "На восток.", at: undefined }, "none")
 
     expect(asked.map(({ url }) => url)).toEqual([`${URL_}/v1/lookup`, `${URL_}/v1/lookup`])
     expect(JSON.parse(asked[0]!.init?.body as string)).toEqual({
@@ -59,18 +59,16 @@ describe("lookup", () => {
 
   it("names the server's rejection", async () => {
     serve(() => Response.json({ error: "unsupported_lang" }, { status: 400 }))
-    const result = await lookup(URL_, "Mutter", "xx_en", undefined, undefined)
+    const result = await lookup(URL_, "Mutter", "xx_en", undefined, "none")
 
     expect(result.isErr() && result.error.kind).toBe("unsupported-lang")
   })
 
-  it("sends the accepted policies as X-Legal, and none without them", async () => {
+  it("sends the accepted policies as X-Legal", async () => {
     const asked = serve(() => Response.json({ entries: [] }))
     await lookup(URL_, "Mutter", "de_en", undefined, "aa bb")
-    await lookup(URL_, "Mutter", "de_en", undefined, undefined)
 
     expect(new Headers(asked[0]!.init?.headers).get("x-legal")).toBe("aa bb")
-    expect(new Headers(asked[1]!.init?.headers).has("x-legal")).toBe(false)
   })
 
   it("names a refusal over changed policies, with the server that sent it", async () => {
