@@ -76,3 +76,6 @@ const RIGHT_TO_LEFT =
 /** Whether `text` is written from right to left, by its first letter that has a script of its own. */
 export const isRightToLeft = (text: string): boolean =>
   RIGHT_TO_LEFT.test(/[^\P{L}\p{Script=Common}\p{Script=Inherited}]/u.exec(text)?.[0] ?? "")
+
+/** Whether `text` has letters of the Arabic script, which Persian and Urdu use too. */
+export const isArabic = (text: string): boolean => /\p{Script=Arabic}/u.test(text)

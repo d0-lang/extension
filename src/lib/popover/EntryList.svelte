@@ -7,6 +7,7 @@
   import Deck from "$lib/components/Deck.svelte"
   import { playDeck } from "$lib/components/deck"
   import { linkSense, playableAudio } from "$lib/dict/entries"
+  import { isArabic } from "$lib/dict/script"
   import type { LookupEntry } from "$lib/dict/types"
   import type { PairLabels } from "$lib/storage"
   import type { AudioPlayer } from "./audio.svelte"
@@ -89,7 +90,11 @@
       <div class="flex items-start gap-2">
         <!-- Inline, so the tags follow a long headword onto its last line. -->
         <div class="min-w-0 flex-1 leading-6 wrap-anywhere">
-          <h2 class="inline text-base font-semibold" dir="auto">
+          <!-- Bold runs the vowel marks of Arabic together, and many fonts draw its letters small. -->
+          <h2
+            class={["inline", isArabic(entry.lemma) ? "text-xl font-normal" : "text-base font-semibold"]}
+            dir="auto"
+          >
             {entry.lemma}
           </h2>
           {#if posName(entry.pos) !== ""}{" "}<span class="text-muted-foreground text-xs"
