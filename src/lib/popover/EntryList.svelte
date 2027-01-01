@@ -88,6 +88,28 @@
   {@const keyed = url ?? entry.forms?.map((form) => playableAudio(form, server)?.url).find(Boolean)}
   <section class="flex flex-col gap-1.5" data-audio={keyed}>
     <div class="flex flex-col">
+      <!-- First, as it is the word on the page. -->
+      {#each formLines(entry, showIpa, showLabels) as line, lineIndex (lineIndex)}
+        {@const played = line.forms.flatMap((form) => {
+          const recording = playableAudio(form, server)?.url
+          return recording === undefined ? [] : [{ recording, text: form.text }]
+        })}
+        <div class="mb-0.5 flex items-start gap-2" data-form>
+          <p class="min-w-0 flex-1 leading-6 wrap-anywhere">
+            {#each line.forms as form, formIndex (formIndex)}{#if formIndex > 0}{" / "}{/if}<span
+                class={isArabic(form.text) ? "text-xl" : "text-base"}
+                dir="auto">{form.text}</span
+              >{#if (form.pron?.reading || form.text) !== form.text}{" "}<span dir="auto"
+                  >{form.pron?.reading}</span
+                >{/if}{@render ipaOf(form.pron?.ipa)}{/each}{@render tags(
+              line.labels,
+            )}{#if line.gloss !== undefined}{" "}<span class="ps-1">{line.gloss}</span>{/if}
+          </p>
+          {#each played as { recording, text }, playedIndex (playedIndex)}
+            <PlayButton url={recording} word={text} {audio} byKey={recording === keyed} />
+          {/each}
+        </div>
+      {/each}
       <div class="flex items-start gap-2">
         <!-- Inline, so the tags follow a long headword onto its last line. -->
         <div class="min-w-0 flex-1 leading-6 wrap-anywhere">
@@ -146,27 +168,6 @@
       {#if entry.pron?.reading !== undefined && entry.pron.reading !== entry.lemma}
         <p class="wrap-anywhere" dir="auto">{entry.pron.reading}</p>
       {/if}
-      {#each formLines(entry, showIpa, showLabels) as line, lineIndex (lineIndex)}
-        {@const played = line.forms.flatMap((form) => {
-          const recording = playableAudio(form, server)?.url
-          return recording === undefined ? [] : [{ recording, text: form.text }]
-        })}
-        <div class="mt-0.5 flex items-start gap-2" data-form>
-          <p class="min-w-0 flex-1 leading-6 wrap-anywhere">
-            {#each line.forms as form, formIndex (formIndex)}{#if formIndex > 0}{" / "}{/if}<span
-                class={isArabic(form.text) ? "text-xl" : "text-base"}
-                dir="auto">{form.text}</span
-              >{#if (form.pron?.reading || form.text) !== form.text}{" "}<span dir="auto"
-                  >{form.pron?.reading}</span
-                >{/if}{@render ipaOf(form.pron?.ipa)}{/each}{@render tags(
-              line.labels,
-            )}{#if line.gloss !== undefined}{" "}<span class="ps-1">{line.gloss}</span>{/if}
-          </p>
-          {#each played as { recording, text }, playedIndex (playedIndex)}
-            <PlayButton url={recording} word={text} {audio} byKey={recording === keyed} />
-          {/each}
-        </div>
-      {/each}
     </div>
     <!-- Two-digit numbers need the wider indent, or they run into the bar beside the whole word's entries. -->
     <ol class={["flex list-decimal flex-col gap-1", entry.senses.length < 10 ? "ps-5" : "ps-7"]} dir="auto">

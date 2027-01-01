@@ -1,4 +1,4 @@
-/** The lines under a headword that say which of its forms was looked up. */
+/** The lines above a headword that say which of its forms was looked up. */
 import type { EntryForm, LookupEntry } from "$lib/dict/types"
 
 /** Forms on one line, with what is true of all of them after the last. */

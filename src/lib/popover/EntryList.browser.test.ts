@@ -47,6 +47,12 @@ it("shows a label a server sends twice", () => {
   expect(twice.querySelector("h2")!.parentElement!.textContent).toContain("f")
 })
 
+it("has the word on the page above the headword", () => {
+  const [form, headword] = shown([{ text: "ру́ки", labels: ["gen sg"] }]).querySelectorAll("[data-form], h2")
+  expect(form!.textContent).toContain("ру́ки")
+  expect(headword!.textContent).toContain("рука́")
+})
+
 it("plays a form's recording with the key where the headword has none", () => {
   const list = shown([{ text: "руки́" }, { text: "ру́ки", pron: { audio: [{ url }] } }])
   expect(list.querySelector<HTMLElement>("[data-audio]")!.dataset.audio).toBe(url)
