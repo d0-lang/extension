@@ -151,14 +151,14 @@
         })}
         <div class="mt-0.5 flex items-start gap-2" data-form>
           <p class="min-w-0 flex-1 leading-6 wrap-anywhere">
-            {#each line.forms as form, formIndex (form.text)}{#if formIndex > 0}{" / "}{/if}<span
+            {#each line.forms as form, formIndex (formIndex)}{#if formIndex > 0}{" / "}{/if}<span
                 class={isArabic(form.text) ? "text-xl" : "text-base"}
                 dir="auto">{form.text}</span
               >{@render ipaOf(form.pron?.ipa)}{/each}{@render tags(
               line.labels,
             )}{#if line.gloss !== undefined}{" "}<span class="ps-1">{line.gloss}</span>{/if}
           </p>
-          {#each played as { recording, text } (recording)}
+          {#each played as { recording, text }, playedIndex (playedIndex)}
             <PlayButton url={recording} word={text} {audio} />
           {/each}
         </div>
