@@ -1,5 +1,6 @@
 import { fromThrowable } from "neverthrow"
 import { collapseWhitespace, copyNumber, excerptAround, placeMatch } from "$lib/dict/match"
+import { isAbbreviation } from "./abbreviation"
 import { isOrdinal } from "./ordinal"
 import { firstText, indexIn, rangeIn, runAround } from "./text"
 
@@ -26,8 +27,15 @@ const boundsOf = (
   if (first === undefined || last === undefined) {
     return undefined
   }
-  const isCut = (at: number) =>
-    at > 0 && at < text.length && isOrdinal(text.slice(0, at), text.slice(at), locale)
+  const isCut = (at: number) => {
+    const before = text.slice(0, at)
+    const after = text.slice(at)
+    return (
+      before !== "" &&
+      after !== "" &&
+      (isOrdinal(before, after, locale) || isAbbreviation(before, after, locale))
+    )
+  }
   let from = first.index
   while (isCut(from)) {
     from = segments.containing(from - 1)!.index

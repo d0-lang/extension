@@ -162,6 +162,46 @@ describe("sentenceAround", () => {
     expect(sentenceIn("I am 30. Then I left.", "left", "en")).toBe("Then I left.")
   })
 
+  it("does not end a sentence at an abbreviation", () => {
+    for (const [locale, sentence] of [
+      ["de", "Viele Kräuter, z. B. Minze, wachsen hier."],
+      ["de", "Viele Kräuter, z.B. Minze, wachsen hier."],
+      ["de", "Das wird nach Art. 5 Abs. 2 verboten."],
+      ["de", "Gestern rief Dr. Müller an."],
+      ["en", "Then Mr. Brown met John F. Smith outside."],
+      ["es", "Nació en el s. XV o antes."],
+      ["fr", "Hier, M. Dupont est parti."],
+      ["it", "Ieri il prof. Rossi è partito."],
+      ["lv", "Vakar K. Bērziņš runāja."],
+      ["pl", "Mieszkam przy ul. Długiej od dawna."],
+      ["pl", "W 1920 r. Kraków był mniejszy."],
+      ["ru", "Письмо пришло в г. Томск вчера."],
+      ["uk", "Це написав Т. Г. Шевченко давно."],
+    ] as const) {
+      const first = sentence.split(/[ ,]/u)[0]!
+      for (const word of [first, sentence.split(" ").at(-1)!.slice(0, -1)]) {
+        expect(sentenceIn(`0 1! ${sentence} 2 3.`, word, locale)).toBe(sentence)
+      }
+    }
+    expect(sentenceIn("It is in No. 5 there.", "there", undefined)).toBe("It is in No. 5 there.")
+  })
+
+  it("ends a sentence at a word or a unit that looks like one", () => {
+    for (const [locale, sentence] of [
+      ["de", "Wir kaufen Obst, Brot usw."],
+      ["de", "Hier fehlt Vitamin C."],
+      ["en", "We read about Charles I."],
+      ["es", "No sé cómo es."],
+      ["fr", "On parle de l'art."],
+      ["pl", "Mam dwadzieścia lat."],
+      ["ru", "Добавьте сахар, 500 г."],
+      [undefined, "Ich weiß, wie es."],
+    ] as const) {
+      const first = sentence.split(/[ ,]/u)[0]!
+      expect(sentenceIn(`${sentence} Danach Neues.`, first, locale)).toBe(sentence)
+    }
+  })
+
   it("reads a sentence with ruby, without the readings", () => {
     render(`<p>私は<ruby>勉<rt>べん</rt>強<rt>きょう</rt></ruby>しています。</p>`)
     const run = runAround(textNode("勉"), 64)
