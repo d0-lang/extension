@@ -147,6 +147,7 @@ describe("sentenceAround", () => {
       "Sie galt vom 15. August bis 30. September.",
       "Er traf in der 75. Minute für den 1. FC Köln.",
       "Köln, 5. September 1977.",
+      "Jeder 3. Deutsche kam an seinem 50. Geburtstag.",
     ]) {
       const first = sentence.split(/[ ,]/u)[0]!
       for (const word of [first, sentence.split(" ").at(-1)!.slice(0, -1)]) {
@@ -171,11 +172,16 @@ describe("sentenceAround", () => {
       ["en", "Then Mr. Brown met John F. Smith outside."],
       ["es", "Nació en el s. XV o antes."],
       ["fr", "Hier, M. Dupont est parti."],
+      ["en", "'Mr. Brown is here,' she said."],
+      ["fr", "En 52 av. J.-C. il gagna."],
       ["it", "Ieri il prof. Rossi è partito."],
+      ["it", "Ieri l'avv. Rossi citava l'art. 5 in aula."],
       ["lv", "Vakar K. Bērziņš runāja."],
       ["pl", "Mieszkam przy ul. Długiej od dawna."],
       ["pl", "W 1920 r. Kraków był mniejszy."],
+      ["pl", "Zaczyna się o godz. 17 w sobotę."],
       ["ru", "Письмо пришло в г. Томск вчера."],
+      ["ru", "Это запрещает ст. 5 закона."],
       ["uk", "Це написав Т. Г. Шевченко давно."],
     ] as const) {
       const first = sentence.split(/[ ,]/u)[0]!
@@ -183,7 +189,7 @@ describe("sentenceAround", () => {
         expect(sentenceIn(`0 1! ${sentence} 2 3.`, word, locale)).toBe(sentence)
       }
     }
-    expect(sentenceIn("It is in No. 5 there.", "there", undefined)).toBe("It is in No. 5 there.")
+    expect(sentenceIn("It is in No. 5 There.", "There", undefined)).toBe("It is in No. 5 There.")
   })
 
   it("ends a sentence at a word or a unit that looks like one", () => {
@@ -194,7 +200,11 @@ describe("sentenceAround", () => {
       ["es", "No sé cómo es."],
       ["fr", "On parle de l'art."],
       ["pl", "Mam dwadzieścia lat."],
+      ["it", "La squadra gioca in Serie A."],
       ["ru", "Добавьте сахар, 500 г."],
+      ["ru", "Машина весит 5 т."],
+      ["ru", "Я часто думаю о нем."],
+      ["ru", "Здесь есть витамин С."],
       [undefined, "Ich weiß, wie es."],
     ] as const) {
       const first = sentence.split(/[ ,]/u)[0]!
