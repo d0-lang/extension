@@ -132,6 +132,36 @@ describe("sentenceAround", () => {
     expect(sentenceAround(word, "Weltschmerz", "de")?.text).toBe("Ich habe Weltschmerz heute.")
   })
 
+  /** The sentence around `word`, in a paragraph of `text`. */
+  const sentenceIn = (text: string, word: string, locale: string | undefined) => {
+    render(`<p>${text}</p>`)
+    const run = runAround(textNode(text), 200)
+    const at = text.indexOf(word)
+    return sentenceAround(rangeIn(run, at, at + word.length)!, word, locale)?.text
+  }
+
+  it("does not end a German sentence at an ordinal", () => {
+    for (const sentence of [
+      "Die Burg wurde im 17. Jahrhundert zerstört.",
+      "Die Stadt geriet im 14. und 15. Jahrhundert in Streit.",
+      "Sie galt vom 15. August bis 30. September.",
+      "Er traf in der 75. Minute für den 1. FC Köln.",
+      "Köln, 5. September 1977.",
+    ]) {
+      const first = sentence.split(/[ ,]/u)[0]!
+      for (const word of [first, sentence.split(" ").at(-1)!.slice(0, -1)]) {
+        expect(sentenceIn(`Davor. ${sentence} Danach.`, word, "de")).toBe(sentence)
+      }
+      expect(sentenceIn(`Davor. ${sentence} Danach.`, first, undefined)).toBe(sentence)
+    }
+  })
+
+  it("ends a sentence at a number that is not one", () => {
+    expect(sentenceIn("Ich habe ein Fold 8. Die Kamera ist gut.", "habe", "de")).toBe("Ich habe ein Fold 8.")
+    expect(sentenceIn("Sie lebte bis 1866. Dann kam der Krieg.", "lebte", "de")).toBe("Sie lebte bis 1866.")
+    expect(sentenceIn("I am 30. Then I left.", "left", "en")).toBe("Then I left.")
+  })
+
   it("reads a sentence with ruby, without the readings", () => {
     render(`<p>私は<ruby>勉<rt>べん</rt>強<rt>きょう</rt></ruby>しています。</p>`)
     const run = runAround(textNode("勉"), 64)
