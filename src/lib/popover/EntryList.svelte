@@ -156,8 +156,8 @@
             {#each line.forms as form, formIndex (formIndex)}{#if formIndex > 0}{" / "}{/if}<span
                 class={isArabic(form.text) ? "text-xl" : "text-base"}
                 dir="auto">{form.text}</span
-              >{#if form.pron?.reading !== undefined && form.pron.reading !== form.text}{" "}<span dir="auto"
-                  >{form.pron.reading}</span
+              >{#if (form.pron?.reading || form.text) !== form.text}{" "}<span dir="auto"
+                  >{form.pron?.reading}</span
                 >{/if}{@render ipaOf(form.pron?.ipa)}{/each}{@render tags(
               line.labels,
             )}{#if line.gloss !== undefined}{" "}<span class="ps-1">{line.gloss}</span>{/if}
