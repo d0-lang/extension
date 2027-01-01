@@ -25,7 +25,8 @@ const ABBREVIATIONS: Readonly<Record<string, RegExp>> = {
 const BEFORE_NUMBER = endsIn(
   "[aA]rtt?|Abs|Abb|BGBl|Bd|N[or]|[nN]r|n|núm|pp?|pág|S|str|op|ust|poz|ok|[vV]ol|[fF]ig|plkst",
 )
-const NUMBER = /^(?:\p{Nd}|[IVX]+(?!\p{L}))/u
+/** `I` alone is a word: `No. I think…`, Polish `Ok. I co?` */
+const NUMBER = /^(?:\p{Nd}|(?!I(?!\p{L}))[IVX]+(?!\p{L}))/u
 
 /** An initial in a name: `Andrew S. Tanenbaum`. `I`, `V` and `X` are numbers more often (`Carlos I.`). */
 const INITIAL = /(?:\p{Lu}\p{Ll}+|(?<!\p{L})\p{Lu}\.)\s+(?![IVX])\p{Lu}\.\s*$/u

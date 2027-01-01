@@ -200,6 +200,7 @@ describe("sentenceAround", () => {
       const first = sentence.split(/[ ,]/u)[0]!
       expect(sentenceIn(`${sentence} Danach Neues.`, first, locale)).toBe(sentence)
     }
+    expect(sentenceIn("No. I think not.", "think", "en")).toBe("I think not.")
   })
 
   it("reads a sentence with ruby, without the readings", () => {
