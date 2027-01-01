@@ -55,19 +55,26 @@ export const sourceLinks = (
   lang: string | undefined,
 ): Array<SourceLink> => {
   const links = entries.flatMap((entry): Array<SourceLink> => {
-    const recordingsOf = (word: string, pron: LookupEntry["pron"]) => {
-      const recordings = unique((pron?.audio ?? []).flatMap(({ source }) => source ?? []))
-      return recordings.map((href, index) => ({
-        href,
-        lemma: word,
-        kind: "recording" as const,
-        recording: recordings.length > 1 ? index + 1 : undefined,
-      }))
-    }
+    const credited = [{ text: entry.lemma, pron: entry.pron }, ...(entry.forms ?? [])].flatMap(
+      ({ text, pron }) =>
+        (pron?.audio ?? []).flatMap(({ source }) =>
+          source === undefined ? [] : [{ href: source, lemma: text }],
+        ),
+    )
+    const recordings = credited.filter(
+      ({ href }, index) => credited.findIndex((other) => other.href === href) === index,
+    )
     return [
       ...unique(entry.sources ?? []).map((href) => ({ href, lemma: entry.lemma, kind: "entry" as const })),
-      ...recordingsOf(entry.lemma, entry.pron),
-      ...(entry.forms ?? []).flatMap(({ text, pron }) => recordingsOf(text, pron)),
+      ...recordings.map(({ href, lemma }) => {
+        const own = recordings.filter((other) => other.lemma === lemma)
+        return {
+          href,
+          lemma,
+          kind: "recording" as const,
+          recording: own.length > 1 ? own.findIndex((other) => other.href === href) + 1 : undefined,
+        }
+      }),
     ].flatMap((link) => {
       const source = creditedSource(link.href, sources, lang)
       return source === undefined ? [] : [{ ...link, name: source.name }]
