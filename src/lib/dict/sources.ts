@@ -54,7 +54,11 @@ export const sourceLinks = (
   lang: string | undefined,
 ): Array<SourceLink> => {
   const links = entries.flatMap((entry): Array<SourceLink> => {
-    const recordings = unique((entry.pron?.audio ?? []).flatMap(({ source }) => source ?? []))
+    const recordings = unique(
+      [entry, ...(entry.forms ?? [])].flatMap(({ pron }) =>
+        (pron?.audio ?? []).flatMap(({ source }) => source ?? []),
+      ),
+    )
     return [
       ...unique(entry.sources ?? []).map((href) => ({ href, kind: "entry" as const })),
       ...recordings.map((href, index) => ({

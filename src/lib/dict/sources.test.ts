@@ -127,6 +127,17 @@ describe("sourceLinks", () => {
     ])
   })
 
+  it("credits the recording of a form too", () => {
+    const source = "https://commons.wikimedia.org/wiki/File:De-M%C3%BCtter.ogg"
+    const entry: LookupEntry = {
+      ...mutter,
+      forms: [
+        { text: "Mütter", pron: { audio: [{ url: "https://upload.wikimedia.org/De-Mütter.ogg", source }] } },
+      ],
+    }
+    expect(sourceLinks([entry], sources, "de_en").map(({ href }) => href)).toContain(source)
+  })
+
   it("removes a page or recording two entries share", () => {
     const other = { ...mutter, lemma: "Mutter", pos: "PROPN" }
     expect(

@@ -1,8 +1,6 @@
 <script lang="ts">
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right"
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert"
-  import Play from "@lucide/svelte/icons/play"
-  import VolumeX from "@lucide/svelte/icons/volume-x"
   import type { KeepState } from "$lib/anki/keep"
   import Deck from "$lib/components/Deck.svelte"
   import { playDeck } from "$lib/components/deck"
@@ -11,7 +9,9 @@
   import type { LookupEntry } from "$lib/dict/types"
   import type { PairLabels } from "$lib/storage"
   import type { AudioPlayer } from "./audio.svelte"
+  import { formLines, headwordLabels } from "./forms"
   import LabelTag from "./LabelTag.svelte"
+  import PlayButton from "./PlayButton.svelte"
   import SenseExamples from "./SenseExamples.svelte"
   import { isUserKeep } from "./keyboard"
   import { explanationOf, posName } from "./labels"
@@ -84,7 +84,6 @@
 
 {#snippet entryItem(entry: LookupEntry, index: number)}
   {@const url = playableAudio(entry, server)?.url}
-  {@const ipa = entry.pron?.ipa ?? []}
   <section class="flex flex-col gap-1.5" data-audio={url}>
     <div class="flex flex-col">
       <div class="flex items-start gap-2">
@@ -97,13 +96,9 @@
           >
             {entry.lemma}
           </h2>
-          {#if posName(entry.pos) !== ""}{" "}<span class="text-muted-foreground text-xs"
-              >{posName(entry.pos)}</span
-            >{/if}{#each showLabels ? (entry.labels ?? []) : [] as label (label)}{" "}<LabelTag
-              {label}
-              explanation={explanationOf(labels, label)}
-              {byPad}
-            />{/each}
+          {@render ipaOf(entry.pron?.ipa)}{#if posName(entry.pos) !== ""}{" "}<span
+              class="text-muted-foreground text-xs">{posName(entry.pos)}</span
+            >{/if}{@render tags(showLabels ? headwordLabels(entry) : [])}
         </div>
         {#if keep !== undefined}
           {@const state = keep.state(entry)}
@@ -142,37 +137,32 @@
           </button>
         {/if}
         {#if url !== undefined}
-          {@const going = audio.playing === url}
-          {@const failed = audio.failed === url}
-          <button
-            type="button"
-            class="bg-muted text-foreground hover:bg-accent inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md disabled:cursor-default disabled:opacity-50"
-            aria-label={going
-              ? `Stop pronunciation of ${entry.lemma}`
-              : `Play pronunciation of ${entry.lemma}`}
-            title={failed ? "Could not play this audio" : going ? "Stop (E)" : "Play pronunciation (E)"}
-            disabled={failed}
-            onclick={() => audio.play(url)}
-          >
-            {#if failed}
-              <VolumeX class="size-3.5" />
-            {:else if going}
-              <span class="dict-playing" aria-hidden="true"><span></span><span></span><span></span></span>
-            {:else}
-              <Play class="size-3.5" />
-            {/if}
-          </button>
+          <PlayButton {url} word={entry.lemma} {audio} byKey />
         {/if}
       </div>
       <!-- Kana words often come with themselves as the reading. -->
       {#if entry.pron?.reading !== undefined && entry.pron.reading !== entry.lemma}
         <p class="wrap-anywhere" dir="auto">{entry.pron.reading}</p>
       {/if}
-      {#if showIpa && ipa.length > 0}
-        <p class="text-muted-foreground text-xs wrap-anywhere">
-          {ipa.join(" ")}
-        </p>
-      {/if}
+      {#each formLines(entry, showIpa, showLabels) as line, lineIndex (lineIndex)}
+        {@const played = line.forms.flatMap((form) => {
+          const recording = playableAudio(form, server)?.url
+          return recording === undefined ? [] : [{ recording, text: form.text }]
+        })}
+        <div class="mt-0.5 flex items-start gap-2" data-form>
+          <p class="min-w-0 flex-1 leading-6 wrap-anywhere">
+            {#each line.forms as form, formIndex (form.text)}{#if formIndex > 0}{" / "}{/if}<span
+                class={isArabic(form.text) ? "text-xl" : "text-base"}
+                dir="auto">{form.text}</span
+              >{@render ipaOf(form.pron?.ipa)}{/each}{@render tags(
+              line.labels,
+            )}{#if line.gloss !== undefined}{" "}<span class="ps-1">{line.gloss}</span>{/if}
+          </p>
+          {#each played as { recording, text } (recording)}
+            <PlayButton url={recording} word={text} {audio} />
+          {/each}
+        </div>
+      {/each}
     </div>
     <!-- Two-digit numbers need the wider indent, or they run into the bar beside the whole word's entries. -->
     <ol class={["flex list-decimal flex-col gap-1", entry.senses.length < 10 ? "ps-5" : "ps-7"]} dir="auto">
@@ -204,6 +194,20 @@
       <div class="flow-root">{@render sourcesLink()}</div>
     {/if}
   </section>
+{/snippet}
+
+{#snippet ipaOf(ipa: ReadonlyArray<string> | undefined)}
+  {#if showIpa && ipa !== undefined && ipa.length > 0}{" "}<span class="text-muted-foreground text-xs"
+      >{ipa.join(" ")}</span
+    >{/if}
+{/snippet}
+
+{#snippet tags(shown: ReadonlyArray<string>)}
+  {#each shown as label (label)}{" "}<LabelTag
+      {label}
+      explanation={explanationOf(labels, label)}
+      {byPad}
+    />{/each}
 {/snippet}
 
 {#snippet sourcesLink()}

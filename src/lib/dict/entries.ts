@@ -1,4 +1,4 @@
-import type { LookupEntry, LookupSegment } from "./schemas"
+import type { EntryForm, LookupEntry, LookupSegment } from "./schemas"
 
 /** Audio hosts any server may link, besides its own. */
 const AUDIO_HOSTS: ReadonlyArray<string> = ["upload.wikimedia.org"]
@@ -168,6 +168,8 @@ export const isAllowedAudioUrl = (value: string, server: string | undefined): bo
 
 export type AudioItem = NonNullable<NonNullable<LookupEntry["pron"]>["audio"]>[number]
 
-/** The recording the entry's play button plays: the first whose `url` the audio host rule allows. */
-export const playableAudio = (entry: LookupEntry, server: string | undefined): AudioItem | undefined =>
-  entry.pron?.audio?.find(({ url }) => isAllowedAudioUrl(url, server))
+/** The recording the play button of an entry, or of a form of it, plays: the first whose `url` the audio host rule allows. */
+export const playableAudio = (
+  { pron }: LookupEntry | EntryForm,
+  server: string | undefined,
+): AudioItem | undefined => pron?.audio?.find(({ url }) => isAllowedAudioUrl(url, server))
