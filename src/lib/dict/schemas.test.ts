@@ -150,6 +150,26 @@ describe("lookupResultSchema", () => {
     expect(broken?.match).toBeUndefined()
     expect(broken?.lemma).toBe(entry.lemma)
   })
+
+  it("keeps forms, and drops what is malformed in one without the form or the entry", () => {
+    const form = {
+      text: "ging",
+      labels: ["past"],
+      pron: { ipa: ["/ɡɪŋ/"], audio: [{ url: "https://upload.wikimedia.org/De-ging.ogg" }] },
+      gloss: "went",
+    }
+    const formsOf = (forms: unknown) =>
+      lookupResultSchema.parse({
+        entries: [{ lemma: "gehen", pos: "VERB", forms, senses: [{ glosses: ["to go"] }] }],
+      }).entries[0]!.forms
+    expect(formsOf([form])).toEqual([form])
+    expect(formsOf([{ ...form, labels: "past", pron: "ging", gloss: "g".repeat(61) }])).toEqual([
+      { text: "ging" },
+    ])
+    expect(formsOf([{ labels: ["past"] }])).toBeUndefined()
+    expect(formsOf([{ labels: ["past"] }, form])).toEqual([form])
+    expect(formsOf("ging")).toBeUndefined()
+  })
 })
 
 describe("serverMetaSchema legal", () => {

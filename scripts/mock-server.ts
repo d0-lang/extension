@@ -176,12 +176,12 @@ const scenarios: Record<string, Scenario> = {
       "Credits Wiktionary and Wikimedia Commons under a long name, links each entry and recording, and explains its Russian labels. German Wiktionary covers only de_en, and one has a name over 100 characters.",
     steps: [
       "Add it and tick both languages.",
-      "Look up Mutter or Haus on a German page, or собака, написать or нравится on a Russian one.",
+      "Look up Mutter or Haus on a German page, or собака, руки, мог, написать or нравится on a Russian one.",
       "Press Sources below the entries. Hover a label, or Tab to it.",
       "Press the bug button in the toolbar popup, in the same tab and in a tab without a lookup. Then press Report a problem in settings.",
     ],
     expect:
-      "The review and the card credit Wiktionary under CC-BY-SA-4.0, Commons under its long name, and German Wiktionary used for German → English only, not the source with the overlong name. Sources lists one row per page and per recording (two formats of one recording are one row), each named Wiktionary or Commons, with the long Commons name cut short and whole on hover, a German Wiktionary row for Mutter but not for собака, and no row for the tracker.example link. Other words show no Sources button. pos reads noun or verb. f, anim and pf show their name, pf also its text; inan has no explanation and stays a plain tag. собака's second sense, написать and нравится show example sentences under their glosses, each with its translation muted under it. After a lookup, the report page offers Report “Mutter” on github.com, which opens the dict-server-ts word form with word, lang and client added. From a tab without a lookup it offers only Something else went wrong. From settings it offers the last word looked up in any tab.",
+      "The review and the card credit Wiktionary under CC-BY-SA-4.0, Commons under its long name, and German Wiktionary used for German → English only, not the source with the overlong name. Sources lists one row per page and per recording (two formats of one recording are one row), each named Wiktionary or Commons, with the long Commons name cut short and whole on hover, a German Wiktionary row for Mutter but not for собака, and no row for the tracker.example link. Other words show no Sources button. pos reads noun or verb. f, anim and pf show their name, pf also its text; inan has no explanation and stays a plain tag. руки has рука́ on the first line with f and inan, then руки́ and ру́ки on a line each with their own pronunciation and tag; мог says could on its second line. собака's second sense, написать and нравится show example sentences under their glosses, each with its translation muted under it. After a lookup, the report page offers Report “Mutter” on github.com, which opens the dict-server-ts word form with word, lang and client added. From a tab without a lookup it offers only Something else went wrong. From settings it offers the last word looked up in any tab.",
   },
   testing: {
     name: "Testing Only",
@@ -341,6 +341,7 @@ type MockEntry = {
   lemma: string
   pos: string
   labels?: Array<string>
+  forms?: Array<{ text: string; labels?: Array<string>; pron?: { ipa?: Array<string> }; gloss?: string }>
   pron?: { reading?: string; ipa?: Array<string>; audio?: Array<{ url: string; source?: string }> }
   senses: Array<{ glosses: Array<string>; examples?: Array<{ text: string; translation?: string }> }>
   sources?: Array<string>
@@ -416,6 +417,32 @@ const CREDITED_WORDS: Record<string, Record<string, Array<MockEntry>>> = {
           wiktionaryPage("собака", "Russian"),
           "https://de.wiktionary.org/wiki/%D1%81%D0%BE%D0%B1%D0%B0%D0%BA%D0%B0",
         ],
+      },
+    ],
+    // One form for each way of saying it.
+    руки: [
+      {
+        lemma: "рука́",
+        pos: "NOUN",
+        labels: ["f", "inan", "gen sg", "nom/acc pl"],
+        forms: [
+          { text: "руки́", labels: ["gen sg"], pron: { ipa: ["[rʊˈkʲi]"] } },
+          { text: "ру́ки", labels: ["nom/acc pl"], pron: { ipa: ["[ˈrukʲɪ]"] } },
+        ],
+        pron: { ipa: ["[rʊˈka]"] },
+        senses: [{ glosses: ["hand, arm"] }],
+        sources: [wiktionaryPage("рука", "Russian")],
+      },
+    ],
+    мог: [
+      {
+        lemma: "мочь",
+        pos: "VERB",
+        labels: ["impf", "past"],
+        forms: [{ text: "мог", labels: ["past"], pron: { ipa: ["[mok]"] }, gloss: "could" }],
+        pron: { ipa: ["[mot͡ɕ]"] },
+        senses: [{ glosses: ["can, be able to"] }],
+        sources: [wiktionaryPage("мочь", "Russian")],
       },
     ],
     написать: [

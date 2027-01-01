@@ -36,7 +36,8 @@ export const creditedSource = (
 
 /**
  * A link the popover lists: an entry's page, or the page that credits one of its recordings.
- * `recording` numbers the recordings of an entry that has more than one.
+ * `lemma` is the word it is about, for a form's recording the form. `recording` numbers the recordings of a word that
+ * has more than one.
  */
 export type SourceLink = { href: string; name: string; lemma: string } & (
   { kind: "entry" } | { kind: "recording"; recording: number | undefined }
@@ -54,17 +55,29 @@ export const sourceLinks = (
   lang: string | undefined,
 ): Array<SourceLink> => {
   const links = entries.flatMap((entry): Array<SourceLink> => {
-    const recordings = unique((entry.pron?.audio ?? []).flatMap(({ source }) => source ?? []))
+    const credited = [{ text: entry.lemma, pron: entry.pron }, ...(entry.forms ?? [])].flatMap(
+      ({ text, pron }) =>
+        (pron?.audio ?? []).flatMap(({ source }) =>
+          source === undefined ? [] : [{ href: source, lemma: text }],
+        ),
+    )
+    const recordings = credited.filter(
+      ({ href }, index) => credited.findIndex((other) => other.href === href) === index,
+    )
     return [
-      ...unique(entry.sources ?? []).map((href) => ({ href, kind: "entry" as const })),
-      ...recordings.map((href, index) => ({
-        href,
-        kind: "recording" as const,
-        recording: recordings.length > 1 ? index + 1 : undefined,
-      })),
+      ...unique(entry.sources ?? []).map((href) => ({ href, lemma: entry.lemma, kind: "entry" as const })),
+      ...recordings.map(({ href, lemma }) => {
+        const own = recordings.filter((other) => other.lemma === lemma)
+        return {
+          href,
+          lemma,
+          kind: "recording" as const,
+          recording: own.length > 1 ? own.findIndex((other) => other.href === href) + 1 : undefined,
+        }
+      }),
     ].flatMap((link) => {
       const source = creditedSource(link.href, sources, lang)
-      return source === undefined ? [] : [{ ...link, name: source.name, lemma: entry.lemma }]
+      return source === undefined ? [] : [{ ...link, name: source.name }]
     })
   })
   return links.filter((link, index) => links.findIndex(({ href }) => href === link.href) === index)
