@@ -119,11 +119,31 @@ const entryFormSchema = z.object({
   /** Those of the entry's `labels` that are about this form. */
   labels: z.catch(z.optional(z.array(z.string())), undefined),
   pron: z.catch(
-    z.optional(z.object({ ipa: z.catch(z.optional(z.array(z.string())), undefined), audio: audioSchema })),
+    z.optional(
+      z.object({
+        ipa: z.catch(z.optional(z.array(z.string())), undefined),
+        audio: audioSchema,
+        reading: z.catch(z.optional(z.string()), undefined),
+      }),
+    ),
     undefined,
   ),
   gloss: z.catch(z.optional(z.string().check(z.maxLength(MAX_FORM_GLOSS))), undefined),
 })
+
+// A malformed form is dropped on its own, and anything but a list, or none left, is unset.
+const entryFormsSchema = z.optional(
+  z.pipe(
+    z.unknown(),
+    z.transform((value) => {
+      const forms = (Array.isArray(value) ? value : []).flatMap((item: unknown) => {
+        const form = entryFormSchema.safeParse(item)
+        return form.success ? [form.data] : []
+      })
+      return forms.length === 0 ? undefined : forms
+    }),
+  ),
+)
 
 const lookupEntrySchema = z.object({
   lemma: z.string(),
@@ -131,7 +151,7 @@ const lookupEntrySchema = z.object({
   // Display extras: a malformed one must not cost the entry.
   labels: z.catch(z.optional(z.array(z.string())), undefined),
   /** The form of the headword that was looked up, one for each way of saying it. */
-  forms: z.catch(z.optional(z.array(entryFormSchema)), undefined),
+  forms: entryFormsSchema,
   pron: z.optional(
     z.object({
       ipa: z.optional(z.array(z.string())),

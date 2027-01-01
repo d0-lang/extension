@@ -84,7 +84,9 @@
 
 {#snippet entryItem(entry: LookupEntry, index: number)}
   {@const url = playableAudio(entry, server)?.url}
-  <section class="flex flex-col gap-1.5" data-audio={url}>
+  <!-- E plays the headword, or else the first form that has a recording. -->
+  {@const keyed = url ?? entry.forms?.map((form) => playableAudio(form, server)?.url).find(Boolean)}
+  <section class="flex flex-col gap-1.5" data-audio={keyed}>
     <div class="flex flex-col">
       <div class="flex items-start gap-2">
         <!-- Inline, so the tags follow a long headword onto its last line. -->
@@ -154,12 +156,14 @@
             {#each line.forms as form, formIndex (formIndex)}{#if formIndex > 0}{" / "}{/if}<span
                 class={isArabic(form.text) ? "text-xl" : "text-base"}
                 dir="auto">{form.text}</span
-              >{@render ipaOf(form.pron?.ipa)}{/each}{@render tags(
+              >{#if form.pron?.reading !== undefined && form.pron.reading !== form.text}{" "}<span dir="auto"
+                  >{form.pron.reading}</span
+                >{/if}{@render ipaOf(form.pron?.ipa)}{/each}{@render tags(
               line.labels,
             )}{#if line.gloss !== undefined}{" "}<span class="ps-1">{line.gloss}</span>{/if}
           </p>
           {#each played as { recording, text }, playedIndex (playedIndex)}
-            <PlayButton url={recording} word={text} {audio} />
+            <PlayButton url={recording} word={text} {audio} byKey={recording === keyed} />
           {/each}
         </div>
       {/each}
@@ -203,7 +207,7 @@
 {/snippet}
 
 {#snippet tags(shown: ReadonlyArray<string>)}
-  {#each shown as label (label)}{" "}<LabelTag
+  {#each shown as label, labelIndex (labelIndex)}{" "}<LabelTag
       {label}
       explanation={explanationOf(labels, label)}
       {byPad}

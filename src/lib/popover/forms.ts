@@ -11,8 +11,9 @@ export const headwordLabels = ({ labels = [], forms = [] }: LookupEntry): Array<
 const isWorthShowing = (form: EntryForm, showIpa: boolean, showLabels: boolean): boolean =>
   // NFC, so only marks a text leaves out are left (`руки́`, `لَيْسَتْ`, not `Mütter`).
   /\p{M}/u.test(form.text.normalize("NFC")) ||
-  form.gloss !== undefined ||
-  form.pron?.audio !== undefined ||
+  (form.gloss ?? "") !== "" ||
+  (form.pron?.audio ?? []).length > 0 ||
+  (form.pron?.reading ?? form.text) !== form.text ||
   (showIpa && (form.pron?.ipa ?? []).length > 0) ||
   (showLabels && (form.labels ?? []).length > 0)
 

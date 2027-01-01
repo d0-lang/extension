@@ -36,7 +36,8 @@ export const creditedSource = (
 
 /**
  * A link the popover lists: an entry's page, or the page that credits one of its recordings.
- * `recording` numbers the recordings of an entry that has more than one.
+ * `lemma` is the word it is about, for a form's recording the form. `recording` numbers the recordings of a word that
+ * has more than one.
  */
 export type SourceLink = { href: string; name: string; lemma: string } & (
   { kind: "entry" } | { kind: "recording"; recording: number | undefined }
@@ -54,21 +55,22 @@ export const sourceLinks = (
   lang: string | undefined,
 ): Array<SourceLink> => {
   const links = entries.flatMap((entry): Array<SourceLink> => {
-    const recordings = unique(
-      [entry, ...(entry.forms ?? [])].flatMap(({ pron }) =>
-        (pron?.audio ?? []).flatMap(({ source }) => source ?? []),
-      ),
-    )
-    return [
-      ...unique(entry.sources ?? []).map((href) => ({ href, kind: "entry" as const })),
-      ...recordings.map((href, index) => ({
+    const recordingsOf = (word: string, pron: LookupEntry["pron"]) => {
+      const recordings = unique((pron?.audio ?? []).flatMap(({ source }) => source ?? []))
+      return recordings.map((href, index) => ({
         href,
+        lemma: word,
         kind: "recording" as const,
         recording: recordings.length > 1 ? index + 1 : undefined,
-      })),
+      }))
+    }
+    return [
+      ...unique(entry.sources ?? []).map((href) => ({ href, lemma: entry.lemma, kind: "entry" as const })),
+      ...recordingsOf(entry.lemma, entry.pron),
+      ...(entry.forms ?? []).flatMap(({ text, pron }) => recordingsOf(text, pron)),
     ].flatMap((link) => {
       const source = creditedSource(link.href, sources, lang)
-      return source === undefined ? [] : [{ ...link, name: source.name, lemma: entry.lemma }]
+      return source === undefined ? [] : [{ ...link, name: source.name }]
     })
   })
   return links.filter((link, index) => links.findIndex(({ href }) => href === link.href) === index)

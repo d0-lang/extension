@@ -135,7 +135,9 @@ describe("sourceLinks", () => {
         { text: "Mütter", pron: { audio: [{ url: "https://upload.wikimedia.org/De-Mütter.ogg", source }] } },
       ],
     }
-    expect(sourceLinks([entry], sources, "de_en").map(({ href }) => href)).toContain(source)
+    expect(sourceLinks([entry], sources, "de_en")).toContainEqual(
+      expect.objectContaining({ href: source, lemma: "Mütter", recording: undefined }),
+    )
   })
 
   it("removes a page or recording two entries share", () => {

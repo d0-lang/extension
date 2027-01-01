@@ -167,6 +167,7 @@ describe("lookupResultSchema", () => {
       { text: "ging" },
     ])
     expect(formsOf([{ labels: ["past"] }])).toBeUndefined()
+    expect(formsOf([{ labels: ["past"] }, form])).toEqual([form])
     expect(formsOf("ging")).toBeUndefined()
   })
 })

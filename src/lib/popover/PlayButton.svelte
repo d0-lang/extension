@@ -26,7 +26,7 @@
   type="button"
   class="bg-muted text-foreground hover:bg-accent inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md disabled:cursor-default disabled:opacity-50"
   aria-label={going ? `Stop pronunciation of ${word}` : `Play pronunciation of ${word}`}
-  title={failed ? "Could not play this audio" : going ? `Stop${key}` : `Play pronunciation${key}`}
+  title={failed ? "Could not play this audio" : going ? `Stop${key}` : `Play pronunciation of ${word}${key}`}
   disabled={failed}
   onclick={() => audio.play(url)}
 >
