@@ -236,11 +236,8 @@ const isSkipped = (node: Node, root: Node): boolean => {
   return false
 }
 
-/**
- * Boxes of the text inside `range`, without the boxes of the elements it covers or of ruby readings.
- * Empty once the text is gone from the page.
- */
-export const textRects = (range: Range): Array<DOMRect> => {
+/** What `range` covers of each text node, without ruby readings. */
+export const textParts = (range: Range): Array<Range> => {
   const root = range.commonAncestorContainer
   const texts: Array<Text> = []
   if (root instanceof Text) {
@@ -253,7 +250,7 @@ export const textRects = (range: Range): Array<DOMRect> => {
       }
     }
   }
-  return texts.flatMap((text) => {
+  return texts.map((text) => {
     const part = text.ownerDocument.createRange()
     part.selectNodeContents(text)
     if (text === range.startContainer) {
@@ -262,6 +259,13 @@ export const textRects = (range: Range): Array<DOMRect> => {
     if (text === range.endContainer) {
       part.setEnd(text, range.endOffset)
     }
-    return [...part.getClientRects()]
+    return part
   })
 }
+
+/**
+ * Boxes of the text inside `range`, without the boxes of the elements it covers or of ruby readings.
+ * Empty once the text is gone from the page.
+ */
+export const textRects = (range: Range): Array<DOMRect> =>
+  textParts(range).flatMap((part) => [...part.getClientRects()])

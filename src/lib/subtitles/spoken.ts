@@ -1,8 +1,8 @@
 /** Guesses which word of a cue is being said. */
 import type { Cue } from "./cues"
 
-/** `text`'s length without its spaces, which stays the same however its lines are joined. */
-export const lettersIn = (text: string): number => text.replace(/\s/gu, "").length
+/** `text`'s length without its spaces and marks, which stays the same however its lines are joined or a word is marked. */
+export const lettersIn = (text: string): number => text.replace(/[\s\p{M}]/gu, "").length
 
 /** About how long a letter takes to say, so a pause after words timed as one is not spread over them. */
 const LETTER_MS = 80

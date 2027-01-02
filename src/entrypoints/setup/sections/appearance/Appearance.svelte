@@ -8,6 +8,8 @@
   import EyeIcon from "@lucide/svelte/icons/eye"
   import { Button } from "$lib/components/ui/button"
   import { Dialog, DialogContent, DialogHeader, DialogTitle } from "$lib/components/ui/dialog"
+  import { Label } from "$lib/components/ui/label"
+  import { Switch } from "$lib/components/ui/switch"
   import { ToggleGroupItem } from "$lib/components/ui/toggle-group"
   import {
     getMarkStyle,
@@ -15,6 +17,7 @@
     getShownLabels,
     getTextScale,
     getTheme,
+    getWordMarks,
     setMarkStyle,
     setIpaIn,
     setLabelsIn,
@@ -23,6 +26,7 @@
     SHOWN_KEYS,
     setTextScale,
     setTheme,
+    setWordMarks,
     TEXT_SCALES,
     type LanguagePair,
     type MarkStyle,
@@ -56,6 +60,7 @@
   /** Each pair once, in the language order, for the menus that turn IPA and labels off in some. */
   let pairs = $state.raw<Array<LanguagePair>>([])
   let markStyle = $state<MarkStyle>("tint")
+  let wordMarks = $state(true)
   let textScale = $state(1)
   /** Without the underline, tint is the only style left, so the choice is not shown. */
   let underlines = $state(false)
@@ -83,9 +88,10 @@
 
   onMount(() => {
     void (async () => {
-      const [storedTheme, storedMark, storedScale, drawsUnderline] = await Promise.all([
+      const [storedTheme, storedMark, storedWordMarks, storedScale, drawsUnderline] = await Promise.all([
         getTheme(),
         getMarkStyle(),
+        getWordMarks(),
         getTextScale(),
         canUnderline(),
         loadPairs(),
@@ -93,6 +99,7 @@
       ])
       theme = storedTheme
       markStyle = storedMark
+      wordMarks = storedWordMarks
       textScale = storedScale
       underlines = drawsUnderline
       loaded = true
@@ -130,6 +137,11 @@
     }
     markStyle = picked.value
     await setMarkStyle(picked.value)
+  }
+
+  const onWordMarks = async (on: boolean) => {
+    wordMarks = on
+    await setWordMarks(on)
   }
 
   const onTextScale = async (next: string) => {
@@ -204,6 +216,17 @@
           </Choice>
         </div>
       {/if}
+      <div class="flex items-center justify-between gap-4 p-4">
+        <div class="flex flex-col gap-0.5">
+          <Label for="word-marks">Accents on the page</Label>
+          <p class="text-muted-foreground text-sm">
+            A looked-up word keeps its stress or vowel marks until the page is reloaded, like
+            <!-- The page's font draws the accent past its letter. -->
+            <span class="text-foreground font-[Arial,sans-serif]">руки́</span> for руки.
+          </p>
+        </div>
+        <Switch id="word-marks" checked={wordMarks} onCheckedChange={(on) => void onWordMarks(on)} />
+      </div>
       <ShownSwitch
         id="show-ipa"
         title="Show IPA"

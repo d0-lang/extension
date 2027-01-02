@@ -15,7 +15,7 @@ A browser extension for looking up words on any page, using dictionary servers y
 
 Hold <kbd>Alt</kbd> over a word, or right-click it and choose **Look up**. On a phone, long-press it and tap **Look up**. A popover shows the dictionary entries: meanings, part of speech, grammar labels, IPA and pronunciation. Works in Chrome and Firefox, and in Firefox for Android.
 
-DaDict has no dictionary of its own. You add servers that speak the [d0 lookup protocol](https://github.com/d0-lang/protocol) and pick which of their languages to use. Each language is answered by one server.
+DaDict has no dictionary of its own. You add servers that speak the [d0 lookup protocol](https://github.com/d0-lang/protocol) and pick which of their languages to use. When several servers have a language, the next one is asked if the one before has no entry.
 
 To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, French, Italian, Japanese, Korean, Chinese, Polish, Russian and Ukrainian, explained in English. Or [run your own](https://github.com/d0-lang/dict-server-ts#run-your-own).
 
@@ -30,6 +30,7 @@ To start, add **DaDict public**, `https://server.dadict.com`: German, Spanish, F
 - **Keyboard.** <kbd>W</kbd> / <kbd>S</kbd> scroll the popover, <kbd>A</kbd> / <kbd>D</kbd> move between the parts of a split word, like _Rettung_ and _Fonds_ in _Rettungsfonds_, <kbd>E</kbd> plays the pronunciation, <kbd>Esc</kbd> closes it.
 - **Subtitles without a mouse.** On YouTube and in the video player, <kbd>A</kbd> / <kbd>D</kbd> move between lines, <kbd>S</kbd> plays the line again and <kbd>W</kbd> picks the word being said. A gamepad works too: try yours under **Gamepad** in the settings.
 - **Grammar labels explained.** Hover or tab to a label like _pf_ to see what it stands for, when the server explains its labels.
+- **Accents on the page.** A word you look up keeps its stress or vowel marks until the page is reloaded, like _руки́_ for _руки_, when the server sends them. Turn it off under **Appearance** in the settings.
 - **Sources.** The settings credit the material a server's answers are built from, and the popover links each entry and recording to its page.
 - **Light and dark themes**, following the system or set by hand.
 - **Larger text** in the popover, up to 150%, from **Appearance** in the settings.

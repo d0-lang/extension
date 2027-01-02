@@ -183,6 +183,8 @@ export const lookupResultSchema = z.object({
   entries: z.array(lookupEntrySchema),
   // Optional in the protocol, so a malformed split must not cost the entries.
   segments: z.catch(z.optional(z.array(lookupSegmentSchema)), undefined),
+  /** The word as sent, with the marks its text leaves out, like a stress accent. Checked where it is written. */
+  marked: z.catch(z.optional(z.string()), undefined),
 })
 
 /** The protocol's caps on a label explanation. */

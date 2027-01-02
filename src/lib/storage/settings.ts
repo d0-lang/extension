@@ -56,6 +56,7 @@ const empty = {
   } as SubtitleSettings,
   theme: "system" as Theme,
   markStyle: "tint" as MarkStyle,
+  wordMarks: true,
   textScale: 1,
   padTextScale: 1.5,
 }
@@ -193,6 +194,16 @@ export const getMarkStyle = async (): Promise<MarkStyle> => {
 
 export const setMarkStyle = async (markStyle: MarkStyle): Promise<void> => {
   await browser.storage.local.set({ markStyle })
+}
+
+/** Whether a looked-up word gets its stress or vowel marks on the page, as `руки́` for `руки`. */
+export const getWordMarks = async (): Promise<boolean> => {
+  const { wordMarks } = await browser.storage.local.get("wordMarks")
+  return typeof wordMarks === "boolean" ? wordMarks : empty.wordMarks
+}
+
+export const setWordMarks = async (wordMarks: boolean): Promise<void> => {
+  await browser.storage.local.set({ wordMarks })
 }
 
 /** Until one is picked, phones start larger, as their popover looked small. */

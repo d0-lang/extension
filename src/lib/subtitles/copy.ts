@@ -5,6 +5,7 @@ import QuoteIcon from "@lucide/svelte/icons/quote"
 import { fromThrowable } from "neverthrow"
 import { mount, unmount } from "svelte"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
+import { withoutMarks } from "../page/word-marks"
 import { joinLines } from "./lines"
 import type { Overlay } from "./overlay"
 
@@ -192,10 +193,7 @@ export const addCopyMenu = (ctx: ContentScriptContext, overlay: Overlay, closeLo
       const target = event.target instanceof Element ? event.target : null
       const wordPart = target?.closest<HTMLElement>("[data-word]") ?? undefined
       // What the lookup marked, like a whole phrase, when the click is on it.
-      const word =
-        (wordPart === undefined ? undefined : overlay.markedText(wordPart)) ??
-        wordPart?.textContent ??
-        undefined
+      const word = wordPart && withoutMarks(overlay.markedText(wordPart) ?? wordPart.textContent).text
       const { cue, lang } = shown
       // The line clicked, which is the one before when it is the row above.
       const clicked =

@@ -377,3 +377,81 @@ it("releases a word to a held back server only when it is clicked, and remembers
   expect(asked.at(-1)?.hints).not.toHaveProperty("release")
   page.abort()
 })
+
+it("keeps a word's accent when another answer in its language has none, not one in another language", async () => {
+  const PLAIN = "ru_en https://plain.example"
+  const MISS = "ru_de https://miss.example"
+  const UKRAINIAN = "uk_en https://uk.example"
+  const SLOW = "ru_en https://slow.example"
+  let answerSlow = () => {}
+  const slow = new Promise<void>((resolve) => (answerSlow = resolve))
+  vi.stubGlobal("browser", {
+    storage: { local: { get: async () => ({}) }, onChanged: { addListener: () => {} } },
+    runtime: {
+      sendMessage: async ({
+        type,
+        word,
+        hints,
+      }: {
+        type: string
+        word: string
+        hints?: { pinned?: string }
+      }) => {
+        if (type !== "lookup:request") {
+          return undefined
+        }
+        const key = hints?.pinned ?? "ru_en https://marks.example"
+        if (key === SLOW) {
+          await slow
+        }
+        const [lang, server] = key.split(" ")
+        return {
+          ok: true,
+          languages: [PLAIN, MISS, UKRAINIAN, SLOW].map((route) => {
+            const [code, url] = route.split(" ")
+            return { key: route, lang: code, url, name: route, serverName: url }
+          }),
+          ...{ paused: [], tried: [key], sources: [], labels: {} },
+          ...(key === MISS
+            ? { entries: [] }
+            : { lang, server, entries: [{ lemma: word, pos: "X", senses: [{ glosses: [`from ${key}`] }] }] }),
+          ...(hints?.pinned === undefined || key === SLOW ? { marked: "руки́" } : {}),
+        }
+      },
+    },
+  })
+  let target: HTMLElement | undefined
+  vi.stubGlobal(
+    "createShadowRootUi",
+    async (_ctx: unknown, { onMount }: { onMount: (target: HTMLElement) => void }) => ({
+      mount: () => onMount((target = document.body.appendChild(document.createElement("div")))),
+      remove: () => target?.remove(),
+    }),
+  )
+  document.body.innerHTML = `<p style="font: 20px Liberation Sans, Arial, sans-serif">руки</p>`
+  const line = document.querySelector("p")!
+  const range = document.createRange()
+  range.selectNodeContents(line.firstChild!)
+  const { ctx, page } = createContext()
+  const { subtitleOptions } = createLookup(ctx, { isEnabled: () => true })
+  const anchor = { top: 0, bottom: 0, left: 0, right: 0 }
+  subtitleOptions.lookUp({ word: "руки", anchor, element: line, range }, "ru", false)
+  await vi.waitFor(() => expect(line.textContent).toBe("руки́"))
+  const pick = async (key: string, shown: string) => {
+    await vi.waitFor(() => expect(target?.querySelector(`[data-code="${key}"]`)).toBeTruthy())
+    target!.querySelector<HTMLElement>(`[data-code="${key}"]`)!.click()
+    await vi.waitFor(() => expect(target!.textContent).toContain(shown))
+  }
+  await pick(PLAIN, `from ${PLAIN}`)
+  expect(line.textContent).toBe("руки́")
+  await pick(MISS, "No Russian entry")
+  expect(line.textContent).toBe("руки́")
+  // One picked before it answers too late to count.
+  target!.querySelector<HTMLElement>(`[data-code="${SLOW}"]`)!.click()
+  await pick(UKRAINIAN, `from ${UKRAINIAN}`)
+  expect(line.textContent).toBe("руки")
+  answerSlow()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(line.textContent).toBe("руки")
+  page.abort()
+})

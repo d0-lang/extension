@@ -1,6 +1,6 @@
 /** Word lookup on a page: the popover, the session it searches with, and the subtitles that open it. */
 import { createKeeping } from "$lib/anki/keep"
-import { openReport, sendShownLookup } from "$lib/messages"
+import { openReport, sendShownLookup, type LookupReply } from "$lib/messages"
 import {
   PRIVATE_KEYS,
   getAnkiEnabled,
@@ -10,6 +10,7 @@ import {
   getShownLabels,
   getTextScale,
   getTheme,
+  getWordMarks,
 } from "$lib/storage"
 import { isDark } from "$lib/theme"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
@@ -20,9 +21,11 @@ import { MAX_WORD_CHARS, selectedText, wordAt, type AnchorRect, type WordHit } f
 import { isDarkBehind } from "./page/scheme"
 import { watchTouchSelection } from "./page/select"
 import { sentenceAround, type Sentence } from "./page/sentence"
+import { markWord } from "./page/word-marks"
 import { createPopoverHost } from "./popover/mount"
 import { createSession } from "./session"
 import type { Subtitles, SubtitlesOptions } from "./subtitles/controller"
+import { forgetMarks, keepMarks } from "./subtitles/kept-marks"
 
 /** How far `range` moves from where it is now, or `undefined` while it is not drawn. */
 const movesOf = (range: Range): (() => { x: number; y: number } | undefined) => {
@@ -50,12 +53,15 @@ export type LookupOptions = {
 export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: LookupOptions) => {
   /** Covers the word the popover is open on, when it is the one under the cursor. */
   let shownRange: Range | undefined
+  /** Counts what makes an answer on its way too old to mark the page with: a newer search, or the popover closing. */
+  let latest = 0
   let subtitles: Subtitles | undefined
   const session = createSession()
   const cuts = createCuts(ctx)
   const popover = createPopoverHost(ctx, css)
   popover.onClose(() => {
     shownRange = undefined
+    latest++
   })
 
   const open = (
@@ -71,6 +77,27 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     byPad = false,
   ) => {
     shownRange = range
+    latest++
+    // Kept from here, as it stays on the word while marks are written into the text.
+    const written = range ?? context?.wordRange
+    /** The language the word was marked in by this popover. */
+    let markedIn: string | undefined
+    /** Writes the marks of `reply` into the word. Without any, takes off those of an answer in another language. */
+    const showMarks = (reply: LookupReply) => {
+      const language = reply.ok ? reply.lang?.split("_")[0] : undefined
+      if (written === undefined || language === undefined) {
+        return
+      }
+      if (reply.ok && reply.marked !== undefined) {
+        markedIn = markWord(written, word, reply.marked) ? language : undefined
+      } else if (markedIn !== undefined && markedIn !== language) {
+        markWord(written, word, word)
+        markedIn = undefined
+      } else {
+        return
+      }
+      keepMarks(written)
+    }
     const letter = range === undefined || byPad ? 0 : cuts.pointedLetter({ word, range })
     // Measured now, as the popover opens only once the settings are read, and subtitles can move by then.
     const moved = range === undefined ? undefined : movesOf(range)
@@ -101,6 +128,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
           word === "" || word.length > MAX_WORD_CHARS
             ? undefined
             : async (language?: string, target: string = word, release: boolean = false) => {
+                const thisSearch = ++latest
                 if (language !== undefined) {
                   // One held back in a private place is picked for this word only.
                   if (!release) {
@@ -133,6 +161,9 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
                     const around = sentenceAround(own.range, own.word, known ?? session.locale())
                     void open(own.word, own.anchor, element, own.range, around, known, byPad)
                   }
+                }
+                if (target === word && (await getWordMarks()) && thisSearch === latest) {
+                  showMarks(reply)
                 }
                 return reply
               },
@@ -229,6 +260,9 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     ) {
       session.clearReplies()
       cuts.forget()
+    }
+    if ("wordMarks" in changes) {
+      forgetMarks()
     }
   })
 

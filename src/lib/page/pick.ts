@@ -1,6 +1,7 @@
 /** What the user right-clicked: read on `contextmenu`, because the page may change before the menu item is pressed. */
 import { sentenceAround, type Sentence } from "./sentence"
 import { indexIn, joinedInWord, rangeIn, runAround, textRects } from "./text"
+import { withoutMarks } from "./word-marks"
 import { tokensAt } from "$lib/tokenize"
 
 export type AnchorRect = { top: number; bottom: number; left: number; right: number }
@@ -62,7 +63,7 @@ const tokenUnderCursor = (
     .flatMap(({ start, end }) => {
       const range = rangeIn(run, start, end)
       // Not `range.toString()`, which would take in ruby readings.
-      return range === undefined ? [] : [{ word: run.text.slice(start, end), range }]
+      return range === undefined ? [] : [{ word: withoutMarks(run.text.slice(start, end)).text, range }]
     })
     .find(({ range }) => isOnRange(range, x, y))
 }
@@ -111,7 +112,7 @@ export type Selected = {
 /** What is selected on the page, if anything. */
 export const selectedText = (locale: string | undefined): Selected | undefined => {
   const selection = window.getSelection()
-  const word = selection?.toString().trim() ?? ""
+  const word = withoutMarks(selection?.toString().trim() ?? "").text
   if (selection === null || word === "" || selection.rangeCount === 0) {
     return undefined
   }

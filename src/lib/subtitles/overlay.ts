@@ -5,9 +5,11 @@ import { createRows, type Place, type Shown } from "$lib/subtitles/rows"
 import rowsCss from "$lib/subtitles/rows.css?inline"
 import type { WordHit } from "../page/pick"
 import { isFromUser } from "../page/user-input"
+import { withoutMarks } from "../page/word-marks"
 import { highlightRanges, type Paint } from "../popover/highlight"
 import { safeArea, shiftInto } from "./area"
 import { cutAtRanges } from "./cut"
+import { showKeptMarks } from "./kept-marks"
 import { dragToMove } from "./drag"
 import { joint } from "./lines"
 import type { Host } from "./host"
@@ -177,7 +179,12 @@ export const hitOn = (word: HTMLElement): WordHit | undefined => {
     return undefined
   }
   const { top, bottom, left, right } = range.getBoundingClientRect()
-  return { word: range.toString(), anchor: { top, bottom, left, right }, element: word, range }
+  return {
+    word: withoutMarks(range.toString()).text,
+    anchor: { top, bottom, left, right },
+    element: word,
+    range,
+  }
 }
 
 /**
@@ -356,7 +363,9 @@ export const createOverlay = (
     if (translation === undefined) {
       return
     }
-    translationRows(translation.cue, translation.lang, visible)
+    if (translationRows(translation.cue, translation.lang, visible)) {
+      showKeptMarks(hint)
+    }
     // The subtitles may have been dragged to the other edge while it was hidden.
     if (!visible) {
       sideTranslation()
@@ -377,8 +386,12 @@ export const createOverlay = (
       current = cue === undefined ? undefined : { cue, lang }
       creatorPlace = cue?.place
       // A cue of another size can reach out of the safe area where the last one did not.
-      if (cue !== undefined && !rows(cue, lang, visible) && !visible) {
-        place()
+      if (cue !== undefined) {
+        if (rows(cue, lang, visible)) {
+          showKeptMarks(root)
+        } else if (!visible) {
+          place()
+        }
       }
       showTranslation(cue === undefined ? undefined : translation)
     },
