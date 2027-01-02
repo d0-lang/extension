@@ -1,51 +1,32 @@
 /** The marks looked-up words got in subtitles, written again when their cue comes back, as after a rewind. */
-import { plainContent, plainData, textsIn } from "../page/marked"
-import { indexIn, rangeIn, type TextRun } from "../page/text"
-import { markWord } from "../page/word-marks"
+import { lettersOf, markWord } from "../page/word-marks"
 
-/** By cue, then by where the word starts in it. */
-const kept = new Map<string, Map<number, { word: string; marked: string }>>()
+/** Each cue looked up in, as it showed, by its text. Without marks or spaces, as its lines can be joined another way. */
+const kept = new Map<string, string>()
 
 const keyOf = (cue: HTMLElement): string =>
-  JSON.stringify([cue.closest<HTMLElement>("[lang]")?.lang, plainContent(cue)])
+  `${cue.closest<HTMLElement>("[lang]")?.lang} ${cue.textContent.normalize("NFD").replace(/[\s\p{M}]/gu, "")}`
 
-/** All the text of `cue`, also of the rows that are hidden once it is the cue before. */
-const runOf = (cue: HTMLElement): TextRun => {
-  let text = ""
-  const nodes = textsIn(cue).map((node) => {
-    const start = text.length
-    text += plainData(node)
-    return { node, start }
-  })
-  return { text, nodes }
-}
-
-/** Keeps `marked` for `word`, which `range` covers, or without it forgets what was kept. Nothing outside subtitles. */
-export const keepMarks = (range: Range, word: string, marked: string | undefined) => {
+/** Keeps the marks of the cue `range` is in. Nothing outside subtitles. */
+export const keepMarks = (range: Range) => {
   const cue = range.startContainer.parentElement?.closest<HTMLElement>("[data-cue]")
-  if (cue == null) {
-    return
+  if (cue != null) {
+    kept.set(keyOf(cue), cue.textContent.replace(/\s/gu, ""))
   }
-  const key = keyOf(cue)
-  const words = kept.get(key) ?? new Map<number, { word: string; marked: string }>()
-  const at = indexIn(runOf(cue), range.startContainer, range.startOffset)
-  if (marked === undefined) {
-    words.delete(at)
-  } else {
-    words.set(at, { word, marked })
-  }
-  kept.set(key, words)
 }
 
-/** Writes the marks kept for `cue` into it. It has to be in the page, for its font. */
-export const showKeptMarks = (cue: HTMLElement) => {
-  if (kept.size === 0) {
-    return
-  }
-  for (const [at, { word, marked }] of kept.get(keyOf(cue)) ?? []) {
-    const range = rangeIn(runOf(cue), at, at + word.length)
-    if (range !== undefined) {
-      markWord(range, word, marked)
+/** Writes the marks kept for the cues in `root`. They have to be in the page, for their font. */
+export const showKeptMarks = (root: HTMLElement) => {
+  for (const cue of kept.size === 0 ? [] : root.querySelectorAll<HTMLElement>("[data-cue]")) {
+    const marked = kept.get(keyOf(cue))
+    if (marked !== undefined) {
+      const range = document.createRange()
+      range.selectNodeContents(cue)
+      const letters = lettersOf(marked)
+      const spaced = lettersOf(cue.textContent).map((letter) =>
+        /\s/.test(letter) ? letter : (letters.shift() ?? ""),
+      )
+      markWord(range, cue.textContent, spaced.join(""))
     }
   }
 }

@@ -3,7 +3,9 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { DEFAULT_SUBTITLE_SETTINGS } from "$lib/storage"
 import type { WordHit } from "../page/pick"
 import { sentenceAround } from "../page/sentence"
+import { markWord } from "../page/word-marks"
 import type { Host } from "./host"
+import { forgetMarks, keepMarks } from "./kept-marks"
 import { createOverlay, removeLeftovers } from "./overlay"
 
 /** Whether the test's input counts as the user's. Only the browser marks events as trusted, so it is stood in for. */
@@ -81,6 +83,21 @@ describe("createOverlay", () => {
     expect(hit?.word).toContain("遠国")
     expect(hit?.word).not.toContain("おんごく")
     expect(sentenceAround(hit!.range, hit!.word, "ja")?.text).toBe("どこか遠国にでも移封となるのか。")
+  })
+
+  it("marks a looked-up word again when its line comes back, and looks it up without the mark", () => {
+    const hits: Array<WordHit> = []
+    const overlay = createOverlay(ctx(), player(), HOST, (picked) => hits.push(picked), SETTINGS)
+    overlay.show({ text: "вернулся\nбез руки" }, "ru")
+    wordSpan("руки").click()
+    markWord(hits[0]!.range, "руки", "руки́")
+    keepMarks(hits[0]!.range)
+    overlay.show({ text: "и молчал" }, "ru")
+    overlay.show({ text: "вернулся без руки" }, "ru")
+    wordSpan("руки́").click()
+    expect(hits[1]?.word).toBe("руки")
+    expect(sentenceAround(hits[1]!.range, "руки", "ru")).toMatchObject({ text: "вернулся без руки", at: 1 })
+    forgetMarks()
   })
 
   it("keeps a click on a word from the player", () => {

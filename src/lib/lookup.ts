@@ -53,35 +53,16 @@ export type LookupOptions = {
 export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: LookupOptions) => {
   /** Covers the word the popover is open on, when it is the one under the cursor. */
   let shownRange: Range | undefined
-  /** Counts the popovers opened and closed, so an answer that lands late is known as one. */
-  let opens = 0
-  /** The language each word marked on the page was marked in. */
-  const markedIn = new Map<string, string>()
+  /** Counts what makes an answer on its way too old to mark the page with: a newer search, or the popover closing. */
+  let latest = 0
   let subtitles: Subtitles | undefined
   const session = createSession()
   const cuts = createCuts(ctx)
   const popover = createPopoverHost(ctx, css)
   popover.onClose(() => {
     shownRange = undefined
-    opens++
+    latest++
   })
-
-  /**
-   * Shows `word` on the page with the marks of `reply`. Without any, those it has stay, unless the answer is from
-   * another language: a second Russian dictionary, or one without the word, says nothing about the first one's accent.
-   */
-  const showMarks = async (range: Range, word: string, reply: LookupReply & { ok: true }) => {
-    const language = reply.lang?.split("_")[0]
-    const isSilent = reply.marked === undefined && (language === undefined || language === markedIn.get(word))
-    if (isSilent || !(await getWordMarks())) {
-      return
-    }
-    const isMarked = markWord(range, word, reply.marked)
-    keepMarks(range, word, isMarked ? reply.marked : undefined)
-    if (isMarked && language !== undefined) {
-      markedIn.set(word, language)
-    }
-  }
 
   const open = (
     word: string,
@@ -96,7 +77,27 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     byPad = false,
   ) => {
     shownRange = range
-    const thisOpen = ++opens
+    latest++
+    // Kept from here, as it stays on the word while marks are written into the text.
+    const written = range ?? context?.wordRange
+    /** The language the word was marked in by this popover. */
+    let markedIn: string | undefined
+    /** Writes the marks of `reply` into the word. Without any, takes off those of an answer in another language. */
+    const showMarks = (reply: LookupReply) => {
+      const language = reply.ok ? reply.lang?.split("_")[0] : undefined
+      if (written === undefined || language === undefined) {
+        return
+      }
+      if (reply.ok && reply.marked !== undefined) {
+        markedIn = markWord(written, word, reply.marked) ? language : undefined
+      } else if (markedIn !== undefined && markedIn !== language) {
+        markWord(written, word, word)
+        markedIn = undefined
+      } else {
+        return
+      }
+      keepMarks(written)
+    }
     const letter = range === undefined || byPad ? 0 : cuts.pointedLetter({ word, range })
     // Measured now, as the popover opens only once the settings are read, and subtitles can move by then.
     const moved = range === undefined ? undefined : movesOf(range)
@@ -127,6 +128,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
           word === "" || word.length > MAX_WORD_CHARS
             ? undefined
             : async (language?: string, target: string = word, release: boolean = false) => {
+                const thisSearch = ++latest
                 if (language !== undefined) {
                   // One held back in a private place is picked for this word only.
                   if (!release) {
@@ -160,9 +162,8 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
                     void open(own.word, own.anchor, element, own.range, around, known, byPad)
                   }
                 }
-                const marking = range ?? context?.wordRange()
-                if (target === word && reply.ok && marking !== undefined && thisOpen === opens) {
-                  await showMarks(marking, word, reply)
+                if (target === word && (await getWordMarks()) && thisSearch === latest) {
+                  showMarks(reply)
                 }
                 return reply
               },

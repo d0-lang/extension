@@ -1,5 +1,4 @@
 /** Cutting a word's span where a mark starts or ends inside it. */
-import { splitMarked } from "$lib/page/marked"
 
 /** A range's start or end, as an offset into a text node. */
 type Point = { range: Range; start: boolean; text: Text; offset: number }
@@ -22,7 +21,7 @@ const cut = (text: Text, offsets: ReadonlyArray<number>): Array<{ text: Text; fr
   let span = text.parentElement!
   for (const offset of offsets) {
     const last = pieces.at(-1)!
-    const rest = splitMarked(last.text, offset - last.from)
+    const rest = last.text.splitText(offset - last.from)
     const next = span.cloneNode(false) as HTMLElement
     delete next.dataset.mark
     // The cursor stays on the first piece.

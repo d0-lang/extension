@@ -129,10 +129,7 @@ export const createCuts = (ctx: ContentScriptContext) => {
       words = wordsOf(reply.entries, reply.segments).flatMap(({ from, to, ...answer }) => {
         const own = { word: whole.slice(from, to), from: from - start, to: to - start }
         const letters = lettersFrom(range, own.from, own.to)
-        // Without `marked`, which is of the piece.
-        return letters === undefined
-          ? []
-          : [{ ...own, range: letters, reply: { ...reply, ...answer, marked: undefined } }]
+        return letters === undefined ? [] : [{ ...own, range: letters, reply: { ...reply, ...answer } }]
       })
     },
     /** `hit` as the word that holds `letter` of it, when it is the piece last learned. Else `hit` itself. */

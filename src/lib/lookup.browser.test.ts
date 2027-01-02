@@ -382,6 +382,9 @@ it("keeps a word's accent when another answer in its language has none, not one 
   const PLAIN = "ru_en https://plain.example"
   const MISS = "ru_de https://miss.example"
   const UKRAINIAN = "uk_en https://uk.example"
+  const SLOW = "ru_en https://slow.example"
+  let answerSlow = () => {}
+  const slow = new Promise<void>((resolve) => (answerSlow = resolve))
   vi.stubGlobal("browser", {
     storage: { local: { get: async () => ({}) }, onChanged: { addListener: () => {} } },
     runtime: {
@@ -398,10 +401,13 @@ it("keeps a word's accent when another answer in its language has none, not one 
           return undefined
         }
         const key = hints?.pinned ?? "ru_en https://marks.example"
+        if (key === SLOW) {
+          await slow
+        }
         const [lang, server] = key.split(" ")
         return {
           ok: true,
-          languages: [PLAIN, MISS, UKRAINIAN].map((route) => {
+          languages: [PLAIN, MISS, UKRAINIAN, SLOW].map((route) => {
             const [code, url] = route.split(" ")
             return { key: route, lang: code, url, name: route, serverName: url }
           }),
@@ -409,7 +415,7 @@ it("keeps a word's accent when another answer in its language has none, not one 
           ...(key === MISS
             ? { entries: [] }
             : { lang, server, entries: [{ lemma: word, pos: "X", senses: [{ glosses: [`from ${key}`] }] }] }),
-          ...(hints?.pinned === undefined ? { marked: "руки́" } : {}),
+          ...(hints?.pinned === undefined || key === SLOW ? { marked: "руки́" } : {}),
         }
       },
     },
@@ -440,7 +446,12 @@ it("keeps a word's accent when another answer in its language has none, not one 
   expect(line.textContent).toBe("руки́")
   await pick(MISS, "No Russian entry")
   expect(line.textContent).toBe("руки́")
+  // One picked before it answers too late to count.
+  target!.querySelector<HTMLElement>(`[data-code="${SLOW}"]`)!.click()
   await pick(UKRAINIAN, `from ${UKRAINIAN}`)
+  expect(line.textContent).toBe("руки")
+  answerSlow()
+  await new Promise((resolve) => setTimeout(resolve, 50))
   expect(line.textContent).toBe("руки")
   page.abort()
 })

@@ -3,12 +3,13 @@ import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import type { SubtitleSettings } from "$lib/storage"
 import { createRows, type Place, type Shown } from "$lib/subtitles/rows"
 import rowsCss from "$lib/subtitles/rows.css?inline"
-import { plainText, textsIn } from "../page/marked"
 import type { WordHit } from "../page/pick"
 import { isFromUser } from "../page/user-input"
+import { withoutMarks } from "../page/word-marks"
 import { highlightRanges, type Paint } from "../popover/highlight"
 import { safeArea, shiftInto } from "./area"
 import { cutAtRanges } from "./cut"
+import { showKeptMarks } from "./kept-marks"
 import { dragToMove } from "./drag"
 import { joint } from "./lines"
 import type { Host } from "./host"
@@ -101,7 +102,14 @@ const addStyle = (host: Host) => {
 }
 
 /** The text nodes of `element`, in order, without empty ones. */
-const textsOf = (element: HTMLElement): Array<Text> => textsIn(element).filter((text) => text.data !== "")
+const textsOf = (element: HTMLElement): Array<Text> => {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  const texts: Array<Text> = []
+  while (walker.nextNode()) {
+    texts.push(walker.currentNode as Text)
+  }
+  return texts.filter((text) => text.data !== "")
+}
 
 /**
  * From the start of `element`'s text to its end, inside its text nodes, as a word's own text node would give. A
@@ -171,7 +179,12 @@ export const hitOn = (word: HTMLElement): WordHit | undefined => {
     return undefined
   }
   const { top, bottom, left, right } = range.getBoundingClientRect()
-  return { word: plainText(range), anchor: { top, bottom, left, right }, element: word, range }
+  return {
+    word: withoutMarks(range.toString()).text,
+    anchor: { top, bottom, left, right },
+    element: word,
+    range,
+  }
 }
 
 /**
@@ -350,7 +363,9 @@ export const createOverlay = (
     if (translation === undefined) {
       return
     }
-    translationRows(translation.cue, translation.lang, visible)
+    if (translationRows(translation.cue, translation.lang, visible)) {
+      showKeptMarks(hint)
+    }
     // The subtitles may have been dragged to the other edge while it was hidden.
     if (!visible) {
       sideTranslation()
@@ -371,8 +386,12 @@ export const createOverlay = (
       current = cue === undefined ? undefined : { cue, lang }
       creatorPlace = cue?.place
       // A cue of another size can reach out of the safe area where the last one did not.
-      if (cue !== undefined && !rows(cue, lang, visible) && !visible) {
-        place()
+      if (cue !== undefined) {
+        if (rows(cue, lang, visible)) {
+          showKeptMarks(root)
+        } else if (!visible) {
+          place()
+        }
       }
       showTranslation(cue === undefined ? undefined : translation)
     },
@@ -407,7 +426,7 @@ export const createOverlay = (
       const ranges = marked.filter((range) => root.contains(range.commonAncestorContainer))
       return isCovered(part, ranges)
         ? ranges
-            .map((range) => plainText(range).trim())
+            .map((range) => range.toString().trim())
             .reduce((text, piece) => (text === "" ? piece : text + joint(text, piece) + piece), "")
         : undefined
     },

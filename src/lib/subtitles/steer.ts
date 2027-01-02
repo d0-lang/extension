@@ -1,7 +1,6 @@
 /** Subtitles without a pointer: a cursor on a word, jumps between lines, and the video, by keyboard or gamepad. */
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
 import { isTyping } from "../page/hold"
-import { plainContent } from "../page/marked"
 import type { WordHit } from "../page/pick"
 import { isFromUser } from "../page/user-input"
 import { openControls } from "../popover/keyboard"
@@ -73,7 +72,7 @@ const spokenWord = ({ frame, overlay }: { frame: Frame; overlay: Overlay }): HTM
     ),
   ].map((element) => ({
     element,
-    text: plainContent(element),
+    text: element.textContent,
     word: element.dataset.word !== undefined,
   }))
   const said = wordAfter(parts, lettersSaid(heard, heardMs))?.element

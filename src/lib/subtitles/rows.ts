@@ -1,7 +1,6 @@
 /** Subtitles as rows: a cue, and above it the row the cue before ended on. The YouTube overlay and the settings preview draw them alike. */
 import { segmentsOf } from "$lib/tokenize"
 import { readableColour } from "./colour"
-import { showKeptMarks } from "./kept-marks"
 
 /** How a creator styled part of a cue. */
 export type TextStyle = { color?: string; italic?: boolean; bold?: boolean }
@@ -275,7 +274,6 @@ export const createRows = (root: HTMLElement, settings: RowSettings, place: () =
         root.firstChild!.remove()
       }
       root.append("\n", element)
-      showKeptMarks(element)
       place()
       if (from !== undefined) {
         slide(from, ended.element, element)
@@ -284,16 +282,13 @@ export const createRows = (root: HTMLElement, settings: RowSettings, place: () =
     }
     if (previous === undefined) {
       root.replaceChildren(element)
-      showKeptMarks(element)
     } else {
       // Laid out alone first, as it showed before a seek, to find the row it ended on.
       const before = cueOf(previous, lang)
       root.replaceChildren(before)
-      showKeptMarks(before)
       keepLastRow(before)
       before.dataset.previous = ""
       root.append("\n", element)
-      showKeptMarks(element)
     }
     place()
     return true

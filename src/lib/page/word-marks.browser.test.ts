@@ -2,15 +2,19 @@ import geist from "@fontsource-variable/geist/files/geist-cyrillic-wght-normal.w
 import { afterEach, describe, expect, it } from "vitest"
 import { keepMarks, forgetMarks, showKeptMarks } from "../subtitles/kept-marks"
 import { cutAtRanges } from "../subtitles/cut"
-import { plainContent, plainText, withoutMarks } from "./marked"
+import { selectedText } from "./pick"
 import { sentenceAround } from "./sentence"
-import { indexIn, rangeIn, runAround } from "./text"
-import { lettersToMark, markWord } from "./word-marks"
+import { rangeIn, runAround } from "./text"
+import { markWord, markedLetters, withoutMarks } from "./word-marks"
 
 afterEach(() => {
   forgetMarks()
   document.body.replaceChildren()
 })
+
+/** What a lookup reads of `text`. */
+const plain = (text: string | Node): string =>
+  withoutMarks(typeof text === "string" ? text : text.textContent!).text
 
 /** Drawn in a font known to put the accent over its letter. */
 const render = (html: string, font = "Liberation Sans, Arial, sans-serif") => {
@@ -29,26 +33,23 @@ const over = (element: Element, word: string, copy = 1): Range => {
   return rangeIn(run, at, at + word.length)!
 }
 
-describe("lettersToMark", () => {
-  it("finds the letters that get a mark", () => {
-    expect(lettersToMark("Руки", "Руки́")).toEqual([{ at: 3, from: "и", to: "и́" }])
-    expect(lettersToMark("ЕЩЕ", "ЕЩЁ")).toEqual([{ at: 2, from: "Е", to: "Ё" }])
-    expect(lettersToMark("كتب", "كُتُب")).toEqual([
-      { at: 0, from: "ك", to: "كُ" },
-      { at: 1, from: "ت", to: "تُ" },
-    ])
-    expect(lettersToMark("мой", "мой")).toEqual([])
+describe("markedLetters", () => {
+  it("gives the word's letters with their marks", () => {
+    expect(markedLetters("Руки", "Руки́")).toEqual(["Р", "у", "к", "и́"])
+    expect(markedLetters("ЕЩЕ", "ЕЩЁ")).toEqual(["Е", "Щ", "Ё"])
+    expect(markedLetters("كتب", "كُتُب")).toEqual(["كُ", "تُ", "ب"])
+    expect(markedLetters("мой", "мой")).toEqual(["м", "о", "й"])
   })
 
   it("takes only the same word, with marks added and none taken off", () => {
-    expect(lettersToMark("руки", "рука́")).toBeUndefined()
-    expect(lettersToMark("руки", "ру́ки!")).toBeUndefined()
-    expect(lettersToMark("Руки", "руки́")).toBeUndefined()
-    expect(lettersToMark("за́мок", "замо́к")).toBeUndefined()
-    expect(lettersToMark("ещё", "еще")).toBeUndefined()
-    expect(lettersToMark("руки", `руки${"́".repeat(40)}`)).toBeUndefined()
+    expect(markedLetters("руки", "рука́")).toBeUndefined()
+    expect(markedLetters("руки", "ру́ки!")).toBeUndefined()
+    expect(markedLetters("Руки", "руки́")).toBeUndefined()
+    expect(markedLetters("за́мок", "замо́к")).toBeUndefined()
+    expect(markedLetters("ещё", "еще")).toBeUndefined()
+    expect(markedLetters("руки", `руки${"́".repeat(40)}`)).toBeUndefined()
     // A circle around the letter, which is no accent.
-    expect(lettersToMark("руки", "руки⃝")).toBeUndefined()
+    expect(markedLetters("руки", "руки⃝")).toBeUndefined()
   })
 })
 
@@ -57,7 +58,7 @@ describe("markWord", () => {
     const line = render("Руки моют руки, а не руки.")
     expect(markWord(over(line, "руки", 1), "руки", "ру́ки")).toBe(true)
     expect(line.textContent).toBe("Руки моют ру́ки, а не руки.")
-    expect(plainContent(line)).toBe("Руки моют руки, а не руки.")
+    expect(plain(line)).toBe("Руки моют руки, а не руки.")
   })
 
   it("keeps ranges on their words, also one that ends at the marked letter", () => {
@@ -67,7 +68,7 @@ describe("markWord", () => {
     const after = over(line, "но")
     markWord(range, "руки", "руки́")
     expect([before, range, after].map(String)).toEqual(["без", "руки́", "но"])
-    expect(plainText(range)).toBe("руки")
+    expect(plain(range.toString())).toBe("руки")
   })
 
   it("gives the sentence, the word and later lookups the author's text", () => {
@@ -82,9 +83,7 @@ describe("markWord", () => {
     expect(early.rangesOf(["руки", "жалел"]).map(String)).toEqual(["руки", "жалел"])
     markWord(second, "руки", "ру́ки")
     expect(line.textContent).toBe("Он вернулся без руки́, но ру́ки не жалел.")
-    expect(sentence.wordRange()?.toString()).toBe("ру́ки")
-    const text = line.firstChild as Text
-    expect(indexIn(runAround(text, 100), text, line.textContent.indexOf("но"))).toBe(22)
+    expect(sentence.wordRange?.toString()).toBe("ру́ки")
   })
 
   it("does not mark twice, and takes a mark off or moves it when another answer comes", () => {
@@ -95,7 +94,7 @@ describe("markWord", () => {
     expect(line.textContent).toBe("старый за́мок")
     markWord(range, "замок", "замо́к")
     expect(line.textContent).toBe("старый замо́к")
-    expect(markWord(range, "замок", undefined)).toBe(false)
+    markWord(range, "замок", "замок")
     expect(line.textContent).toBe("старый замок")
     expect(range.toString()).toBe("замок")
   })
@@ -108,11 +107,12 @@ describe("markWord", () => {
     expect([...line.querySelectorAll("*")]).toEqual(nodes)
   })
 
-  it("forgets its marks once the page writes the text again", () => {
+  it("still reads the word without its marks once the page edits or copies its text", () => {
     const line = render("без руки")
     markWord(over(line, "руки"), "руки", "руки́")
+    ;(line.firstChild as Text).appendData("!")
+    expect(plain(line.cloneNode(true))).toBe("без руки!")
     ;(line.firstChild as Text).data = "две руки"
-    expect(plainContent(line)).toBe("две руки")
     markWord(over(line, "руки"), "руки", "руки́")
     expect(line.textContent).toBe("две руки́")
   })
@@ -122,6 +122,11 @@ describe("markWord", () => {
     const range = over(line, "руки")
     ;(line.firstChild as Text).data = "без ноги"
     expect(markWord(range, "руки", "руки́")).toBe(false)
+    const rewritten = over(line, "ноги")
+    ;(line.firstChild as Text).data = "без ноги́"
+    expect(markWord(rewritten, "ноги", "ноги́")).toBe(false)
+    expect(line.textContent).toBe("без ноги́")
+    ;(line.firstChild as Text).data = "без ноги"
     line.contentEditable = "true"
     expect(markWord(over(line, "ноги"), "ноги", "ноги́")).toBe(false)
     expect(line.textContent).toBe("без ноги")
@@ -140,29 +145,45 @@ describe("markWord", () => {
     const line = render("قرأت ثلاثة كتب", "'Noto Sans Arabic', 'DejaVu Sans', sans-serif")
     markWord(over(line, "كتب"), "كتب", "كُتُب")
     expect(line.textContent).toBe("قرأت ثلاثة كُتُب")
-    expect(plainContent(line)).toBe("قرأت ثلاثة كتب")
+    expect(plain(line)).toBe("قرأت ثلاثة كتب")
   })
 })
 
-it("takes the marks out of a selection's text, and only its own", () => {
-  const line = render("ру́ки и руки, ноги и руки")
-  markWord(over(line, "руки", 1), "руки", "руки́")
-  const range = document.createRange()
-  range.selectNodeContents(line)
-  expect(withoutMarks(range.toString(), range)).toBe("ру́ки и руки, ноги и руки")
-  const text = line.firstChild as Text
-  range.setStart(text, line.textContent.indexOf("ки́"))
-  expect(withoutMarks(range.toString(), range)).toBe("ки, ноги и руки")
-})
+describe("a selection", () => {
+  const select = (line: Element) => {
+    getSelection()!.selectAllChildren(line)
+    return selectedText("ru")!
+  }
 
-it("tells its mark in a selection from the author's, also in text shown in capitals", () => {
-  const line = render("руки́ и руки")
-  markWord(over(line, "руки", 2), "руки", "руки́")
-  const range = document.createRange()
-  range.selectNodeContents(line)
-  expect(withoutMarks(range.toString(), range)).toBe("руки́ и руки")
-  line.style.textTransform = "uppercase"
-  expect(withoutMarks("РУКИ́ И РУКИ́", range)).toBe("РУКИ́ И РУКИ")
+  it("is read without the marks written, and with the author's", () => {
+    const line = render("до́ма и слова <span hidden>слова́</span>")
+    markWord(over(line, "слова"), "слова", "слова́")
+    expect(select(line).word).toBe("до́ма и слова")
+  })
+
+  it("is read without them in text shown in capitals", () => {
+    const line = render("без руки")
+    line.style.textTransform = "uppercase"
+    markWord(over(line, "руки"), "руки", "руки́")
+    expect(select(line).word).toBe("БЕЗ РУКИ")
+  })
+
+  it("keeps ё, which is spelling", () => {
+    const line = render("все")
+    markWord(over(line, "все"), "все", "всё")
+    expect(select(line).word).toBe("всё")
+  })
+
+  it("is marked without the spaces it took in", () => {
+    const line = render("Он  руки.")
+    const range = document.createRange()
+    range.setStart(line.firstChild!, 2)
+    range.setEnd(line.firstChild!, 8)
+    const sentence = sentenceAround(range, "руки", "ru")!
+    expect(sentence).toMatchObject({ text: "Он руки.", at: 1 })
+    markWord(sentence.wordRange!, "руки", "руки́")
+    expect(line.textContent).toBe("Он  руки́.")
+  })
 })
 
 describe("subtitles", () => {
@@ -176,20 +197,44 @@ describe("subtitles", () => {
     const first = cue(LINE)
     const range = over(first, "руки")
     markWord(range, "руки", "руки́")
-    keepMarks(range, "руки", "руки́")
+    keepMarks(range)
     const again = cue(LINE)
-    showKeptMarks(again)
+    showKeptMarks(document.body)
     expect(again.textContent).toBe("без руки́")
     const other = cue(LINE.replace("без", "две"))
-    showKeptMarks(other)
+    showKeptMarks(document.body)
     expect(other.textContent).toBe("две руки")
+  })
+
+  it("marks it again once the cue's lines are joined", () => {
+    const first = cue(LINE.replace("</span> <span", "</span>\n<span"))
+    markWord(over(first, "руки"), "руки", "руки́")
+    keepMarks(over(first, "руки"))
+    const joined = cue(LINE)
+    showKeptMarks(document.body)
+    expect(joined.textContent).toBe("без руки́")
+  })
+
+  it("does not bring back a mark that a lookup of more words took off", () => {
+    const html = "<span data-word>старый</span> <span data-word>замок</span>"
+    const first = cue(html)
+    const word = over(first, "замок")
+    markWord(word, "замок", "за́мок")
+    keepMarks(word)
+    const phrase = document.createRange()
+    phrase.setStart(first.querySelector("span")!.firstChild!, 0)
+    phrase.setEnd(word.endContainer, word.endOffset)
+    markWord(phrase, "старый замок", "старый замок")
+    keepMarks(phrase)
+    const again = cue(html)
+    showKeptMarks(document.body)
+    expect(again.textContent).toBe("старый замок")
   })
 
   it("keeps the marks of both halves of a word cut in two", () => {
     const line = cue(`<span data-word>выруки</span>`)
     markWord(over(line, "выруки"), "выруки", "вы́руки́")
-    cutAtRanges([over(line, "руки")])
+    cutAtRanges([over(line, "руки́")])
     expect([...line.children].map((word) => word.textContent)).toEqual(["вы́", "руки́"])
-    expect([...line.children].map(plainContent)).toEqual(["вы", "руки"])
   })
 })
