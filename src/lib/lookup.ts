@@ -1,6 +1,6 @@
 /** Word lookup on a page: the popover, the session it searches with, and the subtitles that open it. */
 import { createKeeping } from "$lib/anki/keep"
-import { openReport, sendShownLookup } from "$lib/messages"
+import { openReport, sendShownLookup, type LookupReply } from "$lib/messages"
 import {
   PRIVATE_KEYS,
   getAnkiEnabled,
@@ -55,6 +55,8 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
   let shownRange: Range | undefined
   /** Counts the popovers opened and closed, so an answer that lands late is known as one. */
   let opens = 0
+  /** The language each word marked on the page was marked in. */
+  const markedIn = new Map<string, string>()
   let subtitles: Subtitles | undefined
   const session = createSession()
   const cuts = createCuts(ctx)
@@ -64,10 +66,20 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
     opens++
   })
 
-  /** Shows `word` on the page with its marks, or without those of an answer from another language. */
-  const showMarks = async (range: Range, word: string, marked: string | undefined) => {
-    if (await getWordMarks()) {
-      keepMarks(range, word, markWord(range, word, marked) ? marked : undefined)
+  /**
+   * Shows `word` on the page with the marks of `reply`. Without any, those it has stay, unless the answer is from
+   * another language: a second Russian dictionary, or one without the word, says nothing about the first one's accent.
+   */
+  const showMarks = async (range: Range, word: string, reply: LookupReply & { ok: true }) => {
+    const language = reply.lang?.split("_")[0]
+    const isSilent = reply.marked === undefined && (language === undefined || language === markedIn.get(word))
+    if (isSilent || !(await getWordMarks())) {
+      return
+    }
+    const isMarked = markWord(range, word, reply.marked)
+    keepMarks(range, word, isMarked ? reply.marked : undefined)
+    if (isMarked && language !== undefined) {
+      markedIn.set(word, language)
     }
   }
 
@@ -150,7 +162,7 @@ export const createLookup = (ctx: ContentScriptContext, { isEnabled, css }: Look
                 }
                 const marking = range ?? context?.wordRange()
                 if (target === word && reply.ok && marking !== undefined && thisOpen === opens) {
-                  await showMarks(marking, word, reply.marked)
+                  await showMarks(marking, word, reply)
                 }
                 return reply
               },

@@ -3,6 +3,9 @@
  * reads it as its author wrote it, so a mark never reaches a server, and offsets stay right once one is added.
  */
 
+/** A letter with the marks that follow it. */
+export const LETTER = /\P{M}\p{M}*|\p{M}+/gu
+
 /** A letter written another way: `from` is at `at` of the author's text, and the page has `to` in its place. */
 export type MarkedLetter = { at: number; from: string; to: string }
 
@@ -146,25 +149,54 @@ export const plainText = (range: Range): string =>
     )
     .join("")
 
-/** `selected`, the text the browser gives for a selection over `range`, without the marks written into it. */
+/** The author's letter, in the case the page's styles show `shown` in, like all capitals. */
+const inCaseOf = (shown: string, { from, to }: MarkedLetter): string =>
+  shown === to ? from : shown === shown.toUpperCase() ? from.toUpperCase() : from.toLowerCase()
+
+/**
+ * `selected`, the text the browser gives for a selection over `range`, without the marks written into it. It can differ
+ * from the page's text in spaces and capitals, so a letter is found by which copy of it is marked. The others are the
+ * author's.
+ */
 export const withoutMarks = (selected: string, range: Range): string => {
-  let read = 0
-  let plain = ""
-  const letters = textsIn(range.commonAncestorContainer)
-    .filter((text) => range.intersectsNode(text))
-    .flatMap((text) =>
-      markedLetters(text).filter(
-        ({ at }) =>
-          (text !== range.startContainer || at >= toPlain(text, range.startOffset)) &&
-          (text !== range.endContainer || at < toPlain(text, range.endOffset)),
-      ),
-    )
-  for (const { from, to } of letters) {
-    const at = selected.indexOf(to, read)
-    if (at >= 0) {
-      plain += selected.slice(read, at) + from
-      read = at + to.length
+  let page = ""
+  const marked = new Map<number, MarkedLetter>()
+  for (const text of textsIn(range.commonAncestorContainer).filter((part) => range.intersectsNode(part))) {
+    const start = text === range.startContainer ? range.startOffset : 0
+    const end = text === range.endContainer ? range.endOffset : text.data.length
+    for (const letter of markedLetters(text)) {
+      const at = toPage(text, letter.at)
+      if (at >= start && at < end) {
+        marked.set(page.length + at - start, letter)
+      }
+    }
+    page += text.data.slice(start, end)
+  }
+  if (marked.size === 0) {
+    return selected
+  }
+  /** Says which copy each letter is, when called on them in order. */
+  const counter = () => {
+    const seen = new Map<string, number>()
+    return (letter: string): string => {
+      const shape = letter.toLowerCase()
+      const copy = (seen.get(shape) ?? 0) + 1
+      seen.set(shape, copy)
+      return `${shape}${copy}`
     }
   }
-  return plain + selected.slice(read)
+  const copyInPage = counter()
+  const copies = new Map<string, MarkedLetter>()
+  for (const { 0: letter, index } of page.matchAll(LETTER)) {
+    const copy = copyInPage(letter)
+    const own = marked.get(index)
+    if (own !== undefined) {
+      copies.set(copy, own)
+    }
+  }
+  const copyInSelected = counter()
+  return selected.replace(LETTER, (shown) => {
+    const own = copies.get(copyInSelected(shown))
+    return own === undefined ? shown : inCaseOf(shown, own)
+  })
 }

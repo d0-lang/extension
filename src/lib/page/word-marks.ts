@@ -1,9 +1,6 @@
 /** Shows a looked-up word on the page with the marks texts leave out: `руки` as `руки́`, `كتب` as `كُتُب`. */
-import { plainData, writeMarks, type MarkedLetter } from "./marked"
+import { LETTER, plainData, writeMarks, type MarkedLetter } from "./marked"
 import { firstText, indexIn, runAround } from "./text"
-
-/** A letter with the marks that follow it. */
-const LETTER = /\P{M}\p{M}*|\p{M}+/gu
 
 /** As many as a letter ever has: an Arabic one with a hamza, a doubling and a vowel. */
 const MAX_MARKS = 3

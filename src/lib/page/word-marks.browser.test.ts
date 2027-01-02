@@ -155,6 +155,16 @@ it("takes the marks out of a selection's text, and only its own", () => {
   expect(withoutMarks(range.toString(), range)).toBe("ки, ноги и руки")
 })
 
+it("tells its mark in a selection from the author's, also in text shown in capitals", () => {
+  const line = render("руки́ и руки")
+  markWord(over(line, "руки", 2), "руки", "руки́")
+  const range = document.createRange()
+  range.selectNodeContents(line)
+  expect(withoutMarks(range.toString(), range)).toBe("руки́ и руки")
+  line.style.textTransform = "uppercase"
+  expect(withoutMarks("РУКИ́ И РУКИ́", range)).toBe("РУКИ́ И РУКИ")
+})
+
 describe("subtitles", () => {
   const cue = (html: string) => {
     render(`<span data-cue>${html}</span>`)
