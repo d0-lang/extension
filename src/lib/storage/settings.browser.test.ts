@@ -15,8 +15,8 @@ it.each([
 
 it.each([
   ["the usual until one is picked", {}, 1],
-  ["the picked one", { subtitleScale: 0.75 }, 0.75],
-  ["the usual when the stored one is not on offer", { subtitleScale: 40 }, 1],
+  ["the picked one", { subtitleScale: 1.5 }, 1.5],
+  ["the usual when the stored one is no longer on offer", { subtitleScale: 0.75 }, 1],
 ])("the subtitle size is %s", async (_, stored, scale) => {
   vi.stubGlobal("browser", { storage: { local: { get: async () => stored } } })
   expect((await getSubtitleSettings()).scale).toBe(scale)
