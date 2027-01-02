@@ -7,6 +7,9 @@
 @import "../lib/popover/entries.css";
 @import "../lib/components/deck.css";
 
+/* Left out of the sources zip, so a class named only in a test would make a rebuild from it differ. */
+@source not "../**/*.test.ts";
+
 @custom-variant dark (&:is(.dark *));
 @plugin '@tailwindcss/typography';
 
