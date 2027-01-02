@@ -1,11 +1,17 @@
 /** The marks looked-up words got in subtitles, written again when their cue comes back, as after a rewind. */
 import { lettersOf, markWord } from "../page/word-marks"
 
-/** Each cue looked up in, as it showed, by its text. Without marks or spaces, as its lines can be joined another way. */
+/** Each cue looked up in, as it showed, by its text. */
 const kept = new Map<string, string>()
 
-const keyOf = (cue: HTMLElement): string =>
-  `${cue.closest<HTMLElement>("[lang]")?.lang} ${cue.textContent.normalize("NFD").replace(/[\s\p{M}]/gu, "")}`
+/**
+ * The same for a cue with and without marks, and however its lines are joined. Only marks apart from their letter
+ * count as marks, so `мой` and `мои` stay two cues, and `ё`, which can be written for `е`.
+ */
+const keyOf = (cue: HTMLElement): string => {
+  const text = cue.textContent.normalize("NFC").replace(/[\s\p{M}]/gu, "")
+  return `${cue.closest<HTMLElement>("[lang]")?.lang} ${text.replaceAll("ё", "е").replaceAll("Ё", "Е")}`
+}
 
 /** Keeps the marks of the cue `range` is in. Nothing outside subtitles. */
 export const keepMarks = (range: Range) => {

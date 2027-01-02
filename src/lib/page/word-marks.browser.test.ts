@@ -206,6 +206,25 @@ describe("subtitles", () => {
     expect(other.textContent).toBe("две руки")
   })
 
+  it("keeps a cue apart from one that differs by й alone", () => {
+    const first = cue("<span data-word>это</span> <span data-word>мой</span>")
+    markWord(over(first, "это"), "это", "э́то")
+    keepMarks(over(first, "мой"))
+    const other = cue("<span data-word>это</span> <span data-word>мои</span>")
+    showKeptMarks(document.body)
+    expect(other.textContent).toBe("это мои")
+  })
+
+  it("brings back ё", () => {
+    const html = "<span data-word>еще</span> <span data-word>раз</span>"
+    const word = over(cue(html), "еще")
+    markWord(word, "еще", "ещё")
+    keepMarks(word)
+    const again = cue(html)
+    showKeptMarks(document.body)
+    expect(again.textContent).toBe("ещё раз")
+  })
+
   it("marks it again once the cue's lines are joined", () => {
     const first = cue(LINE.replace("</span> <span", "</span>\n<span"))
     markWord(over(first, "руки"), "руки", "руки́")
