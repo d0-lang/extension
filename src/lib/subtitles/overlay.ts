@@ -18,14 +18,13 @@ import css from "./overlay.css?inline"
 const STYLE_ID = "dadict-captions-style"
 
 /**
- * Of the player's width, 4.5% of the height of a 16:9 one. By height, YouTube's theater mode, as wide as fullscreen but
- * shorter, would show smaller subtitles than fullscreen, with more words in a row.
+ * Of the player's width, so a row holds as many words in YouTube's theater mode as in fullscreen, which is as wide but
+ * taller. Small enough that most subtitles fit on one row with long lines.
  */
-const SIZE_RATIO = (0.045 * 9) / 16
+const SIZE_RATIO = 0.019
+/** Reached in a phone's upright player. */
 const MIN_SIZE_PX = 14
-const MAX_SIZE_PX = 44
-/** However small the viewer picks, as in a phone's upright player. */
-const MIN_SCALED_PX = 12
+const MAX_SIZE_PX = 33
 
 /** Kept from the player, which would take them as play, pause, fullscreen or a drag. */
 const SWALLOWED = [
@@ -334,7 +333,7 @@ export const createOverlay = (
 
   const resize = new ResizeObserver(() => {
     const size = Math.min(MAX_SIZE_PX, Math.max(MIN_SIZE_PX, player.clientWidth * SIZE_RATIO))
-    setProperty("--dadict-caption-size", `${Math.max(MIN_SCALED_PX, size * settings.scale)}px`)
+    setProperty("--dadict-caption-size", `${size * settings.scale}px`)
     clearBars(true)
     place()
   })
