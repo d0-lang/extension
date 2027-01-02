@@ -3,7 +3,6 @@
   import { Checkbox } from "$lib/components/ui/checkbox"
   import type { LookupEntry } from "$lib/dict/types"
   import { posName } from "$lib/popover/labels"
-  import Stressed from "$lib/popover/Stressed.svelte"
   import type { CardDraft, CardSeed } from "$lib/storage"
   import EditField from "./EditField.svelte"
   import { senseText } from "./fields"
@@ -114,7 +113,7 @@
     {#each also as other (other.index)}
       <div class="flex items-start gap-3 px-2 py-1 text-sm">
         <span class="flex-1 leading-snug" dir="auto">
-          <span class="font-medium"><Stressed text={other.entry.lemma} /></span>
+          <span class="font-medium">{other.entry.lemma}</span>
           <span class="text-muted-foreground text-xs">{posName(other.entry.pos)}</span>
           {other.senses.map((sense) => other.entry.senses[sense]?.glosses.join("; ")).join(" · ")}
         </span>

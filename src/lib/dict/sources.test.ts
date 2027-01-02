@@ -127,6 +127,38 @@ describe("sourceLinks", () => {
     ])
   })
 
+  it("credits the recording of a form too", () => {
+    const source = "https://commons.wikimedia.org/wiki/File:De-M%C3%BCtter.ogg"
+    const entry: LookupEntry = {
+      ...mutter,
+      forms: [
+        { text: "Mütter", pron: { audio: [{ url: "https://upload.wikimedia.org/De-Mütter.ogg", source }] } },
+      ],
+    }
+    expect(sourceLinks([entry], sources, "de_en")).toContainEqual(
+      expect.objectContaining({ href: source, lemma: "Mütter", recording: undefined }),
+    )
+  })
+
+  it("numbers the recordings of a word, whichever form has them", () => {
+    const form = (text: string, ...files: Array<string>) => ({
+      text,
+      pron: {
+        audio: files.map((file) => ({
+          url: `https://upload.wikimedia.org/${file}`,
+          source: `https://commons.wikimedia.org/wiki/File:${file}`,
+        })),
+      },
+    })
+    const read = { ...mutter, sources: [], lemma: "read", pron: form("", "a.ogg").pron }
+    const named = (forms: LookupEntry["forms"]) =>
+      sourceLinks([{ ...read, forms }], sources, "de_en").map((link) =>
+        link.kind === "recording" ? `${link.lemma} ${link.recording}` : link.lemma,
+      )
+    expect(named([form("red", "b.ogg"), form("red", "c.ogg")])).toEqual(["read undefined", "red 1", "red 2"])
+    expect(named([form("red", "a.ogg", "b.ogg")])).toEqual(["read undefined", "red undefined"])
+  })
+
   it("removes a page or recording two entries share", () => {
     const other = { ...mutter, lemma: "Mutter", pos: "PROPN" }
     expect(

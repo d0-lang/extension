@@ -135,7 +135,7 @@ export const lookup = (
   word: string,
   lang: string,
   context: LookupContext | undefined,
-  legal: string | undefined,
+  legal: string,
   timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): ResultAsync<LookupResult, DictError> =>
   safeTry(async function* () {
@@ -144,7 +144,7 @@ export const lookup = (
       `${baseUrl}/v1/lookup`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(legal === undefined ? {} : { "X-Legal": legal }) },
+        headers: { "Content-Type": "application/json", "X-Legal": legal },
         body: JSON.stringify({
           word,
           lang,

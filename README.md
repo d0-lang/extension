@@ -137,6 +137,8 @@ The add-on is in `.output/firefox-mv2`. Its files match the submitted zip. `bun 
 
 The popover preview in Settings plays two recordings from Wikimedia Commons, both by Dvortygirl under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/): [En-us-mother.ogg](https://commons.wikimedia.org/wiki/File:En-us-mother.ogg) and [En-us-mom.ogg](https://commons.wikimedia.org/wiki/File:En-us-mom.ogg). They stream from Commons when you press play, and the preview's Sources view links them.
 
+Russian, Ukrainian and other Cyrillic text is set in [Roboto](https://github.com/googlefonts/roboto-classic), under the [SIL Open Font License](public/roboto-LICENSE.txt).
+
 ## Contributing and licence
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says what helps and how to send a change. The code is under the [MIT licence](LICENSE).

@@ -1,5 +1,7 @@
 import { fromThrowable } from "neverthrow"
 import { collapseWhitespace, copyNumber, excerptAround, placeMatch } from "$lib/dict/match"
+import { isAbbreviation } from "./abbreviation"
+import { isOrdinal } from "./ordinal"
 import { firstText, indexIn, rangeIn, runAround } from "./text"
 
 /** The protocol's limit on `context`: of a longer sentence, the part around the word is sent. */
@@ -11,6 +13,39 @@ const createSegmenter = (locale: string | undefined): Intl.Segmenter =>
 // The locale comes from a server's language code, which may not be one `Intl` knows.
 const segmenterFor = (locale: string | undefined): Intl.Segmenter =>
   fromThrowable(() => createSegmenter(locale))().unwrapOr(createSegmenter(undefined))
+
+/** Where the sentence or sentences over `[start, end)` of `text` start and end. Unset outside it. */
+const boundsOf = (
+  text: string,
+  start: number,
+  end: number,
+  locale: string | undefined,
+): [number, number] | undefined => {
+  const segments = segmenterFor(locale).segment(text)
+  const first = segments.containing(start)
+  const last = segments.containing(Math.max(start, end - 1))
+  if (first === undefined || last === undefined) {
+    return undefined
+  }
+  const isCut = (at: number) => {
+    const before = text.slice(0, at)
+    const after = text.slice(at)
+    return (
+      before !== "" &&
+      after !== "" &&
+      (isOrdinal(before, after, locale) || isAbbreviation(before, after, locale))
+    )
+  }
+  let from = first.index
+  while (isCut(from)) {
+    from = segments.containing(from - 1)!.index
+  }
+  let to = last.index + last.segment.length
+  while (isCut(to)) {
+    to += segments.containing(to)!.segment.length
+  }
+  return [from, to]
+}
 
 /** The sentence sent as `context` (or the part of it around the word), and where the looked-up word is in it. */
 export type Sentence = {
@@ -45,17 +80,14 @@ export const sentenceAround = (
   const end = indexIn(run, range.endContainer, range.endOffset)
   // The segmenter ends a sentence at every line break, which in markup is mostly just a space.
   // Each space becomes one plain space, so every index still points into `text`.
-  const segments = segmenterFor(locale).segment(text.replace(/\s/gu, " "))
-  const first = segments.containing(start)
-  const last = segments.containing(Math.max(start, end - 1))
-  if (first === undefined || last === undefined) {
+  const bounds = boundsOf(text.replace(/\s/gu, " "), start, end, locale)
+  if (bounds === undefined) {
     return undefined
   }
-  const { text: whole, rawIndex } = collapseWhitespace(
-    text.slice(first.index, last.index + last.segment.length),
-  )
+  const [sentenceStart, sentenceEnd] = bounds
+  const { text: whole, rawIndex } = collapseWhitespace(text.slice(sentenceStart, sentenceEnd))
   const spaced = word.replace(/\s+/g, " ")
-  const clickedInWhole = rawIndex.findIndex((index) => first.index + index >= start)
+  const clickedInWhole = rawIndex.findIndex((index) => sentenceStart + index >= start)
   const span =
     whole.length <= MAX_SENTENCE_CHARS
       ? ([0, whole.length] as [number, number])
@@ -71,7 +103,7 @@ export const sentenceAround = (
     return undefined
   }
   const clicked = clickedInWhole < 0 ? -1 : clickedInWhole - cut
-  const toRaw = (index: number) => first.index + rawIndex[cut + index]!
+  const toRaw = (index: number) => sentenceStart + rawIndex[cut + index]!
   return {
     text: sentence,
     at: clicked < 0 ? undefined : copyNumber(sentence, spaced, clicked),

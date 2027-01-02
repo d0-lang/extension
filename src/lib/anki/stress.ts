@@ -5,7 +5,7 @@ const CLUSTER = /\P{M}\p{M}*|\p{M}+/gu
 
 /**
  * Splits `text` at its stress marks (U+0301), with each mark removed and its letter set apart.
- * Many fonts place that mark after the letter instead of over it, so the popover draws it instead.
+ * Many fonts place that mark after the letter instead of over it, so a card draws it instead, as Anki has no font of ours.
  */
 export const splitStress = (text: string): Array<{ text: string; stressed: boolean }> => {
   const parts: Array<{ text: string; stressed: boolean }> = []

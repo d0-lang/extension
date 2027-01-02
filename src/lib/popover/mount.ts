@@ -1,6 +1,7 @@
 /** The popover's shadow-root UI on the page. Only one is open at a time. */
 import { mount, unmount, type ComponentProps } from "svelte"
 import type { ContentScriptContext } from "wxt/utils/content-script-context"
+import { registerCyrillicFont } from "./cyrillic-font"
 import Popover from "./Popover.svelte"
 
 export type PopoverProps = ComponentProps<typeof Popover>
@@ -61,6 +62,7 @@ export const createPopoverHost = (ctx: ContentScriptContext, css?: string) => {
 
   /** Replace the open popover with a new one. A later `show` or `close` cancels it while `props` is pending. */
   const show = async (props: () => Promise<PopoverProps>) => {
+    registerCyrillicFont()
     remove()
     const thisOpen = latestOpen
     opening = true

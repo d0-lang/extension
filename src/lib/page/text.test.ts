@@ -132,6 +132,88 @@ describe("sentenceAround", () => {
     expect(sentenceAround(word, "Weltschmerz", "de")?.text).toBe("Ich habe Weltschmerz heute.")
   })
 
+  /** The sentence around `word`, in a paragraph of `text`. */
+  const sentenceIn = (text: string, word: string, locale: string | undefined) => {
+    render(`<p>${text}</p>`)
+    const run = runAround(textNode(text), 200)
+    const at = text.indexOf(word)
+    return sentenceAround(rangeIn(run, at, at + word.length)!, word, locale)?.text
+  }
+
+  it("does not end a German sentence at an ordinal", () => {
+    for (const sentence of [
+      "Die Burg wurde im 17. Jahrhundert zerstört.",
+      "Die Stadt geriet im 14. und 15. Jahrhundert in Streit.",
+      "Sie galt vom 15. August bis 30. September.",
+      "Er traf in der 75. Minute für den 1. FC Köln.",
+      "Köln, 5. September 1977.",
+      "Er kam nach diesem 3. Versuch mit einem 2. Preis heim.",
+      "Jeder 3. Deutsche kam an seinem 50. Geburtstag.",
+    ]) {
+      const first = sentence.split(/[ ,]/u)[0]!
+      for (const word of [first, sentence.split(" ").at(-1)!.slice(0, -1)]) {
+        expect(sentenceIn(`Davor. ${sentence} Danach.`, word, "de")).toBe(sentence)
+      }
+      expect(sentenceIn(`Davor. ${sentence} Danach.`, first, undefined)).toBe(sentence)
+    }
+  })
+
+  it("ends a sentence at a number that is not one", () => {
+    expect(sentenceIn("Ich habe ein Fold 8. Die Kamera ist gut.", "habe", "de")).toBe("Ich habe ein Fold 8.")
+    expect(sentenceIn("Sie lebte bis 1866. Dann kam der Krieg.", "lebte", "de")).toBe("Sie lebte bis 1866.")
+    expect(sentenceIn("I am 30. Then I left.", "left", "en")).toBe("Then I left.")
+  })
+
+  it("does not end a sentence at an abbreviation", () => {
+    for (const [locale, sentence] of [
+      ["de", "Viele Kräuter, z. B. Minze, wachsen hier."],
+      ["de", "Viele Kräuter, z.B. Minze, wachsen hier."],
+      ["de", "Das wird nach Art. 5 Abs. 2 verboten."],
+      ["de", "Gestern rief Dr. Müller an."],
+      ["en", "Then Mr. Brown met John F. Smith outside."],
+      ["es", "Nació en el s. XV o antes."],
+      ["fr", "Hier, M. Dupont est parti."],
+      ["en", "'Mr. Brown is here,' she said."],
+      ["fr", "En 52 av. J.-C. il gagna."],
+      ["it", "Ieri il prof. Rossi è partito."],
+      ["it", "Ieri l'avv. Rossi citava l'art. 5 Cost. in aula."],
+      ["lv", "Vakar K. Bērziņš runāja."],
+      ["pl", "Mieszkam przy ul. Długiej od dawna."],
+      ["pl", "W 1920 r. Kraków był mniejszy."],
+      ["pl", "O godz. 17 Jan wychodzi."],
+      ["ru", "Письмо пришло в г. Томск вчера."],
+      ["ru", "Это запрещает ст. 5 УК."],
+      ["uk", "Це написав Т. Г. Шевченко давно."],
+    ] as const) {
+      const first = sentence.split(/[ ,]/u)[0]!
+      for (const word of [first, sentence.split(" ").at(-1)!.slice(0, -1)]) {
+        expect(sentenceIn(`0 1! ${sentence} 2 3.`, word, locale)).toBe(sentence)
+      }
+    }
+    expect(sentenceIn("It is in No. 5 There.", "There", undefined)).toBe("It is in No. 5 There.")
+  })
+
+  it("ends a sentence at a word or a unit that looks like one", () => {
+    for (const [locale, sentence] of [
+      ["de", "Wir kaufen Obst, Brot usw."],
+      ["de", "Hier fehlt Vitamin C."],
+      ["en", "We read about Charles I."],
+      ["es", "No sé cómo es."],
+      ["fr", "On parle de l'art."],
+      ["pl", "Mam dwadzieścia lat."],
+      ["it", "La squadra gioca in Serie A."],
+      ["ru", "Добавьте сахар, 500 г."],
+      ["ru", "Машина весит 5 т."],
+      ["ru", "Я часто думаю о нем."],
+      ["ru", "Здесь есть витамин С."],
+      [undefined, "Ich weiß, wie es."],
+    ] as const) {
+      const first = sentence.split(/[ ,]/u)[0]!
+      expect(sentenceIn(`${sentence} Danach Neues.`, first, locale)).toBe(sentence)
+    }
+    expect(sentenceIn("No. I think not.", "think", "en")).toBe("I think not.")
+  })
+
   it("reads a sentence with ruby, without the readings", () => {
     render(`<p>私は<ruby>勉<rt>べん</rt>強<rt>きょう</rt></ruby>しています。</p>`)
     const run = runAround(textNode("勉"), 64)

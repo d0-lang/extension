@@ -107,20 +107,55 @@ const examplesSchema = z.optional(
   ),
 )
 
+const audioSchema = z.catch(
+  z.optional(z.array(z.object({ url: z.string(), source: z.catch(z.optional(z.string()), undefined) }))),
+  undefined,
+)
+
+const MAX_FORM_GLOSS = 60
+
+const entryFormSchema = z.object({
+  text: z.string().check(z.minLength(1)),
+  /** Those of the entry's `labels` that are about this form. */
+  labels: z.catch(z.optional(z.array(z.string())), undefined),
+  pron: z.catch(
+    z.optional(
+      z.object({
+        ipa: z.catch(z.optional(z.array(z.string())), undefined),
+        audio: audioSchema,
+        reading: z.catch(z.optional(z.string()), undefined),
+      }),
+    ),
+    undefined,
+  ),
+  gloss: z.catch(z.optional(z.string().check(z.maxLength(MAX_FORM_GLOSS))), undefined),
+})
+
+// A malformed form is dropped on its own, and anything but a list, or none left, is unset.
+const entryFormsSchema = z.optional(
+  z.pipe(
+    z.unknown(),
+    z.transform((value) => {
+      const forms = (Array.isArray(value) ? value : []).flatMap((item: unknown) => {
+        const form = entryFormSchema.safeParse(item)
+        return form.success ? [form.data] : []
+      })
+      return forms.length === 0 ? undefined : forms
+    }),
+  ),
+)
+
 const lookupEntrySchema = z.object({
   lemma: z.string(),
   pos: z.string(),
   // Display extras: a malformed one must not cost the entry.
   labels: z.catch(z.optional(z.array(z.string())), undefined),
+  /** The form of the headword that was looked up, one for each way of saying it. */
+  forms: entryFormsSchema,
   pron: z.optional(
     z.object({
       ipa: z.optional(z.array(z.string())),
-      audio: z.catch(
-        z.optional(
-          z.array(z.object({ url: z.string(), source: z.catch(z.optional(z.string()), undefined) })),
-        ),
-        undefined,
-      ),
+      audio: audioSchema,
       reading: z.optional(z.string()),
     }),
   ),
@@ -214,6 +249,7 @@ export type ServerLegal = z.infer<typeof legalSchema>
 export type ServerSource = z.infer<typeof sourceSchema>
 export type LookupResult = z.infer<typeof lookupResultSchema>
 export type LookupEntry = z.infer<typeof lookupEntrySchema>
+export type EntryForm = z.infer<typeof entryFormSchema>
 export type LookupSegment = z.infer<typeof lookupSegmentSchema>
 export type SenseExample = z.infer<typeof exampleSchema>
 export type LabelsResult = z.infer<typeof labelsResultSchema>
