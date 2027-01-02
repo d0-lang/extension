@@ -465,14 +465,16 @@ describe("dragging", () => {
   })
 
   it.each([
-    ["the usual size", 540, 1, 24.3],
-    ["smaller", 540, 0.75, 18.225],
-    ["larger", 540, 1.25, 30.375],
-    ["larger than usual in a tall player", 1440, 1.25, 55],
-    ["larger in a phone's upright player", 219, 1.25, 17.5],
-    ["still readable when smaller there", 219, 0.75, 12],
-  ])("draws the subtitles and the translation %s", async (_, height, scale, size) => {
+    ["the usual size", 960, 540, 1, 24.3],
+    ["smaller", 960, 540, 0.75, 18.225],
+    ["larger", 960, 540, 1.25, 30.375],
+    ["the same size in a player as wide but shorter, like YouTube's theater mode", 960, 378, 1, 24.3],
+    ["larger than usual in a wide player", 2560, 1440, 1.25, 55],
+    ["larger in a phone's upright player", 390, 219, 1.25, 17.5],
+    ["still readable when smaller there", 390, 219, 0.75, 12],
+  ])("draws the subtitles and the translation %s", async (_, width, height, scale, size) => {
     const box = player()
+    box.style.width = `${width}px`
     box.style.height = `${height}px`
     createOverlay(ctx(), box, HOST, () => {}, { ...SETTINGS, scale }).show({ text: "Mamy gościa." }, "pl", {
       cue: { text: "We have a guest." },
